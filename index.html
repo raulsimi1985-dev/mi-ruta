@@ -340,6 +340,30 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .big{border-radius:14px}
 .toast{border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
 .toast.show{transform:translateX(-50%)}
+
+/* tarjetas compactas (30 nov) */
+.card{padding:10px 12px 10px 14px}
+.card .hd{display:flex;align-items:center;gap:8px}
+.card .hd .num{width:30px;height:30px;font-size:13.5px;flex-shrink:0}
+.card .hd .name{flex:1;min-width:0;font-size:17px;line-height:1.2}
+.card .hd .tag-next{margin:0;flex-shrink:0;font-size:10.5px;padding:3px 7px}
+.card>.addr{margin:3px 0 0 38px;font-size:14px;line-height:1.3}
+.card .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0 0 38px}
+.card .meta .chip{margin:0}
+.cajabox.mini{min-width:0;display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:8px;font-size:12.5px;font-weight:700;color:var(--brand);background:#e6f2ed;line-height:1.2}
+.cajabox.mini b{font-size:14px;color:var(--ink);letter-spacing:.02em}
+.card .meta .cartaico{width:30px;height:27px;font-size:15px;border-radius:8px}
+.card .meta .cartaico i{width:14px;height:14px;font-size:9px;right:-4px;top:-4px}
+.acts{margin-top:8px;gap:6px}
+.acts a,.acts button{height:40px}
+.acts.c1{grid-template-columns:44px 44px 44px 1fr 1fr}
+.acts.c1>*{grid-column:auto!important;height:44px!important;padding:0 4px}
+.acts.c1 .ic{flex-direction:column;gap:0;font-size:17px;line-height:1}
+.acts.c1 .ic small{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px}
+.acts.c1>.w2{font-size:14px!important}
+.card .fixnote,.card .note{margin-top:6px}
+.card .stkrow{margin-top:6px}
+.card .mvrow{margin:4px 0 0}
 </style>
 </head>
 <body>
@@ -1109,7 +1133,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -1512,25 +1536,22 @@ function render(){
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
       const sig=nx?" y siguiente":"";
-      acts=`<a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a>
-         <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a>
-         <button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>
-         ${goBtn("skip w2","closed","🔒 Cerrado, volver"+sig)}
-         ${goBtn("go w2","done","✓ Visitada"+sig)}`;
+      acts=`<a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps" title="Google Maps" class="ic">📍<small>Maps</small></a>
+         <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
+         <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
+         ${goBtn("skip w2","closed","🔒 Cerrado")}
+         ${goBtn("go w2","done","✓ Visitada")}`;
       more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button>${goBtn("","notfound","❓ No encontrada"+sig)}<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
-      ${isNext?`<span class="tag-next">SIGUIENTE PARADA</span>`:""}
-      <div class="row1"><div class="num">${s.n}</div><div class="main">
-        <div class="name">${esc(s.name)}</div>
-        <div class="addr">${esc(s.address||"Sin dirección")}</div>
-        <div class="chips">${chips.join("")}</div>
-      </div><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button><button class="cajabox" data-a="copy" data-i="${i}"><small>Caja</small><b>${esc(s.qr||"—")}</b><span>📋 Copiar datos</span></button></div>
+      <div class="hd"><div class="num">${s.n}</div><div class="name">${esc(s.name)}</div>${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
+      <div class="addr">${esc(s.address||"Sin dirección")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
       ${mvSeq&&mvSeq.includes(i)?`<div class="mvrow"><span>Orden:</span>${mvSeq[0]!==i?`<button data-a="mvup" data-i="${i}">⬆️ Subir</button>`:""}${mvSeq[mvSeq.length-1]!==i?`<button data-a="mvdn" data-i="${i}">⬇️ Bajar</button>`:""}</div>`:""}
-      <div class="acts">${acts}</div>
+      <div class="acts${!isDone&&s.status!=="given"?" c1":""}">${acts}</div>
       <div class="more${openMore.has(i)?" show":""}" data-m="${i}">${more}</div>
       ${warns.length?`<div class="fixbar"><span>¿Este cliente sobra o está mal?</span><button data-a="edit" data-i="${i}">✏️ Corregir</button><button class="del" data-a="del" data-i="${i}">🗑 Borrar</button></div>`:""}
     </div>`;
@@ -1577,7 +1598,7 @@ function onAct(e){
   else if(a==="stkphoto"){ takePhoto(i); }
   else if(a==="stkreset"){ delete s.stk; delete s.stkAt; persist(cur); render(); }
   else if(a==="stkview"){ viewPhoto(s); }
-  else if(a==="more"){ const m=document.querySelector(`.more[data-m="${i}"]`); if(m){ m.classList.toggle("show"); if(m.classList.contains("show")) openMore.add(i); else openMore.delete(i); b.textContent=m.classList.contains("show")?"✕ Cerrar":"⋯ Más"; } }
+  else if(a==="more"){ const m=document.querySelector(`.more[data-m="${i}"]`); if(m){ m.classList.toggle("show"); if(m.classList.contains("show")) openMore.add(i); else openMore.delete(i); if(b.classList.contains("ic")) b.innerHTML=m.classList.contains("show")?"✕<small>Cerrar</small>":"⋯<small>Más</small>"; else b.textContent=m.classList.contains("show")?"✕ Cerrar":"⋯ Más"; } }
   else if(a==="mvup"||a==="mvdn"){
     const seq=orderedIdx(r).filter(j=>r.stops[j].status==="pend"&&!isLater(r.stops[j])), p=seq.indexOf(i);
     const j=seq[a==="mvup"?p-1:p+1]; if(j===undefined) return;
