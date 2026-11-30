@@ -140,7 +140,7 @@ button.chip{border:0;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .stkthumb{width:42px;height:42px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
 .tot{font-size:18px;color:var(--brand);margin-bottom:4px}
 .spg{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
-.spg h3{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px}
+.spg h3{margin:0;font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .spg h3 span{font-size:13px;color:var(--muted);font-weight:700}
 .spg .nums{font-size:14px;margin-top:6px;word-break:break-word}
 .spg details{margin-top:6px;font-size:13.5px;color:var(--muted)}
@@ -176,6 +176,7 @@ select.search{appearance:auto}
 #lmapIn{position:absolute;inset:0}
 #lmapIn img{max-width:none}
 .tmpin{position:absolute;width:34px;height:34px;border-radius:50%;color:#fff;font:800 13px system-ui,sans-serif;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 1px 5px #0007;cursor:pointer}
+.tmpin.ap{border-style:dashed;opacity:.85}
 .tmattr{position:absolute;right:4px;bottom:3px;background:#ffffffcc;font:10px system-ui;padding:1px 4px;border-radius:4px;pointer-events:none}
 .tmz{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .tmz button{width:42px;height:42px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font:800 22px system-ui;color:#0f172a;box-shadow:0 1px 4px #0003}
@@ -259,6 +260,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .gpsnow{order:-1;width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800;font-size:15px;background:#0e7490;color:#fff;box-shadow:0 2px 8px #0e749044}
 .gpsnow:disabled{opacity:.75}
 .nlbtn{flex-shrink:0;border:1px solid #fca5a5;background:#fff;color:#991b1b;border-radius:10px;padding:8px 11px;font:inherit;font-weight:800;font-size:13.5px}
+.spmap{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:6px 10px;font:inherit;font-weight:800;font-size:13.5px;white-space:nowrap}
+.sprng{font-size:13px;color:var(--muted);font-weight:700;margin-top:2px}
 .alldays{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
 .alldays button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-weight:700;font-size:13.5px;color:var(--ink)}
 .alldays button b{margin-left:3px}
@@ -546,7 +549,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 </div></div>
 
 <div class="veil" id="vMap"><div class="sheet" style="max-height:96vh">
-  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">Mapa de pendientes</h2><button class="iconbtn" data-close>✕</button></div>
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="mapTitle">Mapa de pendientes</h2><button class="iconbtn" data-close>✕</button></div>
+  <button class="big alt" id="mapBack" style="display:none;margin:4px 0 8px;padding:10px">← Volver a la división</button>
   <p class="sub" id="mapSub"></p>
   <div class="maplegend"><span><i style="background:#0f6b4f"></i>Abierta ya</span><span><i style="background:#eab308"></i>Cerrada, volver</span><span><i style="background:#2563eb"></i>Tu última</span></div>
   <div class="mapzoom"><button id="zOut">－</button><span id="zLbl">100%</span><button id="zIn">＋</button><small>Acerca para separar los puntos y desliza para moverte</small></div>
@@ -1105,7 +1109,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-d";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-e";
 }
 
 /* ---------- dup detection ---------- */
@@ -2108,7 +2112,7 @@ function tmDraw(){
   if(TM.line.length>1) h+=`<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;pointer-events:none"><polyline points="${TM.line.map(ll=>P(ll).join(",")).join(" ")}" fill="none" stroke="#0f6b4f" stroke-width="3" stroke-opacity=".6" stroke-dasharray="7 6"/></svg>`;
   if(TM.me){ const [x,y]=P(TM.me), rad=Math.max(9,TM.me.acc/(156543*Math.cos(TM.me.lat*Math.PI/180)/n)); h+=`<div style="position:absolute;left:${x-rad}px;top:${y-rad}px;width:${rad*2}px;height:${rad*2}px;border-radius:50%;background:#2563eb22;border:1px solid #2563eb66;pointer-events:none"></div><div style="position:absolute;left:${x-9}px;top:${y-9}px;width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 1px 4px #0007;pointer-events:none"></div>`; }
   TM.items.slice().reverse().forEach(it=>{ const [x,y]=P(it.ll); if(x<-30||y<-30||x>W+30||y>H+30) return;
-    h+=`<div class="tmpin" data-i="${it.i}" style="left:${x-17}px;top:${y-17}px;background:${it.col}">${it.lab}</div>`; });
+    h+=`<div class="tmpin${it.ap?" ap":""}" data-i="${it.i}" style="left:${x-17}px;top:${y-17}px;background:${it.col}">${it.lab}</div>`; });
   h+=`<div class="tmattr">© OpenStreetMap</div>`;
   $("#lmapIn").innerHTML=h;
 }
@@ -2139,12 +2143,13 @@ function tmBind(){
     if(start&&ptr.size===0){
       if(moved){ TM.cx=start.cx-(e.clientX-start.x); TM.cy=start.cy-(e.clientY-start.y); layer().style.transform=""; tmDraw(); }
       else { const pin=document.elementFromPoint(e.clientX,e.clientY); const pp=pin&&pin.closest&&pin.closest(".tmpin");
-        if(pp) showPin(+pp.dataset.i);
+        if(pp) (TM.onPin||showPin)(+pp.dataset.i);
         else { const now=Date.now(); if(now-lastTap<350){ const r=box.getBoundingClientRect(); tmZoom(1,e.clientX-r.left,e.clientY-r.top); } lastTap=now; } }
       start=null; } };
   box.addEventListener("pointerup",end); box.addEventListener("pointercancel",end);
 }
 function openMapReal(){
+  TM.onPin=null; mapBackSplit=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes";
   const r=routes[cur]; if(!r) return; setGeoFor(r);
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
   const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; return GEO?llOf(s):null; };
@@ -2565,13 +2570,14 @@ function renderSplit(k){
   const r=routes[k], sp=r.split; spGroups=sp.groups;
   const tot=sp.groups.reduce((a,g)=>a+g.length,0);
   $("#spOut").innerHTML=`<div class="herebar" style="margin-top:12px"><span>✂️ División guardada (${hhmm(sp.at)}) · ${tot} clientes en ${sp.groups.length} partes</span><button id="spRedo">🔄 Volver a dividir</button></div>`+
+  `<button class="big alt" data-sp="mapall" data-g="-1" style="margin-top:8px">🗺️ Ver todas las partes en el mapa (cada una de un color)</button>`+
   sp.groups.map((_,ix)=>{
     const list=splitStops(r,ix), ns=list.map(s=>s.n);
     const given=list.filter(s=>s.status==="given"), done=list.filter(s=>s.status==="done"), rest=list.length-given.length-done.length;
     const to=[...new Set(given.map(s=>s.to||"compañero"))].join(", ");
     const all=given.length===list.length && list.length>0;
     const st=all?`<div class="spst ok">✓ Pasada a ${esc(to)}</div>`:(given.length?`<div class="spst">👥 ${given.length} pasados a ${esc(to)} · ${rest} sin pasar</div>`:(done.length?`<div class="spst">✓ ${done.length} visitados · ${rest} pendientes</div>`:""));
-    return `<div class="spg${all?" spdone":""}"><h3>Parte ${ix+1} · ${list.length} clientes <span>${esc((sp.labels||[])[ix]||"")}</span></h3>${st}
+    return `<div class="spg${all?" spdone":""}" style="border-left:6px solid ${SP_COL[ix%SP_COL.length]}"><h3><span style="color:var(--ink);font-size:16px">Parte ${ix+1} · ${list.length} clientes</span><button class="spmap" data-sp="map" data-g="${ix}" type="button">🗺️ Mapa</button></h3><div class="sprng">${esc((sp.labels||[])[ix]||"")}</div>${st}
       <div class="nums"><b>Números:</b> ${compressNums(ns)}</div>
       <details><summary>Ver clientes</summary>${list.slice().sort((a,b)=>a.n-b.n).map(s=>`#${s.n} ${esc(s.name)} – ${esc(s.address||"")}${s.status==="given"?" · 👥 "+esc(s.to||""):s.status==="done"?" · ✓":""}`).join("<br>")}</details>
       ${all?`<div class="btnrow"><button class="big alt" data-sp="copy" data-g="${ix}">📋 Copiar números</button><button class="big alt" data-sp="back" data-g="${ix}">↩︎ Recuperar esta parte</button></div>`:
@@ -2580,6 +2586,40 @@ function renderSplit(k){
     </div>`;
   }).join("");
 }
+/* 🗺️ mapa de una parte de la división (o de todas, cada una de un color) */
+const SP_COL=["#dc2626","#2563eb","#16a34a","#9333ea","#ea580c","#0891b2","#be185d","#65a30d"];
+let mapBackSplit=null;
+function openSplitMap(k, ix){
+  const r=routes[k]; if(!r||!r.split) return;
+  const geo=(k===cur)?(setGeoFor(r),GEO):fitGeo(r.stops);
+  const ks=r.stops.map(x=>x.k).filter(v=>v!=null).sort((a,b)=>a-b), kMed=ks.length?ks[Math.floor(ks.length/2)]:null;
+  const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng,ex:true};
+    const k2=s.k!=null?s.k:kMed; if(s.c==null||k2==null) return null;
+    if(geo) return {lat:geo.A[0]+geo.A[1]*s.c+geo.A[2]*k2, lng:geo.B[0]+geo.B[1]*s.c+geo.B[2]*k2};
+    return {lat:4.6118+0.00098*(s.c-26), lng:-74.0700+0.0003*(s.c-26)-0.0012*(k2-7), ap:true}; };
+  const parts=ix==null?r.split.groups.map((_,g)=>g):[ix];
+  const items=[]; let miss=0;
+  parts.forEach(g=>splitStops(r,g).forEach(s=>{ const ll=where(s); if(!ll){ miss++; return; } items.push({i:r.stops.indexOf(s), ll, ap:!!ll.ap, col:s.status==="given"?"#94a3b8":(s.status==="done"?"#64748b":SP_COL[g%SP_COL.length]), lab:s.n, g}); }));
+  TM.items=items; TM.line=[]; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.onPin=i=>{ const s=r.stops[i], g=items.find(x=>x.i===i).g;
+    $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num" style="background:${SP_COL[g%SP_COL.length]};color:#fff">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address||"")}</div><div class="chips"><span class="chip">Parte ${g+1}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}${s.status==="given"?`<span class="chip give">👥 ${esc(s.to||"compañero")}</span>`:""}</div></div></div>
+      <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗 Waze</a></div></div>`;
+    $("#mapInfo").scrollIntoView({block:"nearest"}); };
+  $("#mapTitle").textContent=ix==null?"Mapa de la división":"Mapa · Parte "+(ix+1);
+  $("#mapSub").innerHTML=(ix==null?r.split.groups.map((_,g)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:8px"><i style="width:12px;height:12px;border-radius:50%;background:${SP_COL[g%SP_COL.length]};display:inline-block"></i>Parte ${g+1}</span>`).join("")+"<br>":"")+
+    `${items.length} clientes en el mapa`+(miss?` · ${miss} sin poder ubicar`:"")+(items.some(x=>x.ap)?" · borde punteado = aproximado por la dirección":"")+". El número es el del cliente.";
+  $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
+  mapBackSplit=k; $("#mapBack").style.display="block";
+  closeAll(); open("#vMap");
+  $("#mapBox").innerHTML='<div id="lmap" class="tmap"><div id="lmapIn"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button>'+(TM.me?'<button id="tmMe">◎</button>':'')+'</div></div>';
+  $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
+  if(TM.me) $("#tmMe").onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); };
+  ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
+  tmBind();
+  requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
+}
+function backToSplit(){ const k=mapBackSplit; mapBackSplit=null; TM.onPin=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes"; openSplit(); if(k&&routes[k]){ $("#spRoute").value=k; showSplit(); } }
+$("#mapBack").onclick=backToSplit;
 function splitText(r,ix){
   const list=splitStops(r,ix).sort((a,b)=>a.n-b.n);
   return [`✂️ Parte ${ix+1} de ${r.split.groups.length} · ${list.length} clientes`, `Números: ${compressNums(list.map(s=>s.n))}`, "", list.map(s=>`#${s.n} ${s.name} – ${s.address} (Caja ${s.qr||"-"})`).join("\n")].join("\n");
@@ -2592,6 +2632,7 @@ $("#spOut").addEventListener("click",e=>{
   if(e.target.id==="spRedo"){ calcSplit(); toast("Dividí de nuevo con lo que queda pendiente"); return; }
   const b=e.target.closest("[data-sp]"); if(!b) return;
   const k=$("#spRoute").value, r=routes[k], ix=+b.dataset.g, list=splitStops(r,ix);
+  if(b.dataset.sp==="map"||b.dataset.sp==="mapall"){ openSplitMap(k, b.dataset.sp==="map"?ix:null); return; }
   if(b.dataset.sp==="copy") copy(compressNums(list.map(s=>s.n))).then(ok=>toast(ok?"Números de la parte "+(ix+1)+" copiados":"No se pudo copiar"));
   else if(b.dataset.sp==="list") copy(splitText(r,ix)).then(ok=>toast(ok?"Lista de la parte "+(ix+1)+" copiada":"No se pudo copiar"));
   else if(b.dataset.sp==="give"){ cur=k; render(); splitReturn=k; openGive(list.filter(s=>s.status!=="given"&&s.status!=="done").map(s=>s.n).sort((a,b)=>a-b).join(", ")); }
