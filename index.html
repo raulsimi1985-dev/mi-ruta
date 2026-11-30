@@ -1136,7 +1136,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-i";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-j";
 }
 
 /* ---------- dup detection ---------- */
@@ -2712,10 +2712,17 @@ $("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr()
 /* ---------- 📍 clientes de la ruta sin ubicación fija ---------- */
 /* después de marcar: deja a la vista el cliente que sigue, justo debajo de la barra de arriba (sin subir hasta el principio) */
 function showNext(){
-  requestAnimationFrame(()=>{ const el=document.querySelector("#list .card.next")||document.querySelector("#list .card"); if(!el){ window.scrollTo(0,0); return; }
-    const st=document.getElementById("hdrRoute"), h=(st&&!st.hidden)?st.getBoundingClientRect().height:0;
-    const y=el.getBoundingClientRect().top+window.scrollY-h-8;
-    window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); });
+  // se acomoda varias veces porque la lista se vuelve a dibujar cuando llega el GPS (cambian las barras de arriba)
+  showNextT.forEach(clearTimeout); showNextT=[]; showNextUser=false;
+  [80,600,1500,3000].forEach((ms,k)=>showNextT.push(setTimeout(()=>{ if(!showNextUser) alignNext(k===0); },ms)));
+}
+let showNextT=[], showNextUser=false;
+["touchstart","wheel"].forEach(ev=>window.addEventListener(ev,()=>{ showNextUser=true; },{passive:true}));
+function alignNext(smooth){
+  const el=document.querySelector("#list .card.next")||document.querySelector("#list .card"); if(!el){ window.scrollTo(0,0); return; }
+  const st=document.getElementById("hdrRoute"), h=(st&&!st.hidden)?st.getBoundingClientRect().height:0;
+  const y=Math.max(0,el.getBoundingClientRect().top+window.scrollY-h-14);
+  if(Math.abs(window.scrollY-y)>4) window.scrollTo({top:y,behavior:smooth?"smooth":"auto"});
 }
 /* 🔊 al marcar un cliente dice en voz alta "Cliente 41, visitado" (para llenar el otro listado) */
 let decirOn=(()=>{ try{ return localStorage.getItem("mrd_decir")!=="0"; }catch(e){ return true; } })();
