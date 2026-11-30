@@ -258,6 +258,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 #segFilter .notasf span{font-weight:800}
 .gpsnow{order:-1;width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800;font-size:15px;background:#0e7490;color:#fff;box-shadow:0 2px 8px #0e749044}
 .gpsnow:disabled{opacity:.75}
+.nlbtn{flex-shrink:0;border:1px solid #fca5a5;background:#fff;color:#991b1b;border-radius:10px;padding:8px 11px;font:inherit;font-weight:800;font-size:13.5px}
 .alldays{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
 .alldays button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-weight:700;font-size:13.5px;color:var(--ink)}
 .alldays button b{margin-left:3px}
@@ -445,6 +446,13 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">📦 Pasar mis datos (respaldo)</button>
   <button class="big alt" data-close>Cerrar</button>
+</div></div>
+
+<div class="veil" id="vNoLoc"><div class="sheet" style="max-height:92vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="nlTitle">📍 Sin ubicación fija</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="nlSub"></p>
+  <div id="nlList"></div>
+  <button class="big alt" data-close>Más tarde</button>
 </div></div>
 
 <div class="veil" id="vAll"><div class="sheet" style="max-height:96vh">
@@ -1097,7 +1105,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-d";
 }
 
 /* ---------- dup detection ---------- */
@@ -1419,6 +1427,7 @@ function render(){
   let laterHdr=false, closedHdr=false;
   const mvSeq=(r.order==="route" && !q && (ui.filter==="pend"||ui.filter==="all")) ? idx.filter(i=>r.stops[i].status==="pend"&&!isLater(r.stops[i])) : null;
   let recHtml="";
+  if((ui.filter==="pend"||ui.filter==="all") && !q){ const nl=noLocIdx(r).length; if(nl) recHtml+=`<div class="herebar" style="background:#fef2f2;border-color:#fecaca;color:#991b1b"><span>📍 <b>${nl} cliente${nl>1?"s":""} sin ubicación fija</b>. Guárdesela${nl>1?"s":""} para que la ruta corta y el mapa queden exactos.</span><button id="noLocOpen" style="color:#991b1b;border-color:#fca5a5">Ver cuáles</button></div>`; }
   if((ui.filter==="pend"||ui.filter==="all") && !q){ const ni=addrIssues(r).length; if(ni) recHtml+=`<div class="herebar" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412"><span>🔎 <b>${ni} ${ni>1?"direcciones":"dirección"}</b> para revisar: pueden desordenar la ruta corta</span><button id="addrOpen" style="color:#9a3412;border-color:#fdba74">Revisar</button></div>`; }
   if(VOZ_OK && !q && ui.filter!=="done" && ui.filter!=="given") recHtml+=`<div class="herebar gpsbar ${vozOn?"":"off"}" style="${vozOn?"background:#fff7ed!important;border-color:#fdba74!important;color:#7c2d12!important":""}"><span>🔊 <b>Avisos de voz ${vozOn?"prendidos":"apagados"}</b>${vozOn?` · le avisa a ${vozR} m de cada cliente. Deje la app abierta y la pantalla prendida.`:" · le dice por el intercomunicador cuando pase cerca de un cliente."}</span><button id="vozDist">📏 ${vozR} m</button>${vozOn?`<button id="vozTest">Probar</button>`:""}<button id="vozToggle">${vozOn?"Apagar":"Prender"}</button></div>`;
   if(r.order==="route" && ui.filter!=="done" && ui.filter!=="given" && !q){
@@ -1883,6 +1892,7 @@ $("#rvGo").onclick=()=>{
   if(existed) applyToRoute(routes[date],stops,p.zone);
   else routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:"list",updated:Date.now(),fromTpl:key};
   cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
+  setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
   toast(`✓ Cargados ${stops.length} clientes`+(nCh||nNo?` · ${nCh} cambio${nCh!==1?"s":""} hecho${nCh!==1?"s":""}, ${nNo} sin hacer`:"")+(bad.size?` · ${bad.size} con problemas no se cargaron`:""));
 };
 
@@ -2228,12 +2238,14 @@ function allFiltered(){
 function renderAll(){
   const all=allData();
   const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
-  $("#allSub").textContent=all.length?`${all.length} clientes, sin repetir. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  const nSin=all.filter(r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); }).length;
+  $("#allSub").textContent=all.length?`${all.length} clientes, sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
-  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div></div>`;
+  const sinLoc=r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); };
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div></div>`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
@@ -2296,8 +2308,34 @@ function showPin(i){
 }
 
 /* ---------- ubicación exacta por cliente ---------- */
+/* Plus Code de Google Maps (ej. "67P7PWGQ+MP" o "PWGQ+MP Bogotá") → coordenadas */
+const OLC="23456789CFGHJMPQRVWX";
+function olcEncode(lat,lng){ lat=Math.min(89.9999,Math.max(-90,lat))+90; lng=((lng+180)%360+360)%360; let c="", r=20;
+  for(let i=0;i<5;i++){ const a=Math.floor(lat/r), b=Math.floor(lng/r); c+=OLC[a]+OLC[b]; lat-=a*r; lng-=b*r; r/=20; } return c.slice(0,8)+"+"+c.slice(8); }
+function olcDecode(code){
+  code=code.toUpperCase().replace(/[^23456789CFGHJMPQRVWX]/g,""); if(code.length<8||code.length%2&&code.length<10) return null;
+  let lat=-90, lng=-180, r=20;
+  for(let i=0;i<Math.min(10,code.length);i+=2){ lat+=OLC.indexOf(code[i])*r; lng+=OLC.indexOf(code[i+1])*r; if(i+2<Math.min(10,code.length)) r/=20; }
+  let rl=r, rg=r;
+  for(let i=10;i<code.length;i++){ rl/=5; rg/=4; const d=OLC.indexOf(code[i]); lat+=Math.floor(d/4)*rl; lng+=(d%4)*rg; }
+  return {lat:+(lat+rl/2).toFixed(6), lng:+(lng+rg/2).toFixed(6)};
+}
+function parsePlus(t){
+  const m=t.toUpperCase().match(/(^|[^0-9A-Z])([23456789CFGHJMPQRVWX]{2,8})\+([23456789CFGHJMPQRVWX]{0,3})(?![0-9A-Z])/); if(!m) return null;
+  const pre=m[2], post=m[3];
+  if(pre.length===8) return olcDecode(pre+post);
+  if(pre.length%2) return null;
+  // código corto: se completa con la zona (su GPS o Bogotá)
+  const ref=(typeof gps!=="undefined"&&gps)?gps:{lat:4.65,lng:-74.08};
+  const pad=8-pre.length, full=olcEncode(ref.lat,ref.lng).replace("+","").slice(0,pad)+pre+post, d=olcDecode(full); if(!d) return null;
+  const res=Math.pow(20,2-pad/2), half=res/2;
+  if(ref.lat+half<d.lat&&d.lat-res>=-90) d.lat-=res; else if(ref.lat-half>d.lat&&d.lat+res<=90) d.lat+=res;
+  if(ref.lng+half<d.lng) d.lng-=res; else if(ref.lng-half>d.lng) d.lng+=res;
+  d.lat=+d.lat.toFixed(6); d.lng=+d.lng.toFixed(6); return d;
+}
 function parseLoc(t){
   t=(t||"").trim(); if(!t) return null;
+  { const pc=parsePlus(t); if(pc) return pc; }
   // coma decimal (celular en español): "4,6943278, -74,0357169" → 4.6943278, -74.0357169
   const cm=t.match(/(-?\d{1,2})[.,](\d{3,})\s*[,;\s]\s*(-?\d{1,3})[.,](\d{3,})/);
   if(cm){ const lat=+(cm[1]+"."+cm[2]), lng=+(cm[3]+"."+cm[4]); if(Math.abs(lat)<=90 && Math.abs(lng)<=180) return {lat:+lat.toFixed(7), lng:+lng.toFixed(7)}; }
@@ -2317,7 +2355,7 @@ function openLoc(i){
 function updLoc(){
   const v=$("#locText").value.trim(), L=parseLoc(v), el=$("#locPrev");
   if(!v){ el.className="locprev"; el.innerHTML=""; return; }
-  if(!L){ el.className="locprev bad"; el.textContent="No reconozco eso como ubicación. Pega los números o el enlace de Google Maps."; return; }
+  if(!L){ el.className="locprev bad"; el.textContent="No reconozco eso como ubicación. Pega los números, el código tipo PWGQ+MP o el enlace de Google Maps."; return; }
   const url=L.lat!=null?`https://www.google.com/maps/search/?api=1&query=${L.lat},${L.lng}`:L.url;
   el.className="locprev ok"; el.innerHTML=`✓ Ubicación reconocida${L.lat!=null?": "+L.lat+", "+L.lng:" (enlace)"} · <a href="${esc(url)}" target="_blank" rel="noopener">Ver en Google Maps</a>`;
 }
@@ -2332,6 +2370,7 @@ $("#locSave").onclick=()=>{
   if(!L){ toast("Pega primero la ubicación"); return; }
   fixed.locs=fixed.locs||{}; fixed.locs[s.qr]=Object.assign(L,{at:Date.now()});
   persist(FIX); closeAll(); render(); toast("📍 Ubicación guardada para #"+s.n);
+  if(noLocFlow) setTimeout(()=>{ if(noLocIdx(routes[cur]).length) openNoLoc(false); else { noLocFlow=false; toast("✅ Listo: todos tienen ubicación fija"); } },700);
 };
 $("#locClear").onclick=()=>{ const s=routes[cur].stops[locI]; if(fixed.locs) delete fixed.locs[s.qr]; persist(FIX); closeAll(); render(); toast("Ubicación quitada"); };
 
@@ -2602,7 +2641,22 @@ function openAddr(){
   closeAll(); open("#vAddr");
 }
 $("#histAddr").onclick=openAddr;
-$("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr(); });
+$("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr(); else if(e.target.id==="noLocOpen") openNoLoc(false); });
+/* ---------- 📍 clientes de la ruta sin ubicación fija ---------- */
+function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
+let noLocFlow=false;
+function openNoLoc(afterLoad){
+  const r=routes[cur]; if(!r) return; const ids=noLocIdx(r).sort((a,b)=>(r.stops[a].n||0)-(r.stops[b].n||0));
+  if(!ids.length){ noLocFlow=false; closeAll(); toast("✅ Todos los clientes de esta ruta tienen ubicación fija"); return; }
+  noLocFlow=true;
+  $("#nlTitle").textContent=`📍 ${ids.length} sin ubicación fija`;
+  $("#nlSub").textContent=(afterLoad?"De la lista que acaba de cargar, estos no tienen ubicación guardada. ":"")+"Toque Guardar en cada uno: puede pegar la ubicación de Google Maps o, si está en la puerta, usar su GPS. Los que no tienen Caja no se pueden guardar.";
+  $("#nlList").innerHTML=ids.map(i=>{ const s=r.stops[i];
+    return `<div class="allrow" style="cursor:default"><div class="allm"><b>#${s.n} ${esc(s.name||"(sin nombre)")}</b><small>${esc(s.address||"Sin dirección")}</small>${s.qr?`<small>Caja ${esc(s.qr)}</small>`:`<small style="color:#b91c1c">Sin Caja</small>`}</div>${s.qr?`<button class="nlbtn" data-nl="${i}">📍 Guardar</button>`:""}</div>`; }).join("");
+  closeAll(); open("#vNoLoc");
+}
+document.querySelectorAll("#vNoLoc [data-close]").forEach(b=>b.addEventListener("click",()=>{ noLocFlow=false; }));
+$("#nlList").addEventListener("click",e=>{ const b=e.target.closest("[data-nl]"); if(!b) return; closeAll(); openLoc(+b.dataset.nl); });
 $("#addrList").addEventListener("click",e=>{
   const b=e.target.closest("[data-ad]"); if(!b) return;
   const r=routes[cur], i=+b.dataset.i, s=r.stops[i];
