@@ -1133,7 +1133,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-g";
 }
 
 /* ---------- dup detection ---------- */
@@ -1220,7 +1220,7 @@ function gpsNow(){
       gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};
       gpsFix=Object.assign({},gps); ordCache={k:null,v:null};
       const r=cur&&routes[cur]; if(r&&r.order!=="route"){ r.order="route"; persist(cur); }
-      render(); window.scrollTo({top:0,behavior:"smooth"}); gpsStart();
+      render(); showNext(); gpsStart();
       done(true, gps.acc<=40?"📍 Listo: la ruta sale desde donde está (±"+Math.round(gps.acc)+" m)":"📍 Actualizado, pero el GPS está débil (±"+Math.round(gps.acc)+" m)");
     }, e=>{ gpsStart(); done(false, e&&e.code===1?"La app no tiene permiso de ubicación":"No llegó el GPS. Intente otra vez en la calle"); },
     {enableHighAccuracy:true, maximumAge:0, timeout:15000});
@@ -1576,7 +1576,7 @@ function onAct(e){
     const n=b.dataset.n!==undefined?r.stops[+b.dataset.n]:null;
     persist(cur);
     gpsRefresh();
-    setTimeout(()=>{ render(); window.scrollTo(0,0); },50);
+    setTimeout(()=>{ render(); showNext(); },50);
     toast(ST[a]+(n?" · Siguiente: #"+n.n+" "+n.name:""), ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
   }
   else if(a==="undo"){ s.status="pend"; s.at=null; delete s.to; persist(cur); render(); }
@@ -1588,11 +1588,11 @@ function onAct(e){
     const v=a==="stkyes"?"si":"no", prev=s.stk; s.stk=v; s.stkAt=Date.now();
     // marcar el sticker cuenta como visita: sale de pendientes y la siguiente se calcula desde aquí
     if(s.status==="pend"||s.status==="closed"){ s.status="done"; s.at=s.stkAt; }
-    gpsRefresh(); persist(cur); render(); window.scrollTo(0,0); if(prev!==v||!s.photo) takePhoto(i);
+    gpsRefresh(); persist(cur); render(); showNext(); if(prev!==v||!s.photo) takePhoto(i);
   }
   else if(a==="stkclosed"){
     const prev={status:s.status,at:s.at}; s.status="closed"; s.at=Date.now(); persist(cur); gpsRefresh();
-    setTimeout(()=>{ render(); window.scrollTo(0,0); },50);
+    setTimeout(()=>{ render(); showNext(); },50);
     toast("🔒 #"+s.n+" cerrado · quedó abajo en «Para volver»", ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
   }
   else if(a==="stkphoto"){ takePhoto(i); }
@@ -2705,6 +2705,13 @@ function openAddr(){
 $("#histAddr").onclick=openAddr;
 $("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr(); else if(e.target.id==="noLocOpen") openNoLoc(false); });
 /* ---------- 📍 clientes de la ruta sin ubicación fija ---------- */
+/* después de marcar: deja a la vista el cliente que sigue, justo debajo de la barra de arriba (sin subir hasta el principio) */
+function showNext(){
+  requestAnimationFrame(()=>{ const el=document.querySelector("#list .card.next")||document.querySelector("#list .card"); if(!el){ window.scrollTo(0,0); return; }
+    const st=document.getElementById("hdrRoute"), h=(st&&!st.hidden)?st.getBoundingClientRect().height:0;
+    const y=el.getBoundingClientRect().top+window.scrollY-h-8;
+    window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); });
+}
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
 let noLocFlow=false;
 function openNoLoc(afterLoad){
@@ -2728,7 +2735,7 @@ $("#addrList").addEventListener("click",e=>{
 });
 
 /* ---------- "Estoy aquí" ---------- */
-function setHere(k,h){ const r=routes[k]; if(!r) return; r.here=Object.assign(h,{at:Date.now()}); if(r.order!=="route") r.order="route"; persist(k); render(); window.scrollTo(0,0); }
+function setHere(k,h){ const r=routes[k]; if(!r) return; r.here=Object.assign(h,{at:Date.now()}); if(r.order!=="route") r.order="route"; persist(k); render(); showNext(); }
 function hereFromText(t){
   t=(t||"").trim(); if(!t) return null;
   // "Carrera 24 con 45 sur", "Calle 80 # 100", "Cll 13 con Cra 72"
