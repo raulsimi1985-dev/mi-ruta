@@ -1094,7 +1094,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2177,55 +2177,57 @@ const ALL_ORD=[1,2,3,4,5,6,0], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed",
 const dowName=d=>DOW_FULL[d].charAt(0).toUpperCase()+DOW_FULL[d].slice(1);
 let allSt={day:"all", sort:"dia"};
 function allData(){
-  const rows=[];
+  // fuentes por día, la más reciente primero (si pegó dos lunes distintos, manda el último)
+  const src=[];
   ALL_ORD.forEach(d=>{
-    let src=Object.values(tpls).filter(t=>t.dow===d && (t.stops||[]).length);
-    if(!src.length){ const r=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d).sort((a,b)=>a.date<b.date?1:-1)[0]; if(r) src=[{zone:r.zone,stops:r.stops}]; }
-    src.forEach(t=>t.stops.forEach(x=>rows.push({d, zone:String(t.zone||"").replace(/\s*[·\-–,]?\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*/gi," ").trim(), n:x.n, name:x.name||"", address:x.address||"", qr:x.qr||""})));
+    let ts=Object.values(tpls).filter(t=>t.dow===d && (t.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0));
+    if(!ts.length) ts=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d).sort((a,b)=>a.date<b.date?1:-1).slice(0,1);
+    ts.forEach(t=>src.push({d,t}));
   });
-  // el mismo cliente (misma caja) en varios días
-  const by={}; rows.forEach(r=>{ const k=r.qr?"q"+String(r.qr).replace(/\D/g,""):"n"+deacc((r.name+"|"+r.address).toLowerCase()); (by[k]=by[k]||[]).push(r); });
-  rows.forEach(r=>{ const k=r.qr?"q"+String(r.qr).replace(/\D/g,""):"n"+deacc((r.name+"|"+r.address).toLowerCase()); r.all=by[k]; r.key=k; });
-  return rows;
+  src.sort((a,b)=>((b.t.updated||0)-(a.t.updated||0)));
+  const by={}, out=[];
+  src.forEach(({d,t})=>t.stops.forEach(x=>{
+    const k=x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
+    let it=by[k]; if(!it){ it=by[k]={key:k, name:x.name||"", address:x.address||"", qr:x.qr||"", days:[]}; out.push(it); }
+    if(!it.days.some(z=>z.d===d)) it.days.push({d, n:x.n});
+  }));
+  out.forEach(it=>{ it.days.sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)); it.d=it.days[0].d; it.n=it.days[0].n; });
+  return out;
 }
-function dayChip(r){ return `<span class="dchip" style="background:${ALL_COL[ALL_ORD.indexOf(r.d)]}">${DIAS[r.d].replace(/^./,c=>c.toUpperCase())}${r.n!=null?" #"+r.n:""}</span>`; }
+function dayChip(z){ return `<span class="dchip" style="background:${ALL_COL[ALL_ORD.indexOf(z.d)]}">${DIAS[z.d].replace(/^./,c=>c.toUpperCase())}${z.n!=null?" #"+z.n:""}</span>`; }
 function allFiltered(){
   const q=deacc($("#allQ").value.trim().toLowerCase());
   let rows=allData();
-  if(allSt.day!=="all") rows=rows.filter(r=>r.d===+allSt.day);
-  if(q) rows=rows.filter(r=>deacc((r.name+" "+r.address+" "+r.qr+" #"+r.n+" "+r.zone).toLowerCase()).includes(q));
-  return rows;
+  if(allSt.day!=="all") rows=rows.filter(r=>r.days.some(z=>z.d===+allSt.day));
+  if(q) rows=rows.filter(r=>deacc((r.name+" "+r.address+" "+r.qr+" "+r.days.map(z=>"#"+z.n).join(" ")).toLowerCase()).includes(q));
+  // día con el que se agrupa: el filtrado, o el primero que tenga
+  return rows.map(r=>{ const z=allSt.day!=="all"?r.days.find(z=>z.d===+allSt.day):r.days[0]; return Object.assign({},r,{gd:z.d,gn:z.n}); });
 }
 function renderAll(){
-  const all=allData(), uniq=new Set(all.map(r=>r.key)).size;
-  const cnt={}; all.forEach(r=>cnt[r.d]=(cnt[r.d]||0)+1);
-  $("#allSub").textContent=all.length?`${uniq} clientes distintos en ${Object.keys(cnt).length} días. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  const all=allData();
+  const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
+  $("#allSub").textContent=all.length?`${all.length} clientes, sin repetir. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
-  const row=(r,chips)=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}</small>`:""}</div><div class="allc">${chips}</div></div>`;
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div></div>`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
-    rows.slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.zone<b.zone?-1:a.zone>b.zone?1:0)||(a.n||0)-(b.n||0)).forEach(r=>{
-      const g=r.d+"|"+r.zone;
-      if(g!==last){ last=g; const n=rows.filter(x=>x.d===r.d&&x.zone===r.zone).length; h+=`<div class="allhdr" style="border-color:${ALL_COL[ALL_ORD.indexOf(r.d)]}">${dowName(r.d)}${r.zone?" · "+esc(r.zone):""} <span>${n} cliente${n!==1?"s":""}</span></div>`; }
-      const otros=r.all.filter(x=>x!==r);
-      h+=row(r, dayChip(r)+(otros.length?`<span class="dmas">también: ${otros.map(x=>DIAS[x.d]).join(", ")}</span>`:""));
+    rows.slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0)).forEach(r=>{
+      if(r.gd!==last){ last=r.gd; const n=rows.filter(x=>x.gd===r.gd).length; h+=`<div class="allhdr" style="border-color:${ALL_COL[ALL_ORD.indexOf(r.gd)]}">${dowName(r.gd)} <span>${n} cliente${n!==1?"s":""}</span></div>`; }
+      h+=row(r);
     });
-  } else {
-    const seen=new Set();
-    rows.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).forEach(r=>{ if(seen.has(r.key)) return; seen.add(r.key);
-      h+=row(r, r.all.slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)).map(dayChip).join("")); });
-  }
+  } else rows.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).forEach(r=>h+=row(r));
   $("#allList").innerHTML=h;
 }
 function allText(){
-  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.n||0)-(b.n||0));
+  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
   let t="", last=null;
-  rows.forEach(r=>{ const g=r.d+"|"+r.zone; if(g!==last){ last=g; t+=(t?"\n":"")+"*"+dowName(r.d).toUpperCase()+(r.zone?" – "+r.zone:"")+"*\n"; }
-    t+=(r.n!=null?"#"+r.n+" ":"")+r.name+" – "+r.address+(r.qr?" (Caja "+r.qr+")":"")+"\n"; });
+  rows.forEach(r=>{ if(r.gd!==last){ last=r.gd; t+=(t?"\n":"")+"*"+dowName(r.gd).toUpperCase()+"*\n"; }
+    const otros=r.days.filter(z=>z.d!==r.gd);
+    t+=(r.gn!=null?"#"+r.gn+" ":"")+r.name+" – "+r.address+(r.qr?" (Caja "+r.qr+")":"")+(otros.length?" · también "+otros.map(z=>DIAS[z.d]).join(", "):"")+"\n"; });
   return t;
 }
 $("#histAll").onclick=()=>{ closeAll(); $("#allQ").value=""; allSt.day="all"; open("#vAll"); renderAll(); };
@@ -2233,12 +2235,12 @@ $("#allQ").addEventListener("input",renderAll);
 $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
 document.querySelector("#vAll .allsort").addEventListener("click",e=>{ const b=e.target.closest("[data-s]"); if(!b) return; allSt.sort=b.dataset.s; renderAll(); });
 $("#allList").addEventListener("click",e=>{ const el=e.target.closest(".allrow"); if(!el) return; const r=allData().find(x=>x.key===el.dataset.k); if(!r) return;
-  copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.all.map(x=>DIAS[x.d]).join(", ")+")":"No se pudo copiar")); });
+  copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.days.map(z=>DIAS[z.d]).join(", ")+")":"No se pudo copiar")); });
 $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.n||0)-(b.n||0));
+  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
   if(!rows.length){ toast("No hay clientes para descargar"); return; }
-  const csv=[["Día","Zona","Número","Nombre","Dirección","Caja","Otros días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.d),r.zone,r.n,r.name,r.address,r.qr,r.all.filter(x=>x!==r).map(x=>dowName(x.d)).join(" / ")].map(q).join(","))).join("\r\n");
+  const csv=[["Día","Número","Nombre","Dirección","Caja","Todos sus días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.gd),r.gn,r.name,r.address,r.qr,r.days.map(z=>dowName(z.d)).join(" / ")].map(q).join(","))).join("\r\n");
   dl("todos-los-clientes.csv","\ufeff"+csv); };
 $("#histBak").onclick=()=>{ closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
 $("#bakCopy").onclick=()=>copy(bakData()).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
