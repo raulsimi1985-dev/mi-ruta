@@ -474,6 +474,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">📦 Pasar mis datos (respaldo)</button>
+  <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1135,7 +1136,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-h";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-i";
 }
 
 /* ---------- dup detection ---------- */
@@ -1580,6 +1581,7 @@ function onAct(e){
     gpsRefresh();
     setTimeout(()=>{ render(); showNext(); },50);
     toast(ST[a]+(n?" · Siguiente: #"+n.n+" "+n.name:""), ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
+    decirMarca(s,a);
   }
   else if(a==="undo"){ s.status="pend"; s.at=null; delete s.to; persist(cur); render(); }
   else if(a==="note"){ openNote(i); }
@@ -1590,12 +1592,13 @@ function onAct(e){
     const v=a==="stkyes"?"si":"no", prev=s.stk; s.stk=v; s.stkAt=Date.now();
     // marcar el sticker cuenta como visita: sale de pendientes y la siguiente se calcula desde aquí
     if(s.status==="pend"||s.status==="closed"){ s.status="done"; s.at=s.stkAt; }
-    gpsRefresh(); persist(cur); render(); showNext(); if(prev!==v||!s.photo) takePhoto(i);
+    gpsRefresh(); persist(cur); render(); showNext(); decirMarca(s,"done"); if(prev!==v||!s.photo) takePhoto(i);
   }
   else if(a==="stkclosed"){
     const prev={status:s.status,at:s.at}; s.status="closed"; s.at=Date.now(); persist(cur); gpsRefresh();
     setTimeout(()=>{ render(); showNext(); },50);
     toast("🔒 #"+s.n+" cerrado · quedó abajo en «Para volver»", ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
+    decirMarca(s,"closed");
   }
   else if(a==="stkphoto"){ takePhoto(i); }
   else if(a==="stkreset"){ delete s.stk; delete s.stkAt; persist(cur); render(); }
@@ -2714,6 +2717,17 @@ function showNext(){
     const y=el.getBoundingClientRect().top+window.scrollY-h-8;
     window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); });
 }
+/* 🔊 al marcar un cliente dice en voz alta "Cliente 41, visitado" (para llenar el otro listado) */
+let decirOn=(()=>{ try{ return localStorage.getItem("mrd_decir")!=="0"; }catch(e){ return true; } })();
+function decirMarca(s,a){
+  if(!decirOn||!("speechSynthesis" in window)) return;
+  const txt="Cliente "+s.n+", "+(a==="done"?"visitado":a==="closed"?"cerrado":"no encontrado");
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
+    u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; u.volume=1; speechSynthesis.speak(u); }catch(e){}
+}
+function decirLbl(){ $("#histDecir").textContent="🔊 Decir el número al marcar: "+(decirOn?"Sí":"No"); }
+decirLbl();
+$("#histDecir").onclick=()=>{ decirOn=!decirOn; try{ localStorage.setItem("mrd_decir",decirOn?"1":"0"); }catch(e){} decirLbl(); if(decirOn) decirMarca({n:41},"done"); toast(decirOn?"🔊 Le digo el número cada vez que marque un cliente":"Ya no le digo el número al marcar"); };
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
 let noLocFlow=false;
 function openNoLoc(afterLoad){
