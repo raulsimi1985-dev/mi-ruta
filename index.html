@@ -256,6 +256,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 #segFilter button,#segOrder button{text-align:center;padding:8px 6px;font-size:13.5px}
 #segFilter .notasf{grid-column:1/-1;margin-top:3px}
 #segFilter .notasf span{font-weight:800}
+.gpsnow{order:-1;width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800;font-size:15px;background:#0e7490;color:#fff;box-shadow:0 2px 8px #0e749044}
+.gpsnow:disabled{opacity:.75}
 .alldays{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
 .alldays button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-weight:700;font-size:13.5px;color:var(--ink)}
 .alldays button b{margin-left:3px}
@@ -366,6 +368,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
           <button data-o="route">Ruta corta</button>
         </div>
         <input class="search" id="q" type="search" placeholder="🔍 Buscar…">
+        <button id="gpsNow" class="gpsnow" type="button" hidden>🛰️ Actualizar GPS</button>
       </div>
   </div>
   <div class="sync" id="sync">Cargando…</div>
@@ -1094,7 +1097,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -1169,6 +1172,23 @@ function gpsRefresh(){
     if(gps.acc<=200){ gpsFix=Object.assign({},gps); render(); } else updGpsBar(); };
   try{ navigator.geolocation.getCurrentPosition(take, ()=>{}, {enableHighAccuracy:true, maximumAge:0, timeout:20000}); }catch(e){}
   gpsRefT=setTimeout(gpsStart, 400);  // vuelve a prender el seguimiento
+}
+/* botón fijo arriba: pide la ubicación de nuevo YA y reordena la ruta corta desde ahí */
+function gpsNow(){
+  const b=$("#gpsNow"); if(!GPS_OK){ toast("El GPS solo funciona en la app instalada"); return; }
+  if(!gpsOn){ gpsOn=true; try{ localStorage.setItem("mrd_gps","1"); }catch(e){} }
+  b.disabled=true; b.textContent="⏳ Buscando…"; gpsErr=null;
+  const done=(ok,msg)=>{ b.disabled=false; b.textContent="🛰️ Actualizar GPS"; toast(msg); };
+  gpsStop(); clearTimeout(gpsRefT);
+  try{ navigator.geolocation.getCurrentPosition(p=>{
+      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};
+      gpsFix=Object.assign({},gps); ordCache={k:null,v:null};
+      const r=cur&&routes[cur]; if(r&&r.order!=="route"){ r.order="route"; persist(cur); }
+      render(); window.scrollTo({top:0,behavior:"smooth"}); gpsStart();
+      done(true, gps.acc<=40?"📍 Listo: la ruta sale desde donde está (±"+Math.round(gps.acc)+" m)":"📍 Actualizado, pero el GPS está débil (±"+Math.round(gps.acc)+" m)");
+    }, e=>{ gpsStart(); done(false, e&&e.code===1?"La app no tiene permiso de ubicación":"No llegó el GPS. Intente otra vez en la calle"); },
+    {enableHighAccuracy:true, maximumAge:0, timeout:15000});
+  }catch(e){ gpsStart(); done(false,"No se pudo leer el GPS"); }
 }
 function gpsUsable(){ return GPS_OK && gpsOn && gpsFix && Date.now()-gpsFix.at<300000; }
 function gpsPoint(){ return gpsUsable()?{_i:-1,_ll:{lat:gpsFix.lat,lng:gpsFix.lng}, name:"Tu ubicación (GPS)", address:"según el GPS"}:null; }
@@ -1346,7 +1366,7 @@ function render(){
   pickCurrent(); saveUI();
   const r=cur?routes[cur]:null; setGeoFor(r);
   const list=$("#list");
-  $("#hdrRoute").hidden=!r; $("#fab").hidden=!r;
+  $("#hdrRoute").hidden=!r; $("#fab").hidden=!r; $("#gpsNow").hidden=!GPS_OK;
   if(!r){
     $("#faltanBtn").hidden=true;
     $("#subtitle").textContent="Sin ruta cargada";
@@ -2180,9 +2200,11 @@ function allData(){
   // fuentes por día, la más reciente primero (si pegó dos lunes distintos, manda el último)
   const src=[];
   ALL_ORD.forEach(d=>{
-    let ts=Object.values(tpls).filter(t=>t.dow===d && (t.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0));
-    if(!ts.length) ts=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d).sort((a,b)=>a.date<b.date?1:-1).slice(0,1);
-    ts.forEach(t=>src.push({d,t}));
+    // solo la ÚLTIMA lista de ese día (la más reciente que pegó), no se suman listas viejas
+    const today=todayKey();
+    let t=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d&&r.date<=today).sort((a,b)=>a.date<b.date?1:-1)[0];
+    if(!t) t=Object.values(tpls).filter(x=>x.dow===d && (x.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+    if(t) src.push({d,t});
   });
   src.sort((a,b)=>((b.t.updated||0)-(a.t.updated||0)));
   const by={}, out=[];
@@ -2230,6 +2252,7 @@ function allText(){
     t+=(r.gn!=null?"#"+r.gn+" ":"")+r.name+" – "+r.address+(r.qr?" (Caja "+r.qr+")":"")+(otros.length?" · también "+otros.map(z=>DIAS[z.d]).join(", "):"")+"\n"; });
   return t;
 }
+$("#gpsNow").onclick=gpsNow;
 $("#histAll").onclick=()=>{ closeAll(); $("#allQ").value=""; allSt.day="all"; open("#vAll"); renderAll(); };
 $("#allQ").addEventListener("input",renderAll);
 $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
