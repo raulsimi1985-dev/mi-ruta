@@ -15,7 +15,7 @@
   --done:#8a948f; --radius:14px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 a{color:inherit}
 .wrap{max-width:640px;margin:0 auto;padding:0 12px calc(90px + env(safe-area-inset-bottom))}
@@ -175,11 +175,11 @@ select.search{appearance:auto}
 .tmap{position:relative;height:62vh;overflow:hidden;border-radius:14px;background:#e5e7eb;touch-action:none;user-select:none}
 #lmapIn{position:absolute;inset:0}
 #lmapIn img{max-width:none}
-.tmpin{position:absolute;width:34px;height:34px;border-radius:50%;color:#fff;font:800 13px system-ui,sans-serif;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 1px 5px #0007;cursor:pointer}
+.tmpin{position:absolute;width:34px;height:34px;border-radius:50%;color:#fff;font:800 13px Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;display:grid;place-items:center;border:2.5px solid #fff;box-shadow:0 1px 5px #0007;cursor:pointer}
 .tmpin.ap{border-style:dashed;opacity:.85}
-.tmattr{position:absolute;right:4px;bottom:3px;background:#ffffffcc;font:10px system-ui;padding:1px 4px;border-radius:4px;pointer-events:none}
+.tmattr{position:absolute;right:4px;bottom:3px;background:#ffffffcc;font:10px Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;padding:1px 4px;border-radius:4px;pointer-events:none}
 .tmz{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.tmz button{width:42px;height:42px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font:800 22px system-ui;color:#0f172a;box-shadow:0 1px 4px #0003}
+.tmz button{width:42px;height:42px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font:800 22px Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;color:#0f172a;box-shadow:0 1px 4px #0003}
 .mvrow{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:12.5px;color:var(--muted);font-weight:700}
 .mvrow button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;padding:6px 12px;font-size:13px;font-weight:800;color:#0f172a}
 .herebar button{border:1px solid #a5b4fc;background:#fff;border-radius:9px;padding:7px 10px;font-size:13px;font-weight:700;color:#3730a3}
@@ -342,6 +342,40 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .toast{border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
 .toast.show{transform:translateX(-50%)}
 
+/* barra fija más delgada (30 nov) */
+.stick{padding-top:8px;padding-bottom:6px}
+.stick .tools{gap:6px}
+#segFilter{grid-template-columns:repeat(4,1fr) 46px!important}
+#segFilter button{padding:7px 4px!important;font-size:13px!important}
+#segFilter .notasf{grid-column:auto!important;margin-top:0!important;font-size:12.5px!important;white-space:nowrap}
+#segFilter .notasf span{margin-left:1px}
+.row2{display:flex;gap:6px;width:100%;align-items:stretch}
+.row2 .seg{flex-shrink:0}
+.row2 #segOrder button{padding:7px 9px!important;font-size:13px!important}
+.row2 .search{flex:1;min-width:0;margin:0;padding:7px 10px;font-size:14px}
+.tbic{flex-shrink:0;width:46px;border:0;border-radius:12px;background:#eff6ff;color:#1d4ed8;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;padding:3px 0;font-family:inherit}
+.tbic small{font-size:9.5px;font-weight:800;margin-top:2px}
+.tbic.gps{background:#0e7490;color:#fff}
+.tbic:disabled{opacity:.7}
+.tbic[hidden]{display:none}
+/* panel de avisos plegable */
+.opts{background:#fff;border-radius:14px;box-shadow:0 1px 6px #0b2a1c14;margin-bottom:2px}
+.opts summary{list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;font-size:13.5px}
+.opts summary::-webkit-details-marker{display:none}
+.opts .ot{font-weight:800;white-space:nowrap}
+.opts .osum{flex:1;min-width:0;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.opts .osum b.w{color:#b91c1c}
+.opts .oarr{color:var(--muted);transition:transform .2s}
+.opts[open] .oarr{transform:rotate(180deg)}
+.optsin{display:flex;flex-direction:column;gap:8px;padding:0 8px 10px}
+/* avisos de cada cliente en una línea pequeña */
+.card .meta .chip{font-size:11.5px;padding:2px 7px;border-radius:7px}
+.card .meta .chip:not(.ok):not(.iss):not(.give):not(.warn):not(.dup):not(.noloc){background:none;padding:2px 2px;color:var(--muted);font-weight:600}
+.chip.noloc{background:#fef2f2;color:#b91c1c;font-weight:700}
+/* barra de abajo más delgada */
+.fab{padding:4px 8px calc(4px + env(safe-area-inset-bottom))!important;border-radius:16px 16px 0 0!important}
+.fab button,.fab button.l{height:46px!important;font-size:11px!important;border-radius:12px!important}
+.fab button i{font-size:18px!important}
 /* tarjetas compactas (30 nov) */
 .card{padding:10px 12px 10px 14px}
 .card .hd{display:flex;align-items:center;gap:8px}
@@ -390,15 +424,17 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
           <button data-f="done">Visitadas</button>
           <button data-f="given">Pasadas</button>
           <button data-f="all">Todas</button>
-          <button data-f="notas" class="notasf">📌 Clientes con nota <span id="notasN"></span></button>
-          <button type="button" class="mapf" id="btnMap2">🗺️ Mapa</button>
+          <button data-f="notas" class="notasf" title="Clientes con nota">📌<span id="notasN"></span></button>
         </div>
-        <div class="seg" id="segOrder">
-          <button data-o="list" class="on">Orden lista</button>
-          <button data-o="route">Ruta corta</button>
+        <div class="row2">
+          <div class="seg" id="segOrder">
+            <button data-o="list" class="on">Lista</button>
+            <button data-o="route">Ruta corta</button>
+          </div>
+          <input class="search" id="q" type="search" placeholder="Buscar…">
+          <button id="gpsNow" class="tbic gps" type="button" hidden title="Actualizar GPS">🛰️<small>GPS</small></button>
+          <button type="button" class="tbic" id="btnMap2" title="Mapa">🗺️<small>Mapa</small></button>
         </div>
-        <input class="search" id="q" type="search" placeholder="🔍 Buscar…">
-        <button id="gpsNow" class="gpsnow" type="button" hidden>🛰️ Actualizar GPS</button>
       </div>
   </div>
   <div class="sync" id="sync">Cargando…</div>
@@ -1136,7 +1172,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-j";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-k";
 }
 
 /* ---------- dup detection ---------- */
@@ -1216,8 +1252,8 @@ function gpsRefresh(){
 function gpsNow(){
   const b=$("#gpsNow"); if(!GPS_OK){ toast("El GPS solo funciona en la app instalada"); return; }
   if(!gpsOn){ gpsOn=true; try{ localStorage.setItem("mrd_gps","1"); }catch(e){} }
-  b.disabled=true; b.textContent="⏳ Buscando…"; gpsErr=null;
-  const done=(ok,msg)=>{ b.disabled=false; b.textContent="🛰️ Actualizar GPS"; toast(msg); };
+  b.disabled=true; b.innerHTML="⏳<small>GPS</small>"; gpsErr=null;
+  const done=(ok,msg)=>{ b.disabled=false; b.innerHTML="🛰️<small>GPS</small>"; toast(msg); };
   gpsStop(); clearTimeout(gpsRefT);
   try{ navigator.geolocation.getCurrentPosition(p=>{
       gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};
@@ -1325,7 +1361,8 @@ function herePoint(r){
 function skey(s){ return s.qr?"q"+String(s.qr).replace(/\D/g,""):"n"+deacc(String(s.name||"").toLowerCase()).replace(/\s+/g," ").trim(); }
 function prefsOf(r){ const t=r.fromTpl&&tpls[r.fromTpl]; return (t&&t.before)||r.before||[]; }
 function prefSig(r){ return JSON.stringify(prefsOf(r)); }
-function applyPrefs(r, seq){
+function applyPrefs(r, seq){ return seq; }   // Subir/Bajar se quitó de la app (30 nov)
+function applyPrefsOld(r, seq){
   const pr=prefsOf(r); if(!pr.length||seq.length<2) return seq;
   seq=seq.slice();
   for(let pass=0;pass<3;pass++){ let moved=false;
@@ -1425,7 +1462,7 @@ function render(){
   $("#barFill").style.width=(mine?done/mine*100:0)+"%";
   { const c=2*Math.PI*19, f=mine?done/mine:0; const rf=$("#ringFill"); rf.style.strokeDasharray=c; rf.style.strokeDashoffset=c*(1-f); }
   document.querySelectorAll("#segFilter button").forEach(b=>b.classList.toggle("on",b.dataset.f===ui.filter));
-  { const nn=r.stops.filter(x=>x.qr&&fixed.notes[x.qr]).length; $("#notasN").textContent="("+nn+")"; }
+  { const nn=r.stops.filter(x=>x.qr&&fixed.notes[x.qr]).length; $("#notasN").textContent=nn; }
   document.querySelectorAll("#segOrder button").forEach(b=>b.classList.toggle("on",b.dataset.o===(r.order||"list")));
   const q=deacc($("#q").value.trim().toLowerCase());
   const dups=dupMap(r.stops);
@@ -1475,8 +1512,6 @@ function render(){
     if(!hp && lm<0) recHtml+=`<div class="herebar" style="background:#fef3c7;border-color:#fcd34d;color:#78350f"><span>⚠️ Todavía no sé dónde está: la ruta arranca por el primero de la lista. Toque <b>Estoy en…</b> y escoja el cliente que tiene al lado.</span></div>`;
     recHtml+=`<div class="herebar"><span>📍 Ruta corta desde <b>${fromTxt}</b></span><button id="hereSet">Estoy en…</button>${hp?'<button id="hereClr">Quitar</button>':""}</div>`;
     }
-    const np=prefsOf(r).length;
-    recHtml+=`<div class="herebar" style="background:#f0fdf4;border-color:#bbf7d0;color:#14532d"><span>↕️ ${np?`<b>${np} ${np>1?"ajustes tuyos":"ajuste tuyo"}</b> en el orden (contravías). Quedan guardados para este día de la semana.`:`¿Contravía o toca dar la vuelta? Usa <b>⬆️ Subir</b> / <b>⬇️ Bajar</b> en el cliente y la app lo recuerda.`}</span>${np?'<button id="prefClr" style="color:#14532d;border-color:#86efac">Borrar ajustes</button>':""}</div>`;
   }
   if((ui.filter==="pend"||ui.filter==="all") && !q){
     const rem=routeOrderIdx(r).filter(i=>r.stops[i].status==="pend"||r.stops[i].status==="closed");
@@ -1493,6 +1528,15 @@ function render(){
             c.map((i,k)=>{ const x=r.stops[i]; return `<div class="legr"><span class="lt">${"ABCDEFGHIJ"[k]}</span><span class="ln">#${x.n}</span><span class="lnm">${esc(x.name)}</span></div>`; }).join("")+`</div>`;
         })()+`</div>`;
     }
+  }
+  if(recHtml && (ui.filter==="pend"||ui.filter==="all"||ui.filter==="notas") && !q){
+    const sm=[];
+    if(GPS_OK) sm.push(!gpsOn?"🛰️ apagado":(gpsPoint()&&gps?"🛰️ ±"+Math.round(gps.acc)+" m":"🛰️ …"));
+    if(VOZ_OK) sm.push(vozOn?"🔊 sí":"🔇");
+    { const nl=noLocIdx(r).length; if(nl) sm.push(`<b class="w">📍 ${nl}</b>`); }
+    { const ni=addrIssues(r).length; if(ni) sm.push(`<b class="w">🔎 ${ni}</b>`); }
+    if(recHtml.includes('class="recs"')) sm.push("🗺️ tramos");
+    recHtml=`<details class="opts"${optsOpen?" open":""}><summary><span class="ot">⚙️ Avisos y opciones</span><span class="osum">${sm.join(" · ")}</span><span class="oarr">▾</span></summary><div class="optsin">${recHtml}</div></details>`;
   }
   if(ui.filter==="given" && !q){
     recHtml=`<div class="recs"><h3>↩︎ Recuperar clientes</h3><p>Si te dicen que siempre no, vuelven a tus pendientes con el mismo número.</p>
@@ -1513,7 +1557,7 @@ function render(){
     (s.tasks||[]).forEach(t=>chips.push(`<span class="chip task">🔧 ${esc(t)}</span>`));
     if(s.hood) chips.push(`<span class="chip">${esc(s.hood)}</span>`);
     if(s.c!=null && s.c<0) chips.push(`<span class="chip sur">⬇️ Sur</span>`);
-    if(s.qr && locOf(s)) chips.push(`<span class="chip locok">📍 Exacta</span>`);
+    if(s.qr && !locOf(s) && s.status!=="given") chips.push(`<span class="chip noloc">📍 sin ubicación</span>`);
     if(leg[i]!=null){ const d=leg[i], t=d<60?"misma cuadra que el anterior":(d<1000?"≈ "+Math.round(d/50)*50+" m del anterior":"≈ "+(d/1000).toFixed(1)+" km del anterior"); chips.unshift(`<span class="chip ${d>2500?"warn":"legc"}">↪ ${t}</span>`); }
     if(isDone) chips.push(`<span class="chip ok">✓ Visitada ${hhmm(s.at)}</span>`);
     if(s.status==="closed") chips.push(`<span class="chip iss">🔒 Cerrada, volver${s.at?" · "+hhmm(s.at):""}</span>`);
@@ -1553,7 +1597,6 @@ function render(){
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
-      ${mvSeq&&mvSeq.includes(i)?`<div class="mvrow"><span>Orden:</span>${mvSeq[0]!==i?`<button data-a="mvup" data-i="${i}">⬆️ Subir</button>`:""}${mvSeq[mvSeq.length-1]!==i?`<button data-a="mvdn" data-i="${i}">⬇️ Bajar</button>`:""}</div>`:""}
       <div class="acts${!isDone&&s.status!=="given"?" c1":""}">${acts}</div>
       <div class="more${openMore.has(i)?" show":""}" data-m="${i}">${more}</div>
       ${warns.length?`<div class="fixbar"><span>¿Este cliente sobra o está mal?</span><button data-a="edit" data-i="${i}">✏️ Corregir</button><button class="del" data-a="del" data-i="${i}">🗑 Borrar</button></div>`:""}
@@ -1618,7 +1661,8 @@ function onAct(e){
 }
 $("#list").addEventListener("click",onAct);
 $("#scanBody").addEventListener("click",onAct);
-$("#segFilter").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.id==="btnMap2"){ $("#btnMap").click(); return; } ui.filter=b.dataset.f; render(); window.scrollTo(0,0); });
+$("#btnMap2").onclick=()=>$("#btnMap").click();
+$("#segFilter").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; ui.filter=b.dataset.f; render(); window.scrollTo(0,0); });
 $("#segOrder").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b||!cur) return; routes[cur].order=b.dataset.o; persist(cur); render(); window.scrollTo(0,0); if(b.dataset.o==="route") toast(lastMarked(routes[cur])>=0?"Ordenadas desde la última que hiciste: #"+routes[cur].stops[lastMarked(routes[cur])].n:"Ordenadas por cercanía"); });
 $("#q").addEventListener("input",render);
 // "y siguiente" abre la última app que usaste (Maps o Waze) desde una tarjeta
@@ -2735,6 +2779,8 @@ function decirMarca(s,a){
 function decirLbl(){ $("#histDecir").textContent="🔊 Decir el número al marcar: "+(decirOn?"Sí":"No"); }
 decirLbl();
 $("#histDecir").onclick=()=>{ decirOn=!decirOn; try{ localStorage.setItem("mrd_decir",decirOn?"1":"0"); }catch(e){} decirLbl(); if(decirOn) decirMarca({n:41},"done"); toast(decirOn?"🔊 Le digo el número cada vez que marque un cliente":"Ya no le digo el número al marcar"); };
+let optsOpen=false;
+document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
 let noLocFlow=false;
 function openNoLoc(afterLoad){
