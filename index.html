@@ -256,6 +256,23 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 #segFilter button,#segOrder button{text-align:center;padding:8px 6px;font-size:13.5px}
 #segFilter .notasf{grid-column:1/-1;margin-top:3px}
 #segFilter .notasf span{font-weight:800}
+.alldays{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px}
+.alldays button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 11px;font-weight:700;font-size:13.5px;color:var(--ink)}
+.alldays button b{margin-left:3px}
+.alldays button.on{background:var(--dc,#0f6b4f);border-color:var(--dc,#0f6b4f);color:#fff}
+.allsort{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:700;margin-bottom:6px}
+.allsort button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 10px;font-weight:700;font-size:13px}
+.allsort button.on{background:#0f6b4f;color:#fff;border-color:#0f6b4f}
+.allhdr{position:sticky;top:-1px;background:#f8faf8;border-left:5px solid;padding:7px 10px;margin:12px 0 4px;border-radius:8px;font-weight:800;font-size:15px;z-index:1}
+.allhdr span{font-weight:600;color:var(--muted);font-size:13px;margin-left:4px}
+.allrow{display:flex;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.allrow:active{background:#f1f5f2}
+.allm{flex:1;min-width:0;display:flex;flex-direction:column}
+.allm b{font-size:15px}
+.allm small{color:var(--muted);font-size:13px}
+.allc{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0;max-width:45%}
+.dchip{color:#fff;border-radius:99px;padding:3px 9px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.dmas{font-size:11.5px;color:var(--muted);font-weight:700;text-align:right}
 .cartaico{flex-shrink:0;position:relative;width:38px;height:38px;border:1px solid #f3c4c7;background:#fff5f5;border-radius:10px;font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0}
 .cartaico i{position:absolute;right:-5px;top:-5px;font-style:normal;font-size:10px;font-weight:800;background:#16a34a;color:#fff;border-radius:99px;width:16px;height:16px;display:grid;place-items:center}
 .seg button.on{color:var(--brand);box-shadow:0 1px 3px #0002}
@@ -419,10 +436,22 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="hist" id="histList"></div>
   <label for="histDate">Abrir otro día (por ejemplo, mañana)</label>
   <div class="btnrow" style="margin-top:4px"><input type="date" id="histDate"><button class="big alt" id="histOpen" style="padding:11px">Abrir</button></div>
+  <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">📦 Pasar mis datos (respaldo)</button>
+  <button class="big alt" data-close>Cerrar</button>
+</div></div>
+
+<div class="veil" id="vAll"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📋 Todos los clientes</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="allSub"></p>
+  <input class="search" id="allQ" type="search" placeholder="🔍 Buscar nombre, dirección o caja" style="margin-top:0">
+  <div class="alldays" id="allDays"></div>
+  <div class="allsort"><span>Orden:</span><button data-s="dia" class="on">Por día</button><button data-s="az">A–Z</button></div>
+  <div id="allList"></div>
+  <div class="btnrow" style="margin-top:12px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1065,7 +1094,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v27nov";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov";
 }
 
 /* ---------- dup detection ---------- */
@@ -2143,6 +2172,74 @@ function applyZoom(){ const sv=$("#mapBox svg"); if(sv) sv.style.width=(mapZ*100
 $("#zIn").onclick=()=>{ const b=$("#mapBox"), cx=(b.scrollLeft+b.clientWidth/2)/b.scrollWidth, cy=(b.scrollTop+b.clientHeight/2)/b.scrollHeight; mapZ=Math.min(4,mapZ+0.5); applyZoom(); b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2; b.scrollTop=cy*b.scrollHeight-b.clientHeight/2; };
 $("#zOut").onclick=()=>{ mapZ=Math.max(1,mapZ-0.5); applyZoom(); };
 function bakData(){ return JSON.stringify({app:"mi-ruta-del-dia",v:1,at:Date.now(),routes,tpls,fixed}); }
+/* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
+const ALL_ORD=[1,2,3,4,5,6,0], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#15803d","#475569"];
+const dowName=d=>DOW_FULL[d].charAt(0).toUpperCase()+DOW_FULL[d].slice(1);
+let allSt={day:"all", sort:"dia"};
+function allData(){
+  const rows=[];
+  ALL_ORD.forEach(d=>{
+    let src=Object.values(tpls).filter(t=>t.dow===d && (t.stops||[]).length);
+    if(!src.length){ const r=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d).sort((a,b)=>a.date<b.date?1:-1)[0]; if(r) src=[{zone:r.zone,stops:r.stops}]; }
+    src.forEach(t=>t.stops.forEach(x=>rows.push({d, zone:String(t.zone||"").replace(/\s*[·\-–,]?\s*(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*/gi," ").trim(), n:x.n, name:x.name||"", address:x.address||"", qr:x.qr||""})));
+  });
+  // el mismo cliente (misma caja) en varios días
+  const by={}; rows.forEach(r=>{ const k=r.qr?"q"+String(r.qr).replace(/\D/g,""):"n"+deacc((r.name+"|"+r.address).toLowerCase()); (by[k]=by[k]||[]).push(r); });
+  rows.forEach(r=>{ const k=r.qr?"q"+String(r.qr).replace(/\D/g,""):"n"+deacc((r.name+"|"+r.address).toLowerCase()); r.all=by[k]; r.key=k; });
+  return rows;
+}
+function dayChip(r){ return `<span class="dchip" style="background:${ALL_COL[ALL_ORD.indexOf(r.d)]}">${DIAS[r.d].replace(/^./,c=>c.toUpperCase())}${r.n!=null?" #"+r.n:""}</span>`; }
+function allFiltered(){
+  const q=deacc($("#allQ").value.trim().toLowerCase());
+  let rows=allData();
+  if(allSt.day!=="all") rows=rows.filter(r=>r.d===+allSt.day);
+  if(q) rows=rows.filter(r=>deacc((r.name+" "+r.address+" "+r.qr+" #"+r.n+" "+r.zone).toLowerCase()).includes(q));
+  return rows;
+}
+function renderAll(){
+  const all=allData(), uniq=new Set(all.map(r=>r.key)).size;
+  const cnt={}; all.forEach(r=>cnt[r.d]=(cnt[r.d]||0)+1);
+  $("#allSub").textContent=all.length?`${uniq} clientes distintos en ${Object.keys(cnt).length} días. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
+  document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
+  const rows=allFiltered();
+  if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
+  const row=(r,chips)=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}</small>`:""}</div><div class="allc">${chips}</div></div>`;
+  let h="";
+  if(allSt.sort==="dia"){
+    let last=null;
+    rows.slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.zone<b.zone?-1:a.zone>b.zone?1:0)||(a.n||0)-(b.n||0)).forEach(r=>{
+      const g=r.d+"|"+r.zone;
+      if(g!==last){ last=g; const n=rows.filter(x=>x.d===r.d&&x.zone===r.zone).length; h+=`<div class="allhdr" style="border-color:${ALL_COL[ALL_ORD.indexOf(r.d)]}">${dowName(r.d)}${r.zone?" · "+esc(r.zone):""} <span>${n} cliente${n!==1?"s":""}</span></div>`; }
+      const otros=r.all.filter(x=>x!==r);
+      h+=row(r, dayChip(r)+(otros.length?`<span class="dmas">también: ${otros.map(x=>DIAS[x.d]).join(", ")}</span>`:""));
+    });
+  } else {
+    const seen=new Set();
+    rows.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).forEach(r=>{ if(seen.has(r.key)) return; seen.add(r.key);
+      h+=row(r, r.all.slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)).map(dayChip).join("")); });
+  }
+  $("#allList").innerHTML=h;
+}
+function allText(){
+  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.n||0)-(b.n||0));
+  let t="", last=null;
+  rows.forEach(r=>{ const g=r.d+"|"+r.zone; if(g!==last){ last=g; t+=(t?"\n":"")+"*"+dowName(r.d).toUpperCase()+(r.zone?" – "+r.zone:"")+"*\n"; }
+    t+=(r.n!=null?"#"+r.n+" ":"")+r.name+" – "+r.address+(r.qr?" (Caja "+r.qr+")":"")+"\n"; });
+  return t;
+}
+$("#histAll").onclick=()=>{ closeAll(); $("#allQ").value=""; allSt.day="all"; open("#vAll"); renderAll(); };
+$("#allQ").addEventListener("input",renderAll);
+$("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
+document.querySelector("#vAll .allsort").addEventListener("click",e=>{ const b=e.target.closest("[data-s]"); if(!b) return; allSt.sort=b.dataset.s; renderAll(); });
+$("#allList").addEventListener("click",e=>{ const el=e.target.closest(".allrow"); if(!el) return; const r=allData().find(x=>x.key===el.dataset.k); if(!r) return;
+  copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.all.map(x=>DIAS[x.d]).join(", ")+")":"No se pudo copiar")); });
+$("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
+$("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)||(a.n||0)-(b.n||0));
+  if(!rows.length){ toast("No hay clientes para descargar"); return; }
+  const csv=[["Día","Zona","Número","Nombre","Dirección","Caja","Otros días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.d),r.zone,r.n,r.name,r.address,r.qr,r.all.filter(x=>x!==r).map(x=>dowName(x.d)).join(" / ")].map(q).join(","))).join("\r\n");
+  dl("todos-los-clientes.csv","\ufeff"+csv); };
 $("#histBak").onclick=()=>{ closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
 $("#bakCopy").onclick=()=>copy(bakData()).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
 $("#bakDl").onclick=()=>dl("mi-ruta-respaldo-"+todayKey()+".json", bakData());
