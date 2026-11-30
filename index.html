@@ -255,7 +255,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .seg{background:#dfe6e2;border-radius:12px}
 #segFilter{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,1fr)}
 #segFilter button,#segOrder button{text-align:center;padding:8px 6px;font-size:13.5px}
-#segFilter .notasf{grid-column:1/-1;margin-top:3px}
+#segFilter .notasf{grid-column:1/4;margin-top:3px}
+#segFilter .mapf{grid-column:4/5;margin-top:3px;font-weight:800;color:#1d4ed8;background:#eff6ff;border-radius:10px}
 #segFilter .notasf span{font-weight:800}
 .gpsnow{order:-1;width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800;font-size:15px;background:#0e7490;color:#fff;box-shadow:0 2px 8px #0e749044}
 .gpsnow:disabled{opacity:.75}
@@ -390,6 +391,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
           <button data-f="given">Pasadas</button>
           <button data-f="all">Todas</button>
           <button data-f="notas" class="notasf">📌 Clientes con nota <span id="notasN"></span></button>
+          <button type="button" class="mapf" id="btnMap2">🗺️ Mapa</button>
         </div>
         <div class="seg" id="segOrder">
           <button data-o="list" class="on">Orden lista</button>
@@ -1133,7 +1135,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-g";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-h";
 }
 
 /* ---------- dup detection ---------- */
@@ -1613,7 +1615,7 @@ function onAct(e){
 }
 $("#list").addEventListener("click",onAct);
 $("#scanBody").addEventListener("click",onAct);
-$("#segFilter").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; ui.filter=b.dataset.f; render(); window.scrollTo(0,0); });
+$("#segFilter").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.id==="btnMap2"){ $("#btnMap").click(); return; } ui.filter=b.dataset.f; render(); window.scrollTo(0,0); });
 $("#segOrder").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b||!cur) return; routes[cur].order=b.dataset.o; persist(cur); render(); window.scrollTo(0,0); if(b.dataset.o==="route") toast(lastMarked(routes[cur])>=0?"Ordenadas desde la última que hiciste: #"+routes[cur].stops[lastMarked(routes[cur])].n:"Ordenadas por cercanía"); });
 $("#q").addEventListener("input",render);
 // "y siguiente" abre la última app que usaste (Maps o Waze) desde una tarjeta
