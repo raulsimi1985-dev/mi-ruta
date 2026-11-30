@@ -342,6 +342,38 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .toast{border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
 .toast.show{transform:translateX(-50%)}
 
+/* 🧭 modo moto */
+#moto{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 40%,#12312a,#05110d 70%);color:#fff;display:flex;flex-direction:column;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));font-family:inherit;overflow:hidden}
+#moto[hidden]{display:none}
+body.motoing{overflow:hidden}
+.mtop{width:100%;display:flex;align-items:center;justify-content:space-between}
+.mtop button{width:48px;height:48px;border-radius:50%;border:0;background:#ffffff1a;color:#fff;font-size:22px}
+.mtop .mic.on{background:#dc2626;box-shadow:0 0 0 0 #dc2626aa;animation:mpulse 1.4s infinite}
+@keyframes mpulse{0%{box-shadow:0 0 0 0 #dc262699}70%{box-shadow:0 0 0 16px #dc262600}100%{box-shadow:0 0 0 0 #dc262600}}
+.mprog{font-size:15px;color:#ffffffbb}.mprog b{font-size:24px;color:#fbbf24}
+.mclient{text-align:center;margin-top:8px;max-width:100%}
+.mnum{display:inline-block;background:#fbbf24;color:#1c1300;font-weight:900;font-size:20px;padding:3px 14px;border-radius:99px}
+.mname{font-size:26px;font-weight:800;line-height:1.15;margin-top:6px}
+.maddr{font-size:16px;color:#ffffffaa;margin-top:4px}
+.mcomp{flex:1;display:flex;align-items:center;justify-content:center;min-height:200px}
+.mring{position:relative;width:min(62vw,260px);height:min(62vw,260px);border-radius:50%;border:3px solid #ffffff22;display:grid;place-items:center;box-shadow:inset 0 0 40px #00000066}
+.mnorth{position:absolute;left:50%;top:50%;margin:-11px 0 0 -9px;font-weight:900;color:#f87171;font-size:16px;transition:transform .4s,opacity .3s}
+#mtArrow{width:62%;height:62%;transition:transform .5s cubic-bezier(.2,.8,.2,1),opacity .3s;filter:drop-shadow(0 6px 18px #22c55e88)}
+#mtArrow path{fill:#22c55e}
+.mdist{font-size:56px;font-weight:900;letter-spacing:-.02em;line-height:1}
+.mhint{font-size:17px;color:#ffffffcc;margin-top:4px;min-height:22px;text-align:center}
+.mheard{font-size:13px;color:#fca5a5;min-height:18px;margin-top:4px;text-align:center}
+.mbtns{width:100%;display:flex;gap:10px;margin-top:10px}
+.mb{flex:1;height:78px;border:0;border-radius:20px;font-size:28px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:inherit}
+.mb span{font-size:17px;font-weight:800}
+.mb.ok{background:#16a34a}.mb.cl{background:#b45309}
+.mbtns2{width:100%;display:flex;gap:8px;margin-top:8px}
+.mbtns2>*{flex:1;height:46px;border-radius:14px;border:0;background:#ffffff1a;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:15px;font-family:inherit}
+#moto.arr{background:radial-gradient(circle at 50% 40%,#166534,#052e16 75%)}
+#moto.arr .mdist{color:#86efac}
+#moto.arr .mdist::after{content:" · ¡LLEGÓ!";font-size:24px}
+#moto.arr .mb.ok{animation:mpulse2 1.2s infinite}
+@keyframes mpulse2{0%{transform:scale(1)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -412,7 +444,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
     <nav class="tb">
       <button id="btnStk"><i>🏷️</i>Stickers</button>
       <button id="btnSplit"><i>✂️</i>Dividir</button>
-      <button id="btnMap"><i>🗺️</i>Mapa</button>
+      <button id="btnMoto"><i>🧭</i>Modo moto</button>
+      <button id="btnMap" style="display:none"><i>🗺️</i>Mapa</button>
       <button id="btnHist"><i>📅</i>Días</button>
     </nav>
     <div style="display:none"><i id="barFill"></i></div>
@@ -513,6 +546,17 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
+
+<div id="moto" hidden>
+  <div class="mtop"><button id="mtClose" aria-label="Salir">✕</button><div class="mprog" id="mtProg"></div><button id="mtMic" class="mic">🎙️</button></div>
+  <div class="mclient"><div class="mnum" id="mtNum"></div><div class="mname" id="mtName"></div><div class="maddr" id="mtAddr"></div></div>
+  <div class="mcomp"><div class="mring" id="mtRing"><div class="mnorth" id="mtNorth">N</div><svg id="mtArrow" viewBox="0 0 100 100"><path d="M50 6 L80 86 L50 70 L20 86 Z"/></svg></div></div>
+  <div class="mdist" id="mtDist">—</div>
+  <div class="mhint" id="mtHint"></div>
+  <div class="mheard" id="mtHeard"></div>
+  <div class="mbtns"><button class="mb cl" data-m="closed">🔒<span>Cerrado</span></button><button class="mb ok" data-m="done">✓<span>Visitada</span></button></div>
+  <div class="mbtns2"><a id="mtMaps" target="_blank" rel="noopener">📍 Maps</a><a id="mtWaze" target="_blank" rel="noopener">🚗 Waze</a><button data-m="skip">⏭️ Saltar</button></div>
+</div>
 
 <div class="veil" id="vNoLoc"><div class="sheet" style="max-height:92vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="nlTitle">📍 Sin ubicación fija</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1172,7 +1216,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-k";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-m";
 }
 
 /* ---------- dup detection ---------- */
@@ -2368,6 +2412,7 @@ $("#bakIn").onclick=()=>{
   closeAll(); render(); toast("✓ Datos cargados: "+Object.keys(d.routes||{}).length+" días, "+Object.keys((d.fixed||{}).locs||{}).length+" ubicaciones");
 };
 $("#btnMap").onclick=()=>{ openMap(); applyZoom(); };
+$("#btnMoto").onclick=()=>motoOpen();
 $("#mapBox").addEventListener("click",e=>{
   const g=e.target.closest(".pin"); if(!g) return; showPin(+g.dataset.i);
 });
@@ -2779,6 +2824,127 @@ function decirMarca(s,a){
 function decirLbl(){ $("#histDecir").textContent="🔊 Decir el número al marcar: "+(decirOn?"Sí":"No"); }
 decirLbl();
 $("#histDecir").onclick=()=>{ decirOn=!decirOn; try{ localStorage.setItem("mrd_decir",decirOn?"1":"0"); }catch(e){} decirLbl(); if(decirOn) decirMarca({n:41},"done"); toast(decirOn?"🔊 Le digo el número cada vez que marque un cliente":"Ya no le digo el número al marcar"); };
+/* ================= 🧭 MODO MOTO + 🎙️ MANEJO POR VOZ ================= */
+let motoOn=false, motoT=null, motoSkip=new Set(), motoHead=null, motoCompass=null, motoPrevPos=null, motoArrived=null, motoWake=null, lastMark=null;
+function motoRoute(){ return cur&&routes[cur]; }
+function motoTarget(){ const r=motoRoute(); if(!r) return null; const o=orderedIdx(r).filter(i=>r.stops[i].status==="pend"&&!motoSkip.has(i)); if(!o.length){ const o2=orderedIdx(r).filter(i=>r.stops[i].status==="pend"); return o2.length?o2[0]:null; } return o[0]; }
+function motoWhere(s){ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng,ex:true}; try{ if(GEO){ const e=llOf(s); if(e) return {lat:e.lat,lng:e.lng}; } }catch(e){} return null; }
+function falta(r){ return r.stops.filter(s=>s.status==="pend").length; }
+function motoTxtDist(d){ return d<1000?(d<20?"aquí":Math.round(d/10)*10+" m"):(d/1000).toFixed(1)+" km"; }
+function motoOpen(){
+  const r=motoRoute(); if(!r){ toast("Primero cargue la ruta"); return; }
+  setGeoFor(r); motoOn=true; motoSkip.clear(); motoArrived=null; $("#moto").hidden=false; document.body.classList.add("motoing");
+  if(GPS_OK&&!gpsOn){ gpsOn=true; try{ localStorage.setItem("mrd_gps","1"); }catch(e){} }
+  if(GPS_OK) gpsStart();
+  try{ if(navigator.wakeLock) navigator.wakeLock.request("screen").then(w=>motoWake=w).catch(()=>{}); }catch(e){}
+  window.addEventListener("deviceorientationabsolute",motoOri,true); window.addEventListener("deviceorientation",motoOri,true);
+  clearInterval(motoT); motoT=setInterval(motoTick,700); motoTick(true);
+  const t=motoTarget(); if(t!=null){ const s=r.stops[t]; decir(`Modo moto. Siguiente: cliente ${s.n}, ${s.name}.`); }
+}
+function motoClose(){ motoOn=false; clearInterval(motoT); $("#moto").hidden=true; document.body.classList.remove("motoing"); vozEscStop(); try{ motoWake&&motoWake.release(); }catch(e){} motoWake=null;
+  window.removeEventListener("deviceorientationabsolute",motoOri,true); window.removeEventListener("deviceorientation",motoOri,true); render(); showNext(); }
+function motoOri(e){ let h=null; if(e.webkitCompassHeading!=null) h=e.webkitCompassHeading; else if(e.absolute&&e.alpha!=null) h=(360-e.alpha)%360; if(h!=null){ const so=(screen.orientation&&screen.orientation.angle)||0; motoCompass=(h+so)%360; } }
+function motoTick(first){
+  if(!motoOn) return; const r=motoRoute(); if(!r){ motoClose(); return; }
+  const i=motoTarget(); const n=falta(r);
+  $("#mtProg").innerHTML=`<b>${n}</b> ${n===1?"falta":"faltan"}`;
+  if(i==null){ $("#mtNum").textContent="🎉"; $("#mtName").textContent="¡Ruta terminada!"; $("#mtAddr").textContent="No le quedan pendientes."; $("#mtDist").textContent=""; $("#mtHint").textContent=""; $("#mtArrow").style.opacity=0; $("#moto").classList.remove("arr"); return; }
+  const s=r.stops[i], w=motoWhere(s);
+  $("#mtNum").textContent="#"+s.n; $("#mtName").textContent=s.name||"(sin nombre)"; $("#mtAddr").textContent=s.address||"";
+  $("#mtMaps").href=gmapsUrl(s); $("#mtWaze").href=wazeUrl(s);
+  const fresh=gps&&Date.now()-gps.at<60000;
+  if(!w){ $("#mtDist").textContent="Sin ubicación"; $("#mtHint").textContent="Este cliente no tiene ubicación: guíese por la dirección."; $("#mtArrow").style.opacity=.15; $("#moto").classList.remove("arr"); return; }
+  if(!fresh){ $("#mtDist").textContent="…"; $("#mtHint").textContent=GPS_OK?"Esperando el GPS…":"El GPS solo funciona en la app instalada"; $("#mtArrow").style.opacity=.3; return; }
+  // rumbo: GPS en movimiento; si está quieto, la brújula del celular
+  if(motoPrevPos && hav(motoPrevPos.lat,motoPrevPos.lng,gps.lat,gps.lng)>12){ motoHead=rumbo(motoPrevPos.lat,motoPrevPos.lng,gps.lat,gps.lng); motoPrevPos={lat:gps.lat,lng:gps.lng,at:Date.now()}; }
+  if(!motoPrevPos) motoPrevPos={lat:gps.lat,lng:gps.lng,at:Date.now()};
+  const moving=motoPrevPos&&Date.now()-motoPrevPos.at<8000&&motoHead!=null;
+  const head=moving?motoHead:motoCompass;
+  const d=hav(gps.lat,gps.lng,w.lat,w.lng), b=rumbo(gps.lat,gps.lng,w.lat,w.lng);
+  $("#mtDist").textContent=motoTxtDist(d)+(w.ex?"":" aprox.");
+  const arrow=$("#mtArrow"); arrow.style.opacity=1;
+  if(head!=null){ arrow.style.transform=`rotate(${(b-head+360)%360}deg)`; { const R=$("#mtRing").offsetWidth/2-14; $("#mtNorth").style.transform=`rotate(${-head}deg) translateY(${-R}px) rotate(${head}deg)`; } $("#mtNorth").style.opacity=1;
+    const rel=((b-head+540)%360)-180; $("#mtHint").textContent=Math.abs(rel)<=30?"Siga derecho":(Math.abs(rel)>=140?"Le quedó atrás":(rel>0?"Hacia la derecha":"Hacia la izquierda")); }
+  else { arrow.style.transform=`rotate(${b}deg)`; $("#mtNorth").style.opacity=0; $("#mtHint").textContent="Arranque o gire el celular para orientar la flecha"; }
+  const near=d<=Math.max(30,Math.min(gps.acc||30,50));
+  const k=cur+"|"+i;
+  if(near && motoArrived!==k){ motoArrived=k; $("#moto").classList.add("arr"); try{ navigator.vibrate&&navigator.vibrate([250,120,250,120,400]); }catch(e){} const msg=`Llegó al cliente ${s.n}, ${s.name}`; if(decirBusy) setTimeout(()=>{ if(motoOn&&motoArrived===k) decir(msg); },3000); else decir(msg); }
+  if(!near && d>70 && motoArrived===k){ motoArrived=null; }
+  $("#moto").classList.toggle("arr",motoArrived===k);
+  if(motoArrived===k) $("#mtHint").textContent="Márquelo cuando termine";
+}
+function markStop(i,a){
+  const r=motoRoute(), s=r.stops[i]; if(!s) return;
+  lastMark={i,status:s.status,at:s.at};
+  s.status=a; s.at=Date.now(); persist(cur); try{ gpsRefresh(); }catch(e){} render();
+  const n=falta(r), nx=motoTarget(), ns=nx!=null?r.stops[nx]:null;
+  toast(ST[a]+" #"+s.n+(ns?" · Siguiente: #"+ns.n+" "+ns.name:""));
+  decir(`Cliente ${s.n}, ${a==="done"?"visitado":a==="closed"?"cerrado":"no encontrado"}.`+(ns?` Siguiente: ${ns.n}, ${ns.name}. Faltan ${n}.`:" ¡Terminó la ruta!"));
+  motoArrived=null; if(motoOn) motoTick();
+}
+$("#moto").addEventListener("click",e=>{
+  if(e.target.closest("#mtClose")){ motoClose(); return; }
+  if(e.target.closest("#mtMic")){ vozEscToggle(); return; }
+  const b=e.target.closest("[data-m]"); if(!b) return; const i=motoTarget(); if(i==null) return;
+  if(b.dataset.m==="skip"){ motoSkip.add(i); motoArrived=null; motoTick(); const r=motoRoute(), t=motoTarget(); if(t!=null) decir(`Siguiente: cliente ${r.stops[t].n}, ${r.stops[t].name}`); return; }
+  markStop(i,b.dataset.m);
+});
+/* voz que habla (pausa el oído mientras habla, para no escucharse a sí misma) */
+let decirBusy=false, decirId=0;
+function decir(txt,onend){
+  if(!("speechSynthesis" in window)){ onend&&onend(); return; }
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
+    u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=1; decirBusy=true; vozEscPause();
+    const id=++decirId;
+    u.onend=u.onerror=()=>{ if(id!==decirId) return; decirBusy=false; vozEscResume(); onend&&onend(); };
+    speechSynthesis.speak(u); setTimeout(()=>{ if(id===decirId&&decirBusy){ decirBusy=false; vozEscResume(); } },12000);
+  }catch(e){ onend&&onend(); }
+}
+/* 🎙️ escuchar comandos */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null, escOn=false, escPaused=false;
+function vozEscToggle(){ if(escOn){ vozEscStop(); decir("Dejé de escuchar"); } else vozEscStart(); }
+function vozEscStart(){
+  if(!SR){ toast("Este celular no deja reconocer la voz en el navegador"); return; }
+  escOn=true; $("#mtMic").classList.add("on"); $("#mtHeard").textContent="🎙️ Escuchando… diga: visitado, cerrado, cuál sigue, cuántos faltan";
+  decir("Lo escucho. Diga visitado, cerrado, cuál sigue o cuántos faltan.");
+}
+function vozEscStop(){ escOn=false; try{ rec&&rec.abort(); }catch(e){} rec=null; const m=$("#mtMic"); if(m) m.classList.remove("on"); const h=$("#mtHeard"); if(h) h.textContent=""; }
+function vozEscPause(){ escPaused=true; try{ rec&&rec.abort(); }catch(e){} rec=null; }
+function vozEscResume(){ escPaused=false; if(escOn&&motoOn) setTimeout(vozListen,250); }
+function vozListen(){
+  if(!escOn||escPaused||rec||!SR) return;
+  try{
+    rec=new SR(); rec.lang="es-CO"; rec.interimResults=false; rec.maxAlternatives=3; rec.continuous=false;
+    rec.onresult=e=>{ const alts=[...e.results[e.results.length-1]].map(a=>a.transcript); vozCmd(alts); };
+    rec.onerror=e=>{ if(e.error==="not-allowed"||e.error==="service-not-allowed"){ vozEscStop(); toast("Dele permiso de micrófono a la app"); } };
+    rec.onend=()=>{ rec=null; if(escOn&&!escPaused) setTimeout(vozListen,300); };
+    rec.start();
+  }catch(e){ rec=null; setTimeout(vozListen,1000); }
+}
+function vozCmd(alts){
+  const r=motoRoute(); if(!r) return;
+  const norm=t=>deacc(String(t||"").toLowerCase()).replace(/[¿?¡!.,]/g," ").replace(/\s+/g," ").trim();
+  const t=norm(alts[0]); $("#mtHeard").textContent="🎙️ «"+alts[0]+"»";
+  const all=alts.map(norm).join(" | ");
+  const numM=all.match(/\b(\d{1,3})\b/); const byNum=numM?r.stops.findIndex(s=>s.n===+numM[1]):-1;
+  const tgt=()=>byNum>=0?byNum:motoTarget();
+  if(/deshac|corrij|me equivoque/.test(all)){ if(lastMark){ const s=r.stops[lastMark.i]; s.status=lastMark.status; s.at=lastMark.at; persist(cur); render(); decir(`Listo, el cliente ${s.n} volvió a pendientes.`); lastMark=null; motoTick(); } else decir("No hay nada para deshacer."); return; }
+  if(/no encontr/.test(all)){ const i=tgt(); if(i!=null&&i>=0) markStop(i,"notfound"); return; }
+  if(/cerrad|cerro|esta cerrado/.test(all)){ const i=tgt(); if(i!=null&&i>=0) markStop(i,"closed"); return; }
+  if(/visitad|listo|hecho|ya pase|ya quedo|terminado|marcar/.test(all)){ const i=tgt(); if(i!=null&&i>=0) markStop(i,"done"); return; }
+  if(/cuant|faltan|falta/.test(all)){ const n=falta(r), d=r.stops.filter(s=>s.status==="done").length; decir(`Le faltan ${n} clientes. Lleva ${d} visitados.`); return; }
+  if(/salt|despues|otro/.test(all)){ const i=motoTarget(); if(i!=null){ motoSkip.add(i); motoTick(); const j=motoTarget(); if(j!=null) decir(`Siguiente: cliente ${r.stops[j].n}, ${r.stops[j].name}`); } return; }
+  if(/sigue|siguiente|proximo|cual es|donde|lejos|distancia|direccion/.test(all)){ const i=motoTarget(); if(i==null){ decir("Ya no le quedan clientes."); return; } const s=r.stops[i], w=motoWhere(s);
+    let extra=""; if(w&&gps){ const d=hav(gps.lat,gps.lng,w.lat,w.lng); extra=` Está a ${d<1000?Math.round(d/10)*10+" metros":(d/1000).toFixed(1).replace(".",",")+" kilómetros"}.`+($("#mtHint").textContent&&/derech|izquier|atras|derecho/i.test($("#mtHint").textContent)?" "+$("#mtHint").textContent+".":""); }
+    decir(`Siguiente: cliente ${s.n}, ${s.name}. ${addrHabla(s.address)}.${extra}`); return; }
+  if(/waze/.test(all)){ const i=motoTarget(); if(i!=null) window.open(wazeUrl(r.stops[i]),"_blank"); return; }
+  if(/maps|mapa|google/.test(all)){ const i=motoTarget(); if(i!=null) window.open(gmapsUrl(r.stops[i]),"_blank"); return; }
+  if(/ayuda|comandos|que puedo/.test(all)){ decir("Puede decir: visitado, cerrado, no encontrado, cuál sigue, cuántos faltan, saltar, deshacer, o abrir Waze."); return; }
+  if(/deja de escuchar|silencio|apaga/.test(all)){ vozEscStop(); decir("Dejé de escuchar."); return; }
+  decir("No le entendí. Diga visitado, cerrado, cuál sigue o cuántos faltan.");
+}
+function addrHabla(a){ return String(a||"").replace(/#/g," número ").replace(/\bCra\.?\b|\bKr\.?\b/gi,"Carrera").replace(/\bCl{1,2}\.?\b/gi,"Calle").replace(/\bAv\.?\b/gi,"Avenida").replace(/(\d)\s*-\s*(\d)/g,"$1 $2"); }
 let optsOpen=false;
 document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
