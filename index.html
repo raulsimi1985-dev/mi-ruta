@@ -342,6 +342,26 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .toast{border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
 .toast.show{transform:translateX(-50%)}
 
+/* 🎬 película */
+.tmap.peli{height:64vh}
+.pectl{display:flex;gap:8px;align-items:center}
+.pectl input{flex:1;accent-color:#7c3aed}
+.pectl button{border:0;border-radius:12px;background:#7c3aed;color:#fff;font-weight:800;min-width:46px;height:40px;font-size:16px;font-family:inherit}
+.pectl #peSpd{background:#ede9fe;color:#5b21b6;font-size:13px}
+.pewarn{font-size:12px;color:#92400e;background:#fef3c7;border-radius:8px;padding:5px 8px;margin-top:6px}
+.peclock{position:absolute;left:8px;top:8px;background:#111827dd;color:#fff;font-weight:800;font-size:15px;padding:6px 10px;border-radius:10px;z-index:3;pointer-events:none}
+.pestats{position:absolute;left:8px;right:60px;bottom:22px;display:flex;flex-wrap:wrap;gap:5px;z-index:3;pointer-events:none}
+.pestats span{background:#ffffffee;border-radius:9px;padding:4px 8px;font-size:13px;box-shadow:0 1px 4px #0003}
+.pepop{position:absolute;left:50%;top:52px;transform:translateX(-50%);max-width:88%;background:#7c3aed;color:#fff;border-radius:12px;padding:7px 12px;font-size:13.5px;text-align:center;z-index:3;pointer-events:none;opacity:0;box-shadow:0 4px 14px #0004}
+.pepop.show{animation:pepop 2.6s ease forwards}
+.pepop.fin{animation:none;opacity:1;font-size:15px;background:#111827}
+@keyframes pepop{0%{opacity:0;transform:translate(-50%,-8px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
+.pepin{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid #fff;color:#fff;display:grid;place-items:center;font-size:11px;box-shadow:0 1px 4px #0006}
+.pepin b{font-size:11.5px;line-height:1}
+.pepin i{position:absolute;right:-6px;top:-6px;font-style:normal;font-size:11px;background:#fff;border-radius:50%;width:16px;height:16px;display:grid;place-items:center;color:#111}
+.pepin.new{animation:pepin .6s ease}
+@keyframes pepin{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+.pemoto{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:20px;box-shadow:0 0 0 4px #7c3aed66,0 2px 8px #0005}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -506,6 +526,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <label for="histDate">Abrir otro día (por ejemplo, mañana)</label>
   <div class="btnrow" style="margin-top:4px"><input type="date" id="histDate"><button class="big alt" id="histOpen" style="padding:11px">Abrir</button></div>
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
+  <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
@@ -1172,7 +1193,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-n";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-p";
 }
 
 /* ---------- dup detection ---------- */
@@ -1227,7 +1248,7 @@ const GPS_OK=!IN_CLAUDE && !!navigator.geolocation;
 function gpsStart(){
   if(!GPS_OK||!gpsOn||gpsWatch!=null) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{
-      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; vozCheck(p.coords);
+      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; vozCheck(p.coords); trkAdd(gps);
       // reordena solo si se movió más de ~60 m (para que la lista no brinque a cada rato)
       if(gps.acc<=150 && (!gpsFix || hav(gpsFix.lat,gpsFix.lng,gps.lat,gps.lng)>60 || Date.now()-gpsFix.at>180000)){ gpsFix=Object.assign({},gps); render(); }
       else if(was!=null) render();
@@ -1256,7 +1277,7 @@ function gpsNow(){
   const done=(ok,msg)=>{ b.disabled=false; b.innerHTML="🛰️<small>GPS</small>"; toast(msg); };
   gpsStop(); clearTimeout(gpsRefT);
   try{ navigator.geolocation.getCurrentPosition(p=>{
-      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()};
+      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; trkAdd(gps);
       gpsFix=Object.assign({},gps); ordCache={k:null,v:null};
       const r=cur&&routes[cur]; if(r&&r.order!=="route"){ r.order="route"; persist(cur); }
       render(); showNext(); gpsStart();
@@ -2185,6 +2206,7 @@ function tmDraw(){
     h+=`<div class="tmpin${it.ap?" ap":""}" data-i="${it.i}" style="left:${x-17}px;top:${y-17}px;background:${it.col}">${it.lab}</div>`; });
   h+=`<div class="tmattr">© OpenStreetMap</div>`;
   $("#lmapIn").innerHTML=h;
+  if(TM.after) TM.after();
 }
 function tmZoom(dz, fx, fy){
   const box=$("#lmap"), W=box.clientWidth, H=box.clientHeight; const nz=Math.max(10,Math.min(19,TM.z+dz)); if(nz===TM.z) return;
@@ -2219,7 +2241,7 @@ function tmBind(){
   box.addEventListener("pointerup",end); box.addEventListener("pointercancel",end);
 }
 function openMapReal(){
-  TM.onPin=null; mapBackSplit=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes";
+  TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes";
   const r=routes[cur]; if(!r) return; setGeoFor(r);
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
   const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; return GEO?llOf(s):null; };
@@ -2340,6 +2362,7 @@ function allText(){
   return t;
 }
 $("#gpsNow").onclick=gpsNow;
+$("#histPeli").onclick=()=>{ closeAll(); openPeli(); };
 $("#histAll").onclick=()=>{ closeAll(); $("#allQ").value=""; allSt.day="all"; open("#vAll"); renderAll(); };
 $("#allQ").addEventListener("input",renderAll);
 $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
@@ -2660,6 +2683,7 @@ function renderSplit(k){
 const SP_COL=["#dc2626","#2563eb","#16a34a","#9333ea","#ea580c","#0891b2","#be185d","#65a30d"];
 let mapBackSplit=null;
 function openSplitMap(k, ix){
+  TM.after=null; peliStop();
   const r=routes[k]; if(!r||!r.split) return;
   const geo=(k===cur)?(setGeoFor(r),GEO):fitGeo(r.stops);
   const ks=r.stops.map(x=>x.k).filter(v=>v!=null).sort((a,b)=>a-b), kMed=ks.length?ks[Math.floor(ks.length/2)]:null;
@@ -2690,6 +2714,7 @@ function openSplitMap(k, ix){
 }
 function backToSplit(){ const k=mapBackSplit; mapBackSplit=null; TM.onPin=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes"; openSplit(); if(k&&routes[k]){ $("#spRoute").value=k; showSplit(); } }
 $("#mapBack").onclick=backToSplit;
+document.querySelectorAll("#vMap [data-close]").forEach(b=>b.addEventListener("click",()=>{ peliStop(); TM.after=null; }));
 function splitText(r,ix){
   const list=splitStops(r,ix).sort((a,b)=>a.n-b.n);
   return [`✂️ Parte ${ix+1} de ${r.split.groups.length} · ${list.length} clientes`, `Números: ${compressNums(list.map(s=>s.n))}`, "", list.map(s=>`#${s.n} ${s.name} – ${s.address} (Caja ${s.qr||"-"})`).join("\n")].join("\n");
@@ -2779,6 +2804,108 @@ function decirMarca(s,a){
 function decirLbl(){ $("#histDecir").textContent="🔊 Decir el número al marcar: "+(decirOn?"Sí":"No"); }
 decirLbl();
 $("#histDecir").onclick=()=>{ decirOn=!decirOn; try{ localStorage.setItem("mrd_decir",decirOn?"1":"0"); }catch(e){} decirLbl(); if(decirOn) decirMarca({n:41},"done"); toast(decirOn?"🔊 Le digo el número cada vez que marque un cliente":"Ya no le digo el número al marcar"); };
+/* ================= 🎬 PELÍCULA DEL DÍA ================= */
+/* 1) mientras trabaja: se guarda por dónde pasa (solo con la app abierta) */
+let trkMem=null, trkKey=null, trkSaveT=0;
+function trkAdd(g){
+  try{
+    if(!g||g.acc>60) return; const k="mrd_trk_"+todayKey();
+    if(trkKey!==k){ trkKey=k; try{ trkMem=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){ trkMem=[]; } trkClean(); }
+    const t=Math.round(Date.now()/1000), last=trkMem[trkMem.length-1];
+    if(last){ const d=hav(last[0],last[1],g.lat,g.lng), dt=Math.max(1,t-last[2]); if(d<15) return; if(d/dt>35) return; }
+    trkMem.push([+g.lat.toFixed(6),+g.lng.toFixed(6),t]);
+    if(trkMem.length>6000) trkMem=trkMem.filter((_,i)=>i%2===0);
+    if(Date.now()-trkSaveT>20000||trkMem.length%10===0){ trkSaveT=Date.now(); localStorage.setItem(k,JSON.stringify(trkMem)); }
+  }catch(e){}
+}
+window.addEventListener("pagehide",()=>{ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} });
+document.addEventListener("visibilitychange",()=>{ if(document.hidden){ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} } });
+function trkClean(){ try{ const lim=Date.now()-21*86400000; Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ const d=k.slice(8).split("-").map(Number); if(new Date(d[0],d[1]-1,d[2]).getTime()<lim) localStorage.removeItem(k); }); }catch(e){} }
+function trkOf(date){ if(date===trkKey?.slice(8)&&trkMem) return trkMem.slice(); try{ return JSON.parse(localStorage.getItem("mrd_trk_"+date)||"[]"); }catch(e){ return []; } }
+/* 2) la película */
+const PELI={on:false,raf:0,play:false,dur:45,p:0,data:null,last:0};
+function peliStop(){ PELI.on=false; PELI.play=false; cancelAnimationFrame(PELI.raf); }
+function peliDays(){ return Object.keys(routes).filter(k=>routes[k].stops.some(s=>s.at&&s.status!=="pend")).sort().reverse(); }
+function peliBuild(date){
+  const r=routes[date]; if(!r) return null;
+  const geo=(date===cur)?(setGeoFor(r),GEO):fitGeo(r.stops);
+  const ks=r.stops.map(x=>x.k).filter(v=>v!=null).sort((a,b)=>a-b), kMed=ks.length?ks[Math.floor(ks.length/2)]:null;
+  const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; const k2=s.k!=null?s.k:kMed; if(s.c==null||k2==null||!geo) return null; return {lat:geo.A[0]+geo.A[1]*s.c+geo.A[2]*k2, lng:geo.B[0]+geo.B[1]*s.c+geo.B[2]*k2}; };
+  const ev=r.stops.map((s,i)=>({s,i,t:Math.round((s.at||0)/1000),ll:where(s)})).filter(e=>e.t&&e.s.status!=="pend"&&e.ll).sort((a,b)=>a.t-b.t);
+  const trk=trkOf(date);
+  let pts=trk.map(p=>({lat:p[0],lng:p[1],t:p[2]})).concat(ev.map(e=>({lat:e.ll.lat,lng:e.ll.lng,t:e.t,ev:e}))).sort((a,b)=>a.t-b.t);
+  if(pts.length<2) return {r,ev,pts,empty:true};
+  // tiempo de película: los ratos quietos largos (almuerzo, esperas) se acortan a 3 min
+  let v=0; pts.forEach((p,i)=>{ if(i){ const g=p.t-pts[i-1].t; v+=Math.min(g,180); } p.v=v; });
+  let km=0; pts.forEach((p,i)=>{ if(i){ const d=hav(pts[i-1].lat,pts[i-1].lng,p.lat,p.lng); if(d<3000) km+=d; } p.km=km; });
+  return {r,ev,pts,V:v,km,trk:trk.length};
+}
+function hhmmS(t){ const d=new Date(t*1000); let h=d.getHours(), m=d.getMinutes(); const ap=h>=12?"p. m.":"a. m."; h=h%12||12; return h+":"+String(m).padStart(2,"0")+" "+ap; }
+function openPeli(date){
+  const days=peliDays(); if(!days.length){ toast("Todavía no hay días con clientes marcados"); return; }
+  date=date&&days.includes(date)?date:(days.includes(cur)?cur:days[0]);
+  const D=peliBuild(date); if(!D||D.empty){ toast("Ese día no tiene clientes marcados con ubicación"); return; }
+  TM.onPin=null; mapBackSplit=null; $("#mapBack").style.display="none";
+  $("#mapTitle").textContent="🎬 Película del día";
+  $("#mapSub").innerHTML=`<select id="peDay" class="search" style="margin:0 0 8px;padding:8px 10px">${days.map(k=>`<option value="${k}"${k===date?" selected":""}>${dateLabel(k)}${routes[k].zone?" · "+esc(routes[k].zone):""}</option>`).join("")}</select>
+    <div class="pectl"><button id="pePlay">▶️</button><input type="range" id="peBar" min="0" max="1000" value="0"><button id="peSpd">${PELI.dur}s</button></div>`+
+    (D.trk<5?`<div class="pewarn">Este día no tiene camino grabado con GPS: la película va en línea recta de cliente en cliente, por la hora en que los marcó.</div>`:"");
+  $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
+  closeAll(); open("#vMap");
+  $("#mapBox").innerHTML='<div id="lmap" class="tmap peli"><div id="lmapIn"></div><div class="peclock" id="peClock"></div><div class="pestats" id="peStats"></div><div class="pepop" id="pePop"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button></div></div>';
+  $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
+  ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
+  TM.items=[]; TM.line=[]; TM.me=null; TM.onPin=null;
+  PELI.on=true; PELI.data=D; PELI.p=0; PELI.lastEv=-1;
+  TM.after=peliDraw;
+  tmBind();
+  requestAnimationFrame(()=>{ tmFit(D.pts); tmDraw(); peliPlay(true); });
+  $("#peDay").onchange=e=>{ peliStop(); openPeli(e.target.value); };
+  $("#pePlay").onclick=()=>peliPlay(!PELI.play);
+  $("#peSpd").onclick=()=>{ const o=[25,45,90]; PELI.dur=o[(o.indexOf(PELI.dur)+1)%o.length]; $("#peSpd").textContent=PELI.dur+"s"; };
+  $("#peBar").oninput=e=>{ PELI.p=+e.target.value/1000; peliPlay(false); peliDraw(); };
+}
+function peliPlay(on){
+  PELI.play=on; const b=$("#pePlay"); if(b) b.textContent=on?"⏸️":"▶️";
+  cancelAnimationFrame(PELI.raf);
+  if(on){ if(PELI.p>=1) { PELI.p=0; PELI.lastEv=-1; } PELI.last=performance.now(); PELI.raf=requestAnimationFrame(peliStep); }
+}
+function peliStep(now){
+  if(!PELI.on||!PELI.play) return;
+  const dt=(now-PELI.last)/1000; PELI.last=now;
+  PELI.p=Math.min(1,PELI.p+dt/PELI.dur); peliDraw();
+  const bar=$("#peBar"); if(bar) bar.value=Math.round(PELI.p*1000);
+  if(PELI.p>=1){ peliPlay(false); peliEnd(); return; }
+  PELI.raf=requestAnimationFrame(peliStep);
+}
+function peliDraw(){
+  const D=PELI.data, L=$("#lmapIn"); if(!D||!L||!$("#lmap")) return;
+  const box=$("#lmap"), W=box.clientWidth, H=box.clientHeight, z=TM.z, x0=TM.cx-W/2, y0=TM.cy-H/2;
+  const P=ll=>[mX(ll.lng,z)-x0, mY(ll.lat,z)-y0];
+  const V=D.V*PELI.p, pts=D.pts;
+  let j=0; while(j<pts.length-1 && pts[j+1].v<=V) j++;
+  let cur2=pts[j]; if(j<pts.length-1){ const a=pts[j], b=pts[j+1], f=(b.v-a.v)>0?(V-a.v)/(b.v-a.v):0; cur2={lat:a.lat+(b.lat-a.lat)*f, lng:a.lng+(b.lng-a.lng)*f, t:a.t+(b.t-a.t)*f, km:a.km+(b.km-a.km)*f}; }
+  const path=pts.slice(0,j+1).concat([cur2]);
+  const done=D.ev.filter(e=>{ const q=pts.find(p=>p.ev===e); return q&&q.v<=V; });
+  let h=`<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;pointer-events:none"><polyline points="${path.map(ll=>P(ll).join(",")).join(" ")}" fill="none" stroke="#7c3aed" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".85"/></svg>`;
+  const col=st=>st==="done"?"#16a34a":st==="closed"?"#d97706":st==="given"?"#2563eb":"#64748b";
+  const ico=st=>st==="done"?"✓":st==="closed"?"🔒":st==="given"?"👥":"?";
+  done.forEach((e,k)=>{ const [x,y]=P(e.ll); const fresh=k===done.length-1; h+=`<div class="pepin${fresh?" new":""}" style="left:${x-15}px;top:${y-15}px;background:${col(e.s.status)}"><b>${e.s.n}</b><i>${ico(e.s.status)}</i></div>`; });
+  { const [x,y]=P(cur2); h+=`<div class="pemoto" style="left:${x-17}px;top:${y-17}px">🛵</div>`; }
+  let ov=document.getElementById("peLay"); if(!ov||!L.contains(ov)){ ov=document.createElement("div"); ov.id="peLay"; ov.style.cssText="position:absolute;inset:0;pointer-events:none"; L.appendChild(ov); }
+  ov.innerHTML=h;
+  const vis=done.filter(e=>e.s.status==="done").length, cer=done.filter(e=>e.s.status==="closed").length, pas=done.filter(e=>e.s.status==="given").length;
+  const t0=pts[0].t, el=Math.max(0,Math.round(((cur2.t||t0)-t0)/60));
+  $("#peClock").textContent="🕒 "+hhmmS(cur2.t||t0);
+  $("#peStats").innerHTML=`<span>✓ <b>${vis}</b></span>${cer?`<span>🔒 <b>${cer}</b></span>`:""}${pas?`<span>👥 <b>${pas}</b></span>`:""}<span>🛵 <b>${((cur2.km||0)/1000).toFixed(1)}</b> km</span><span>⏱ <b>${el>=60?Math.floor(el/60)+" h "+(el%60):el+" min"}</b></span>`;
+  if(done.length-1!==PELI.lastEv){ PELI.lastEv=done.length-1; const e=done[done.length-1]; if(e){ const pp=$("#pePop"); pp.innerHTML=`${ico(e.s.status)} <b>#${e.s.n}</b> ${esc(e.s.name)} · ${hhmmS(e.t)}`; pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show"); try{ PELI.play&&navigator.vibrate&&navigator.vibrate(15); }catch(x){} } }
+}
+function peliEnd(){
+  const D=PELI.data, pts=D.pts, vis=D.ev.filter(e=>e.s.status==="done").length, cer=D.ev.filter(e=>e.s.status==="closed").length;
+  const mins=Math.round((pts[pts.length-1].t-pts[0].t)/60);
+  const pp=$("#pePop"); pp.innerHTML=`🏁 <b>${vis} visitados</b>${cer?` · ${cer} cerrados`:""} · ${(D.km/1000).toFixed(1)} km · ${Math.floor(mins/60)} h ${mins%60} min<br><small>de ${hhmmS(pts[0].t)} a ${hhmmS(pts[pts.length-1].t)}</small>`;
+  pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show","fin");
+}
 let optsOpen=false;
 document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
