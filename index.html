@@ -363,6 +363,21 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 @keyframes pepin{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
 .pemoto{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:20px;box-shadow:0 0 0 4px #7c3aed66,0 2px 8px #0005}
 .tb{grid-template-columns:repeat(3,1fr)!important}
+/* 📅 clientes de otro día */
+.tag-xd{flex-shrink:0;background:#c026d3;color:#fff;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:8px;letter-spacing:.03em}
+.card .hd .num.xd{background:#fae8ff!important;color:#a21caf!important;outline:2px solid #e879f9}
+.card.xdcard::before{background:#c026d3!important}
+.card.xdcard{background:#fdf8ff}
+.xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
+.xdrow{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line)}
+.xdrow:last-child{border-bottom:0}
+.xdrow input{width:20px;height:20px;margin-top:2px;accent-color:#c026d3;flex-shrink:0}
+.xdrow span{display:flex;flex-direction:column}
+.xdrow small{color:var(--muted);font-size:12.5px}
+.xdrow.ya{opacity:.5}
+.xdhave{background:#fdf4ff;border:1px solid #f0abfc;border-radius:12px;padding:8px 10px;font-size:13.5px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.xdhave span{display:inline-flex;gap:6px;align-items:center;background:#fff;border-radius:9px;padding:3px 4px 3px 8px}
+.xdhave button{border:1px solid #f0abfc;background:#fff;color:#a21caf;border-radius:7px;font-weight:800;font-size:12px;padding:3px 7px}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -528,11 +543,25 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="btnrow" style="margin-top:4px"><input type="date" id="histDate"><button class="big alt" id="histOpen" style="padding:11px">Abrir</button></div>
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
   <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
+  <button class="big" id="histXd" style="background:#c026d3">📅 Mezclar clientes de otro día</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">📦 Pasar mis datos (respaldo)</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
+  <button class="big alt" data-close>Cerrar</button>
+</div></div>
+
+<div class="veil" id="vXd"><div class="sheet" style="max-height:94vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📅 Clientes de otro día</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="xdSub"></p>
+  <div class="alldays" id="xdDays"></div>
+  <div id="xdHave"></div>
+  <div id="xdPick" style="display:none">
+    <div class="btnrow" style="margin:4px 0 6px"><input class="search" id="xdNums" placeholder="Números, ej: 40 en adelante" style="margin:0"><button class="big alt" id="xdAll" style="padding:9px;flex:0 0 auto;width:auto">Todos</button></div>
+    <div id="xdList" class="xdlist"></div>
+  </div>
+  <button class="big" id="xdGo" style="background:#c026d3;display:none">Agregar a la ruta de hoy</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1194,7 +1223,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-q";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -1488,7 +1517,7 @@ function render(){
   document.querySelectorAll("#segOrder button").forEach(b=>b.classList.toggle("on",b.dataset.o===(r.order||"list")));
   const q=deacc($("#q").value.trim().toLowerCase());
   const dups=dupMap(r.stops);
-  const nDup={}; r.stops.forEach(x=>{ if(x.status!=="given") nDup[x.n]=(nDup[x.n]||0)+1; });
+  const nDup={}; r.stops.forEach(x=>{ if(x.status!=="given"&&x.xdow==null) nDup[x.n]=(nDup[x.n]||0)+1; });
   let idx=orderedIdx(r).filter(i=>{
     const s=r.stops[i];
     if(ui.filter==="pend" && (s.status==="done"||s.status==="given")) return false;
@@ -1610,10 +1639,10 @@ function render(){
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("skip w2","closed","🔒 Cerrado")}
          ${goBtn("go w2","done","✓ Visitada")}`;
-      more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button>${goBtn("","notfound","❓ No encontrada"+sig)}<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button>${goBtn("","notfound","❓ No encontrada"+sig)}<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
-    return hdr+`<div data-ci="${i}" class="card ${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
-      <div class="hd"><div class="num">${s.n}</div><div class="name">${esc(s.name)}</div>${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
+    return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
+      <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
       <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
@@ -1678,6 +1707,7 @@ function onAct(e){
     const first=a==="mvup"?s:o, second=a==="mvup"?o:s;
     toast("↕️ #"+first.n+" va antes del #"+second.n+" · guardado para este día", undo);
   }
+  else if(a==="xdrem"){ const r2=routes[cur]; const s2=r2.stops.splice(i,1)[0]; openMore.clear(); persist(cur); render(); toast("Se quitó #"+s2.n+" ("+DOW_FULL[s2.xdow]+") de esta ruta"); }
   else if(a==="edit"){ openEdit(i); }
   else if(a==="del"){ noteI=i; $("#edDel").onclick(); }
 }
@@ -1763,6 +1793,7 @@ function diffLists(oldStops,newStops){
 }
 /* aplica la lista nueva a una ruta de un día, conservando lo marcado */
 function applyToRoute(r,newStops,zone){
+  const extras=r.stops.filter(s=>s.xdow!=null); r.stops=r.stops.filter(s=>s.xdow==null);   // los de otro día se conservan aparte
   const {m,unused}=matchLists(r.stops,newStops);
   const out=[];
   newStops.forEach(s=>{
@@ -1773,7 +1804,7 @@ function applyToRoute(r,newStops,zone){
   // los que ya no están: se quitan si estaban pendientes; si ya los marcaste (o los agregaste a mano, sin Caja) se conservan
   unused.forEach(o=>{ if(o.status!=="pend" || !o.qr) out.push(o); });
   out.sort((a,b)=>(a.n||0)-(b.n||0));
-  r.stops=out; r.seq=null; if(zone) r.zone=zone;
+  r.stops=out.concat(extras.filter(x=>!out.some(o=>o.qr&&o.qr===x.qr))); r.seq=null; if(zone) r.zone=zone;
 }
 /* si hoy no hay ruta pero hay una guardada para este día de la semana, la arma sola */
 function ensureToday(){
@@ -1876,7 +1907,7 @@ $("#impGo").onclick=()=>{
   if(!p.stops.length){ toast("No encontré clientes en el texto. Revisa que copiaste la lista completa."); return; }
   const key=tplKeyFor(p.zone,date), old=tpls[key], route=routes[date];
   // con qué comparar: la ruta de ese día, la ruta guardada de esa zona, o la de ese mismo día de la semana: la que más se parezca
-  const cands=[]; if(route&&route.stops.length) cands.push(route.stops); if(old) cands.push(old.stops);
+  const cands=[]; if(route&&route.stops.length) cands.push(route.stops.filter(s=>s.xdow==null)); if(old) cands.push(old.stops);
   Object.values(tpls).forEach(t=>{ if(t!==old && t.dow===dowOf(date)) cands.push(t.stops); });
   let base=null, bestM=-1; cands.forEach(c=>{ const k=matchLists(c,p.stops).m.size; if(k>bestM){ bestM=k; base=c; } });
   const d=base?diffLists(base,p.stops):null;
@@ -2077,7 +2108,8 @@ $("#cfGo").onclick=()=>{
 
 /* report */
 function buildReport(){
-  const r=routes[cur], st=r.stops, total=st.length, by=k=>st.filter(s=>s.status===k);
+  const r=routes[cur], st=r.stops.filter(s=>s.xdow==null), total=st.length, by=k=>st.filter(s=>s.status===k);
+  const xs=r.stops.filter(s=>s.xdow!=null);
   const done=by("done"), closed=by("closed"), nf=by("notfound"), pend=by("pend");
   const L=[]; L.push("📋 Ruta del "+shortDate(cur)+(r.zone?" · "+r.zone:"")); L.push("");
   L.push(`✅ Visitadas: ${done.length} de ${total}`);
@@ -2092,6 +2124,8 @@ function buildReport(){
   if(nf.length){ L.push(""); L.push("❓ NO ENCONTRADAS"); nf.forEach(s=>L.push(line(s))); }
   if(gv.length){ L.push(""); L.push("👥 PASADAS A COMPAÑEROS"); const byTo={}; gv.forEach(s=>(byTo[s.to||"compañero"]=byTo[s.to||"compañero"]||[]).push(s)); Object.keys(byTo).forEach(k=>L.push(`• ${k}: `+byTo[k].sort((a,b)=>a.n-b.n).map(s=>"#"+s.n).join(", "))); }
   if($("#repPend").checked && pend.length){ L.push(""); L.push("⏳ PENDIENTES"); pend.forEach(s=>L.push(line(s))); }
+  if(xs.length){ L.push(""); L.push("📅 DE OTROS DÍAS"); const ic=s=>s.status==="done"?"✅":s.status==="closed"?"🔒":s.status==="notfound"?"❓":s.status==="given"?"👥":"⏳";
+    xs.slice().sort((a,b)=>a.xdow-b.xdow||a.n-b.n).forEach(s=>L.push(`${ic(s)} ${DOW_FULL[s.xdow]} #${s.n} ${s.name} (Caja ${s.qr||"-"})${s.status==="done"&&s.at?" "+hhmm(s.at):""}`)); }
   if($("#repDone").checked && done.length){ L.push(""); L.push("✅ VISITADAS"); done.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(s=>L.push(`• ${s.at?hhmm(s.at)+" ":""}#${s.n} ${s.name} (Caja ${s.qr||"-"})${s.note?" – "+s.note:""}`)); }
   return L.join("\n");
 }
@@ -2117,7 +2151,7 @@ function giveTargets(){
   const r=routes[cur], nums=parseNums($("#giveNums").value);
   const ok=[], skipped=[], missing=[];
   nums.forEach(n=>{
-    const i=r.stops.findIndex(s=>s.n===n);
+    const i=r.stops.findIndex(s=>s.n===n&&s.xdow==null);
     if(i<0) missing.push(n);
     else if(r.stops[i].status==="done"||r.stops[i].status==="given") skipped.push(r.stops[i]);
     else ok.push(i);
@@ -2316,7 +2350,7 @@ function allData(){
   });
   src.sort((a,b)=>((b.t.updated||0)-(a.t.updated||0)));
   const by={}, out=[];
-  src.forEach(({d,t})=>t.stops.forEach(x=>{
+  src.forEach(({d,t})=>t.stops.forEach(x=>{ if(x.xdow!=null) return;
     const k=x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
     let it=by[k]; if(!it){ it=by[k]={key:k, name:x.name||"", address:x.address||"", qr:x.qr||"", days:[]}; out.push(it); }
     if(!it.days.some(z=>z.d===d)) it.days.push({d, n:x.n});
@@ -2799,7 +2833,7 @@ function alignNext(smooth){
 let decirOn=(()=>{ try{ return localStorage.getItem("mrd_decir")!=="0"; }catch(e){ return true; } })();
 function decirMarca(s,a){
   if(!decirOn||!("speechSynthesis" in window)) return;
-  const txt="Cliente "+s.n+", "+(a==="done"?"visitado":a==="closed"?"cerrado":"no encontrado");
+  const txt="Cliente "+s.n+(s.xdow!=null?" del "+DOW_FULL[s.xdow]:"")+", "+(a==="done"?"visitado":a==="closed"?"cerrado":"no encontrado");
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
     u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; u.volume=1; speechSynthesis.speak(u); }catch(e){}
 }
@@ -2908,6 +2942,49 @@ function peliEnd(){
   const pp=$("#pePop"); pp.innerHTML=`🏁 <b>${vis} visitados</b>${cer?` · ${cer} cerrados`:""} · ${(D.km/1000).toFixed(1)} km · ${Math.floor(mins/60)} h ${mins%60} min<br><small>de ${hhmmS(pts[0].t)} a ${hhmmS(pts[pts.length-1].t)}</small>`;
   pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show","fin");
 }
+/* ================= 📅 MEZCLAR CLIENTES DE OTRO DÍA ================= */
+let xdDay=null, xdSel=new Set();
+function xdSource(d){
+  const today=todayKey();
+  let t=Object.values(routes).filter(r=>r.date!==cur&&r.stops&&r.stops.length&&dowOf(r.date)===d&&r.date<=today).sort((a,b)=>a.date<b.date?1:-1)[0];
+  if(!t) t=Object.values(tpls).filter(x=>x.dow===d&&(x.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
+  return t?t.stops.filter(x=>x.xdow==null):[];
+}
+function openXd(){
+  const r=routes[cur]; if(!r){ toast("Primero abra la ruta de hoy"); return; }
+  xdDay=null; xdSel.clear(); $("#xdNums").value=""; closeAll(); open("#vXd"); renderXd();
+}
+function renderXd(){
+  const r=routes[cur], dHoy=dowOf(cur);
+  $("#xdSub").textContent=`Escoja el día y los clientes que va a hacer hoy (${DOW_FULL[dHoy]}). Le salen en la lista y en la ruta corta, marcados con el día al que pertenecen.`;
+  const days=[1,2,3,4,5,6,0].filter(d=>d!==dHoy).map(d=>({d,n:xdSource(d).length})).filter(x=>x.n);
+  $("#xdDays").innerHTML=days.length?days.map(x=>`<button data-xd="${x.d}" class="${xdDay===x.d?"on":""}" style="--dc:#c026d3">${DOW_FULL[x.d].replace(/^./,c=>c.toUpperCase())} <b>${x.n}</b></button>`).join(""):`<p class="sub">No hay listas guardadas de otros días. Pegue primero la lista de ese día.</p>`;
+  const have=r.stops.filter(s=>s.xdow!=null), by={}; have.forEach(s=>(by[s.xdow]=by[s.xdow]||[]).push(s));
+  $("#xdHave").innerHTML=Object.keys(by).length?`<div class="xdhave"><b>Ya tiene mezclados hoy:</b> `+Object.keys(by).map(d=>`<span>${DOW_FULL[d]} (${by[d].length}) <button data-xdrm="${d}">Quitar</button></span>`).join(" ")+`</div>`:"";
+  if(xdDay==null){ $("#xdPick").style.display="none"; $("#xdGo").style.display="none"; return; }
+  const inHoy=new Set(r.stops.map(s=>s.qr).filter(Boolean));
+  const list=xdSource(xdDay).slice().sort((a,b)=>a.n-b.n);
+  $("#xdPick").style.display="block";
+  $("#xdList").innerHTML=list.map(s=>{ const ya=s.qr&&inHoy.has(s.qr); const k=s.qr||("n"+s.n);
+    return `<label class="xdrow${ya?" ya":""}"><input type="checkbox" data-xk="${esc(k)}"${ya?" disabled":""}${xdSel.has(k)?" checked":""}><span><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${ya?" · ya está en la ruta de hoy":""}</small></span></label>`; }).join("");
+  const n=xdSel.size; $("#xdGo").style.display="block"; $("#xdGo").textContent=n?`Agregar ${n} cliente${n>1?"s":""} del ${DOW_FULL[xdDay]} a hoy`:"Escoja los clientes";
+  $("#xdGo").disabled=!n;
+}
+$("#xdDays").addEventListener("click",e=>{ const b=e.target.closest("[data-xd]"); if(!b) return; xdDay=+b.dataset.xd; xdSel.clear(); $("#xdNums").value=""; renderXd(); });
+$("#xdHave").addEventListener("click",e=>{ const b=e.target.closest("[data-xdrm]"); if(!b) return; const d=+b.dataset.xdrm, r=routes[cur]; const n=r.stops.filter(s=>s.xdow===d).length; r.stops=r.stops.filter(s=>s.xdow!==d); persist(cur); render(); renderXd(); toast(`Se quitaron ${n} clientes del ${DOW_FULL[d]}`); });
+$("#xdList").addEventListener("change",e=>{ const c=e.target.closest("[data-xk]"); if(!c) return; if(c.checked) xdSel.add(c.dataset.xk); else xdSel.delete(c.dataset.xk); renderXd(); });
+$("#xdAll").onclick=()=>{ const r=routes[cur], inHoy=new Set(r.stops.map(s=>s.qr).filter(Boolean)); const ks=xdSource(xdDay).filter(s=>!(s.qr&&inHoy.has(s.qr))).map(s=>s.qr||("n"+s.n)); const all=ks.every(k=>xdSel.has(k)); if(all) xdSel.clear(); else ks.forEach(k=>xdSel.add(k)); renderXd(); };
+$("#xdNums").addEventListener("input",()=>{ const v=$("#xdNums").value.trim(); if(!v) return; const r=routes[cur], inHoy=new Set(r.stops.map(s=>s.qr).filter(Boolean)); const src=xdSource(xdDay); const maxN=Math.max(0,...src.map(s=>s.n||0));
+  const nums=new Set(); v.replace(/(\d+)\s*(?:\+|en\s*adelante|para\s*adelante|hasta\s*el\s*final)/gi,(m,a)=>{ for(let k=+a;k<=maxN;k++) nums.add(k); return ""; }).replace(/(\d+)\s*(?:-|–|a|al|hasta)\s*(\d+)|(\d+)/gi,(m,a,b,c)=>{ if(c) nums.add(+c); else { let x=+a,y=+b; if(x>y)[x,y]=[y,x]; for(let k=x;k<=y&&k-x<400;k++) nums.add(k); } return m; });
+  xdSel.clear(); src.forEach(s=>{ if(nums.has(s.n)&&!(s.qr&&inHoy.has(s.qr))) xdSel.add(s.qr||("n"+s.n)); }); renderXd(); });
+$("#xdGo").onclick=()=>{
+  const r=routes[cur]; if(!xdSel.size) return;
+  const add=xdSource(xdDay).filter(s=>xdSel.has(s.qr||("n"+s.n))).map(s=>Object.assign(freshStop(s),{xdow:xdDay}));
+  r.stops=r.stops.concat(add); ordCache={k:null,v:null}; persist(cur);
+  if(r.order!=="route"){ r.order="route"; }
+  closeAll(); render(); showNext(); toast(`📅 Se agregaron ${add.length} clientes del ${DOW_FULL[xdDay]} · quedan mezclados en la ruta corta`);
+};
+$("#histXd").onclick=openXd;
 let optsOpen=false;
 document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
