@@ -362,6 +362,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .pepin.new{animation:pepin .6s ease}
 @keyframes pepin{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
 .pemoto{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:20px;box-shadow:0 0 0 4px #7c3aed66,0 2px 8px #0005}
+.tb{grid-template-columns:repeat(3,1fr)!important}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -430,7 +431,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
       <div class="ring" id="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="rb"/><circle cx="22" cy="22" r="19" class="rf" id="ringFill"/></svg><b id="progTxt">0/0</b></div>
     </div>
     <nav class="tb">
-      <button id="btnStk"><i>🏷️</i>Stickers</button>
+      <button id="btnStk" style="display:none"><i>🏷️</i>Stickers</button>
       <button id="btnSplit"><i>✂️</i>Dividir</button>
       <button id="btnMap"><i>🗺️</i>Mapa</button>
       <button id="btnHist"><i>📅</i>Días</button>
@@ -1193,7 +1194,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-p";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v30nov-q";
 }
 
 /* ---------- dup detection ---------- */
@@ -2473,7 +2474,8 @@ $("#locSave").onclick=()=>{
 $("#locClear").onclick=()=>{ const s=routes[cur].stops[locI]; if(fixed.locs) delete fixed.locs[s.qr]; persist(FIX); closeAll(); render(); toast("Ubicación quitada"); };
 
 /* ---------- stickers y fotos ---------- */
-function stkRow(s,i){
+function stkRow(s,i){ return ""; }   // stickers quitado de la app (30 nov)
+function stkRowOld(s,i){
   if(!ui.stk || s.status==="given") return "";
   const h=s.stkAt?" · "+hhmm(s.stkAt):"";
   if(s.stk==="si") return `<div class="stkrow"><span class="st y">🏷️ Con sticker${h}</span>${s.photo?`<button class="mini" data-a="stkview" data-i="${i}">🖼️ Ver foto</button>`:`<button class="mini sy" data-a="stkphoto" data-i="${i}">📷 Tomar foto</button>`}<button class="mini" data-a="stkreset" data-i="${i}">Cambiar</button></div>`;
