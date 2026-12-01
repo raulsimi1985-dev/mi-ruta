@@ -1223,7 +1223,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2282,11 +2282,12 @@ function openMapReal(){
   const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; return GEO?llOf(s):null; };
   const items=r.stops.map((s,i)=>({s,i,ll:(s.status==="pend"||s.status==="closed")?where(s):null})).filter(x=>x.ll);
   const miss=r.stops.filter(s=>(s.status==="pend"||s.status==="closed")).length-items.length;
-  TM.items=items.map(x=>({i:x.i, ll:x.ll, col:x.s.status==="closed"?"#ca8a04":(pos[x.i]===1?"#dc2626":"#0f6b4f"), lab:x.s.status==="closed"?"🔒":(r.order==="route"?pos[x.i]:x.s.n)}));
+  TM.items=items.map(x=>({i:x.i, ll:x.ll, col:x.s.status==="closed"?"#ca8a04":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:x.s.status==="closed"?"🔒":(r.order==="route"?pos[x.i]:x.s.n)}));
   TM.line=r.order==="route"?ord.filter(i=>r.stops[i].status==="pend").map(i=>where(r.stops[i])).filter(Boolean):[];
   TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   if(TM.me&&TM.line.length) TM.line.unshift(TM.me);
-  $("#mapSub").textContent=`${items.length} pendientes en el mapa`+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
+  const nxd=items.filter(x=>x.s.xdow!=null).length;
+  $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+`${items.length} pendientes en el mapa`+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none";
   $("#mapInfo").innerHTML="";
   open("#vMap");
@@ -2680,7 +2681,7 @@ function showSplit(){
 function calcSplit(){
   const k=$("#spRoute").value, r=routes[k]; if(!r) return; if(k===cur) setGeoFor(r); else { GEOKEY=null; GEO=fitGeo(r.stops); }
   const inc=$("#spClosed").checked;
-  const its=r.stops.map((s,i)=>({s,i,p:ck(s)})).filter(x=>x.s.status==="pend"||(inc&&x.s.status==="closed"));
+  const its=r.stops.map((s,i)=>({s,i,p:ck(s)})).filter(x=>x.s.xdow==null&&(x.s.status==="pend"||(inc&&x.s.status==="closed")));   // los de otro día no se reparten: esos los hace usted
   if(its.length<spP){ $("#spOut").innerHTML=`<p class="sub" style="margin-top:12px">Quedan ${its.length} pendientes: no alcanza para dividir en ${spP}.</p>`; spGroups=[]; return; }
   const withPos=its.filter(x=>x.p.c!=null), noPos=its.filter(x=>x.p.c==null);
   // ordenar de norte a sur (calles) o de oriente a occidente (carreras)
