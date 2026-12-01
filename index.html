@@ -1233,7 +1233,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-d";
 }
 
 /* ---------- dup detection ---------- */
@@ -2674,13 +2674,21 @@ function renderSizes(){
   const eq=spEqual(N,spP), cur2=spCustom&&spCustom.length===spP?spCustom:eq, sum=cur2.reduce((a,b)=>a+(+b||0),0);
   const same=eq.every((v,ix)=>v===cur2[ix]);
   $("#spSizes").innerHTML=`<div class="sphd">Hay <b>${N}</b> clientes para repartir${xd?` <small>(sin contar ${xd} de otro día, que los hace usted)</small>`:""} → ${same?`de a <b>${eq[0]}</b>${eq[0]!==eq[eq.length-1]?` o ${eq[eq.length-1]}`:""} en ${spP} partes`:"repartidos a su gusto"}</div>
-    <div class="spin">${cur2.map((v,ix)=>`<label><span>Parte ${ix+1}</span><input type="number" inputmode="numeric" min="1" max="${N}" data-sz="${ix}" value="${v}"></label>`).join("")}</div>
+    <div class="spin">${cur2.map((v,ix)=>`<label><span>Parte ${ix+1}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" data-sz="${ix}" value="${v}"></label>`).join("")}</div>
     <div class="spst2 ${sum===N?"ok":"bad"}">${sum===N?`✓ Suman ${N}`:(sum<N?`Faltan ${N-sum} por repartir`:`Sobran ${sum-N}: solo hay ${N}`)}</div>
     <div class="btnrow" style="margin-top:6px">${same?"":`<button class="big alt" id="spEq" style="padding:9px">↺ Igual para todos</button>`}<button class="big" id="spApply" style="padding:9px"${sum===N?"":" disabled"}>✂️ Repartir así</button></div>`;
 }
-$("#spSizes").addEventListener("input",e=>{ const inp=e.target.closest("[data-sz]"); if(!inp) return; const k=$("#spRoute").value, r=routes[k], N=spItems(r).length;
-  const v=[...document.querySelectorAll("#spSizes [data-sz]")].map(x=>Math.max(0,Math.round(+x.value||0)));
-  spCustom=v; const pos=inp.selectionStart; renderSizes(); const again=document.querySelector(`#spSizes [data-sz="${inp.dataset.sz}"]`); if(again){ again.focus(); try{ again.setSelectionRange(pos,pos); }catch(x){} } });
+$("#spSizes").addEventListener("input",e=>{ const inp=e.target.closest("[data-sz]"); if(!inp) return; spSizesUpd(); });
+/* al escribir solo se actualiza el aviso de abajo: las casillas no se vuelven a dibujar (así no se corre el cursor) */
+function spSizesUpd(){
+  const k=$("#spRoute").value, r=routes[k]; if(!r) return; const N=spItems(r).length;
+  const raw=[...document.querySelectorAll("#spSizes [data-sz]")].map(x=>x.value.trim());
+  const v=raw.map(x=>x===""?0:Math.max(0,Math.round(+x||0)));
+  spCustom=v; const sum=v.reduce((a,b)=>a+b,0), empty=raw.some(x=>x===""||x==="0");
+  const st=$("#spSizes .spst2"); if(st){ st.className="spst2 "+(sum===N&&!empty?"ok":"bad"); st.textContent=sum===N&&!empty?`✓ Suman ${N}`:(empty?"Ponga un número en cada parte":(sum<N?`Faltan ${N-sum} por repartir`:`Sobran ${sum-N}: solo hay ${N}`)); }
+  const ap=$("#spApply"); if(ap) ap.disabled=!(sum===N&&!empty);
+  const eq=$("#spEq"); if(!eq){ const row=ap&&ap.parentElement; if(row){ const bt=document.createElement("button"); bt.className="big alt"; bt.id="spEq"; bt.style.padding="9px"; bt.textContent="↺ Igual para todos"; row.insertBefore(bt,ap); } }
+}
 $("#spSizes").addEventListener("click",e=>{
   if(e.target.id==="spEq"){ spCustom=null; renderSizes(); calcSplit(); }
   else if(e.target.id==="spApply"){ calcSplit(); toast("✂️ Repartido: "+(spCustom||[]).join(" · ")); }
