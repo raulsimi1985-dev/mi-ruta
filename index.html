@@ -393,6 +393,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .eta[hidden]{display:none}
 .bakinfo{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:12px;padding:8px 10px;font-size:14px;margin:6px 0}
 .bakinfo.warn{background:#fef2f2;border-color:#fecaca;color:#991b1b}
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:14px;background:#111827;color:#fff;padding:12px 14px;font:inherit;font-size:14px;box-shadow:0 6px 20px #0005;text-align:left}
+.updbar b{color:#86efac}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -1241,7 +1243,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -3072,6 +3074,9 @@ function updEta(){
   el.hidden=false; el.innerHTML=`⏱️ Termina ≈ <b>${h}:${String(m).padStart(2,"0")} ${ap}</b> · ${pm} min por cliente`;
 }
 setInterval(()=>{ try{ updEta(); }catch(e){} },60000);
+/* aviso de versión nueva: la app abre rápido con lo guardado y, si hay cambios, ofrece actualizar */
+if(navigator.serviceWorker){ navigator.serviceWorker.addEventListener("message",e=>{ if(e.data&&e.data.type==="mrd-update"&&!document.getElementById("updBar")){
+  const b=document.createElement("button"); b.id="updBar"; b.className="updbar"; b.innerHTML="✨ Hay una versión nueva de la app · <b>Toque para actualizar</b>"; b.onclick=()=>location.reload(); document.body.appendChild(b); } }); }
 let optsOpen=false;
 document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
@@ -3221,7 +3226,8 @@ setSync(); render(); gpsStart(); vozWake();
 })();
 })();
 </script>
-<script src="carta.js"></script>
+<script src="carta.js" defer></script>
+<script>document.addEventListener("DOMContentLoaded",()=>{ try{ render(); }catch(e){} });</script>
 <script>if("serviceWorker" in navigator){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ try{ r.update(); }catch(e){} }).catch(()=>{});
   let recargo=false; navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(recargo) return; recargo=true; location.reload(); });
