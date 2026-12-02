@@ -1251,7 +1251,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-h";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-i";
 }
 
 /* ---------- dup detection ---------- */
@@ -1307,8 +1307,9 @@ function gpsStart(){
   if(!GPS_OK||!gpsOn||gpsWatch!=null) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{
       gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; vozCheck(p.coords); trkAdd(gps);
-      // reordena solo si se movió más de ~60 m (para que la lista no brinque a cada rato)
-      if(gps.acc<=150 && (!gpsFix || hav(gpsFix.lat,gpsFix.lng,gps.lat,gps.lng)>60 || Date.now()-gpsFix.at>180000) && (!gpsFix || Date.now()-gpsFix.at>15000)){ gpsFix=Object.assign({},gps); render(); }
+      // la lista NO se reordena sola mientras anda (para que no brinque): solo con el primer dato,
+      // al marcar un cliente o al tocar 🛰️ GPS. El GPS sigue sirviendo para distancias, mapa y avisos.
+      if(gps.acc<=150 && !gpsFix){ gpsFix=Object.assign({},gps); render(); }
       else if(was!=null) render();
       else updGpsBar();
     }, e=>{ gpsErr=e.code||-1; render(); }, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
@@ -1344,7 +1345,7 @@ function gpsNow(){
     {enableHighAccuracy:true, maximumAge:0, timeout:15000});
   }catch(e){ gpsStart(); done(false,"No se pudo leer el GPS"); }
 }
-function gpsUsable(){ return GPS_OK && gpsOn && gpsFix && Date.now()-gpsFix.at<300000; }
+function gpsUsable(){ return GPS_OK && gpsOn && gpsFix && Date.now()-gpsFix.at<3*3600000; }
 function gpsPoint(){ return gpsUsable()?{_i:-1,_ll:{lat:gpsFix.lat,lng:gpsFix.lng}, name:"Tu ubicación (GPS)", address:"según el GPS"}:null; }
 function updGpsBar(){ const el=document.getElementById("gpsAcc"); if(el&&gps) el.textContent="±"+Math.round(gps.acc)+" m"; }
 /* ---------- 🔊 avisos de voz: le dice por el intercomunicador cuando va pasando cerca de un cliente ---------- */
