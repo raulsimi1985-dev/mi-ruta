@@ -405,6 +405,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .comp #btnAdd,.comp #btnGive,.comp #btnSplit,.comp #histNew,.comp #histAll,.comp #histXd,.comp #histBak,
 .comp [data-a="give"],.comp [data-a="edit"],.comp [data-a="del"],.comp [data-a="xdrem"],.comp [data-a="undo"][data-give],.comp #segFilter [data-f="given"]{display:none!important}
 .comp .tb{grid-template-columns:repeat(2,1fr)!important}
+.compask{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;padding:12px}
+.compask .sheet{position:static;transform:none;width:100%;border-radius:18px}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -575,6 +577,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
+  <button class="big alt" id="histOwner" style="display:none">🔁 Salir del modo compañero (este celular es del dueño)</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
@@ -811,10 +814,11 @@ const $=s=>document.querySelector(s);
    (solo ve los clientes que le pasaron; no puede pegar listas ni cambiar el listado). Sus datos van aparte. */
 const COMP_LINK=/^#c=/.test(location.hash);
 let MODE=(()=>{ try{ return localStorage.getItem("mrd_mode")||""; }catch(e){ return ""; } })();
+let COMP_ASK=null;   // link de compañero abierto en un celular que ya tiene ruta propia: se pregunta DESPUÉS de mostrar la app
 if(COMP_LINK && MODE!=="comp"){
   let has=false; try{ const r0=JSON.parse(localStorage.getItem("mrd_routes_v1")||"{}"); has=Object.values(r0).some(x=>x&&x.stops&&x.stops.length); }catch(e){}
-  if(!has || confirm("Este link es para un compañero.\n\nSi este celular es del compañero, toque ACEPTAR.\nSi es el celular del dueño de la ruta, toque CANCELAR para no mezclar sus datos.")){ MODE="comp"; try{ localStorage.setItem("mrd_mode","comp"); }catch(e){} }
-  else { history.replaceState(null,"",location.pathname); }
+  if(!has){ MODE="comp"; try{ localStorage.setItem("mrd_mode","comp"); }catch(e){} }
+  else { COMP_ASK=location.hash; history.replaceState(null,"",location.pathname); }
 }
 const COMP=MODE==="comp", PFX=COMP?"mrdc_":"mrd_";
 const LS_KEY=PFX+"routes_v1", LS_UI=PFX+"ui_v1", LS_TPL=PFX+"tpls_v1", LS_FIX=PFX+"fixed_v1";
@@ -1268,7 +1272,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -3332,6 +3336,14 @@ setSync(); render(); gpsStart(); vozWake();
     toast(`👋 ${compName||""}: le cargaron ${stops.length} clientes`.trim());
   }catch(e){ toast("No se pudo abrir el link. Pídale que se lo mande otra vez."); }
 })();
+if(COMP_ASK){ setTimeout(()=>{
+  const v=document.createElement("div"); v.className="compask"; v.innerHTML=`<div class="sheet" style="max-width:520px;margin:auto"><h2>👥 Link de compañero</h2><p class="sub">Este link es para un compañero. Este celular ya tiene su propia ruta.</p>
+    <button class="big alt" id="caMine">Es MI celular · no cargar nada</button><button class="big" id="caComp" style="margin-top:8px">Es el celular del compañero · cargar sus clientes</button></div>`;
+  document.body.appendChild(v);
+  v.querySelector("#caMine").onclick=()=>{ v.remove(); toast("Listo, no se cargó nada. Sus datos quedan igual."); };
+  v.querySelector("#caComp").onclick=()=>{ try{ localStorage.setItem("mrd_mode","comp"); }catch(e){} location.replace(location.pathname+COMP_ASK); location.reload(); };
+},400); }
+if(COMP){ const ob=document.getElementById("histOwner"); if(ob){ ob.style.display="block"; ob.onclick=()=>{ try{ localStorage.removeItem("mrd_mode"); }catch(e){} location.replace(location.pathname); }; } }
 if(COMP){ const t=document.querySelector("#title"); if(t&&t.firstChild&&t.firstChild.nodeType===3) t.firstChild.textContent="Ruta de "+(compName||"compañero"); }
 
 (async function cloud(){
