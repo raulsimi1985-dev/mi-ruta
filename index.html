@@ -387,6 +387,10 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .spst2{margin-top:6px;font-size:13.5px;font-weight:800}
 .spst2.ok{color:#15803d}.spst2.bad{color:#b91c1c}
 #spApply:disabled{opacity:.5}
+#title{flex:1 1 auto;min-width:0}
+.eta{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;background:#ffffff26;color:#fff;border-radius:10px;padding:4px 8px;max-width:100%;letter-spacing:0;line-height:1.3}
+.eta b{font-size:15px;font-weight:900}
+.eta[hidden]{display:none}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -450,7 +454,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 <div class="wrap">
   <header>
     <div class="top">
-      <h1 id="title">Mi Ruta del Día<small id="subtitle">Sin ruta cargada</small></h1>
+      <h1 id="title">Mi Ruta del Día<small id="subtitle">Sin ruta cargada</small><span id="etaPill" class="eta" hidden></span></h1>
       <button class="faltan" id="faltanBtn" type="button" hidden><b id="faltanN">0</b><span>faltan</span></button>
       <div class="ring" id="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="rb"/><circle cx="22" cy="22" r="19" class="rf" id="ringFill"/></svg><b id="progTxt">0/0</b></div>
     </div>
@@ -1233,7 +1237,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-d";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-e";
 }
 
 /* ---------- dup detection ---------- */
@@ -1505,7 +1509,7 @@ function render(){
   const list=$("#list");
   $("#hdrRoute").hidden=!r; $("#fab").hidden=!r; $("#gpsNow").hidden=!GPS_OK;
   if(!r){
-    $("#faltanBtn").hidden=true;
+    $("#faltanBtn").hidden=true; $("#etaPill").hidden=true;
     $("#subtitle").textContent="Sin ruta cargada";
     list.innerHTML=`<div class="empty"><h2>Carga tu ruta</h2><p>Abre la app "Ruta en calle", copia todo el texto y pégalo aquí. También sirve la lista de paradas que te mandan.</p>
       <button class="big" id="emptyPaste">＋ Pegar lista</button></div>`;
@@ -1520,6 +1524,7 @@ function render(){
   $("#subtitle").textContent=(r.zone?r.zone+" · ":"")+dateLabel(cur)+(extra.length?" · "+extra.join(" · "):"");
   $("#progTxt").textContent=done+"/"+mine;
   { const fb=$("#faltanBtn"), f=Math.max(0,mine-done); fb.hidden=false; fb.onclick=()=>{ ui.filter="pend"; render(); window.scrollTo({top:0,behavior:"smooth"}); }; $("#faltanN").textContent=f; fb.classList.toggle("cero",f===0); fb.querySelector("span").textContent=f===0?"¡listo!":(f===1?"falta":"faltan"); }
+  updEta();
   $("#barFill").style.width=(mine?done/mine*100:0)+"%";
   { const c=2*Math.PI*19, f=mine?done/mine:0; const rf=$("#ringFill"); rf.style.strokeDasharray=c; rf.style.strokeDashoffset=c*(1-f); }
   document.querySelectorAll("#segFilter button").forEach(b=>b.classList.toggle("on",b.dataset.f===ui.filter));
@@ -3026,6 +3031,25 @@ $("#xdGo").onclick=()=>{
   closeAll(); render(); showNext(); toast(`📅 Se agregaron ${add.length} clientes del ${DOW_FULL[xdDay]} · quedan mezclados en la ruta corta`);
 };
 $("#histXd").onclick=openXd;
+/* ⏱️ hora en que va a terminar, según el ritmo de hoy */
+function updEta(){
+  const el=$("#etaPill"); if(!el) return; const r=cur&&routes[cur];
+  if(!r||cur!==todayKey()){ el.hidden=true; return; }
+  const left=r.stops.filter(s=>s.status==="pend").length;
+  if(!left){ el.hidden=true; return; }
+  const ts=r.stops.filter(s=>s.at&&s.status!=="pend"&&s.status!=="given"&&todayKeyOf(s.at)===cur).map(s=>s.at).sort((a,b)=>a-b);
+  if(ts.length<2){ el.hidden=false; el.innerHTML="⏱️ Marque 2 clientes y le calculo a qué hora termina"; return; }
+  // ritmo: los últimos 12 marcados, sin contar ratos quietos largos (almuerzo, esperas de más de 25 min)
+  const rec=ts.slice(-13); let tot=0, n=0;
+  for(let k=1;k<rec.length;k++){ const g=rec[k]-rec[k-1]; if(g<=25*60000){ tot+=g; n++; } }
+  if(!n){ el.hidden=false; el.innerHTML="⏱️ Calculando su ritmo…"; return; }
+  const per=tot/n, now=Date.now(), base=Math.max(now, ts[ts.length-1]);
+  const end=new Date(base+per*left);
+  let h=end.getHours(), m=end.getMinutes(); const ap=h>=12?"p. m.":"a. m."; h=h%12||12;
+  const pm=Math.max(1,Math.round(per/60000));
+  el.hidden=false; el.innerHTML=`⏱️ Termina ≈ <b>${h}:${String(m).padStart(2,"0")} ${ap}</b> · ${pm} min por cliente`;
+}
+setInterval(()=>{ try{ updEta(); }catch(e){} },60000);
 let optsOpen=false;
 document.addEventListener("toggle",e=>{ if(e.target&&e.target.classList&&e.target.classList.contains("opts")) optsOpen=e.target.open; },true);
 function noLocIdx(r){ if(!r) return []; return r.stops.map((s,i)=>i).filter(i=>{ const s=r.stops[i]; if(s.status==="given") return false; const L=locOf(s); return !(L&&(L.lat!=null||L.url)); }); }
