@@ -685,7 +685,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="mapTitle">Mapa de pendientes</h2><button class="iconbtn" data-close>✕</button></div>
   <button class="big alt" id="mapBack" style="display:none;margin:4px 0 8px;padding:10px">← Volver a la división</button>
   <p class="sub" id="mapSub"></p>
-  <div class="maplegend"><span><i style="background:#0f6b4f"></i>Abierta ya</span><span><i style="background:#eab308"></i>Cerrada, volver</span><span><i style="background:#2563eb"></i>Tu última</span></div>
+  <div class="maplegend"><span><i style="background:#0f6b4f"></i>Abierta ya</span><span><i style="background:#eab308"></i>Con novedad</span><span><i style="background:#2563eb"></i>Tu última</span></div>
   <div class="mapzoom"><button id="zOut">－</button><span id="zLbl">100%</span><button id="zIn">＋</button><small>Acerca para separar los puntos y desliza para moverte</small></div>
   <div id="mapBox"></div>
   <div id="mapInfo"></div>
@@ -764,7 +764,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="seg" id="spParts"><button data-p="2" class="on">2</button><button data-p="3">3</button><button data-p="4">4</button><button data-p="5">5</button></div>
   <label>Dividir por</label>
   <div class="seg" id="spAxis"><button data-x="c" class="on">↕ Calles</button><button data-x="k">↔ Carreras</button></div>
-  <label class="chk"><input type="checkbox" id="spClosed" checked> Incluir los cerrados (para volver)</label>
+  <label class="chk"><input type="checkbox" id="spClosed" checked> Incluir los reportados con novedad</label>
   <div id="spSizes" class="spsizes"></div>
   <div id="spOut"></div>
 </div></div>
@@ -1243,7 +1243,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -1386,7 +1386,7 @@ function vozCheck(c){
   });
   if(!llegando.length && !nuevos.length) return;
   const mts=it=>(it.exact?"":"más o menos ")+(Math.max(10,Math.round(it.d/10)*10))+" metros";
-  const quien=it=>`cliente ${it.s.n}, ${it.s.name||""}`+(it.s.status==="closed"?", que estaba cerrado,":"");
+  const quien=it=>`cliente ${it.s.n}, ${it.s.name||""}`+(it.s.status==="closed"?", que quedó con novedad,":"");
   const partes=[];
   llegando.sort((a,b)=>a.d-b.d).forEach(it=>partes.push(`Está llegando al ${quien(it)}. A ${mts(it)}${it.dir?", "+it.dir:""}.`));
   nuevos.sort((a,b)=>a.d-b.d);
@@ -1508,7 +1508,7 @@ function navUrl(s){
     ? "https://www.google.com/maps/dir/?api=1&destination="+mapsQ(s)+"&travelmode=driving"
     : "https://waze.com/ul?q="+mapsQ(s)+"&navigate=yes";
 }
-const ST={done:"✓ Visitada", closed:"🔒 Cerrada, volver", notfound:"❓ No encontrada"};
+const ST={done:"✓ Visitada", closed:"⚠️ Reportado con novedad", notfound:"⚠️ Reportado con novedad"};
 function render(){
   pickCurrent(); saveUI();
   const r=cur?routes[cur]:null; setGeoFor(r);
@@ -1524,7 +1524,7 @@ function render(){
   }
   const total=r.stops.length, cnt=k=>r.stops.filter(s=>s.status===k).length;
   const done=cnt("done"), closed=cnt("closed"), nf=cnt("notfound"), given=cnt("given"), mine=total-given;
-  const extra=[]; if(closed) extra.push(closed+" cerrada"+(closed>1?"s":"")); if(nf) extra.push(nf+" no encontrada"+(nf>1?"s":""));
+  const extra=[]; if(closed+nf) extra.push((closed+nf)+" con novedad");
   $("#subtitle").textContent=(r.zone?r.zone+" · ":"")+dateLabel(cur)+(extra.length?" · "+extra.join(" · "):"");
   if(given) extra.push(given+" pasada"+(given>1?"s":"")+" a compañeros");
   $("#subtitle").textContent=(r.zone?r.zone+" · ":"")+dateLabel(cur)+(extra.length?" · "+extra.join(" · "):"");
@@ -1620,7 +1620,7 @@ function render(){
     let hdr="";
     if(ui.filter!=="done" && !q){
       if(s.status==="pend" && isLater(s) && !laterHdr){ laterHdr=true; hdr=`<div class="grp">🕑 Abren más tarde</div>`; }
-      if((s.status==="closed"||s.status==="notfound") && !closedHdr){ closedHdr=true; hdr=`<div class="grp">🔁 Para volver</div>`; }
+      if((s.status==="closed"||s.status==="notfound") && !closedHdr){ closedHdr=true; hdr=`<div class="grp">⚠️ Reportados con novedad</div>`; }
     }
     const chips=[];
     if(s.opens!=null) chips.push(`<span class="chip ${isLater(s)&&!isDone?"open":""}">🕑 Abre ${hrLabel(s.opens)}</span>`);
@@ -1632,8 +1632,8 @@ function render(){
     if(s.qr && !locOf(s) && s.status!=="given") chips.push(`<span class="chip noloc">📍 sin ubicación</span>`);
     if(leg[i]!=null){ const d=leg[i], t=d<60?"misma cuadra que el anterior":(d<1000?"≈ "+Math.round(d/50)*50+" m del anterior":"≈ "+(d/1000).toFixed(1)+" km del anterior"); chips.unshift(`<span class="chip ${d>2500?"warn":"legc"}">↪ ${t}</span>`); }
     if(isDone) chips.push(`<span class="chip ok">✓ Visitada ${hhmm(s.at)}</span>`);
-    if(s.status==="closed") chips.push(`<span class="chip iss">🔒 Cerrada, volver${s.at?" · "+hhmm(s.at):""}</span>`);
-    if(s.status==="notfound") chips.push(`<span class="chip iss">❓ No encontrada${s.at?" · "+hhmm(s.at):""}</span>`);
+    if(s.status==="closed") chips.push(`<span class="chip iss">⚠️ Reportado con novedad${s.at?" · "+hhmm(s.at):""}</span>`);
+    if(s.status==="notfound") chips.push(`<span class="chip iss">⚠️ Reportado con novedad${s.at?" · "+hhmm(s.at):""}</span>`);
     if(s.status==="given") chips.push(`<span class="chip give">👥 Pasada a ${esc(s.to||"compañero")}${s.at?" · "+hhmm(s.at):""}</span>`);
     const looksAddr=!s.name || isAddr(s.name);
     const warns=[];
@@ -1658,9 +1658,9 @@ function render(){
       acts=`<a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps" title="Google Maps" class="ic">📍<small>Maps</small></a>
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
-         ${goBtn("skip w2","closed","🔒 Cerrado")}
+         ${goBtn("skip w2","closed","⚠️ Novedad")}
          ${goBtn("go w2","done","✓ Visitada")}`;
-      more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button>${goBtn("","notfound","❓ No encontrada"+sig)}<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
@@ -1712,7 +1712,7 @@ function onAct(e){
   else if(a==="stkclosed"){
     const prev={status:s.status,at:s.at}; s.status="closed"; s.at=Date.now(); persist(cur); gpsRefresh();
     setTimeout(()=>{ render(); showNext(); },50);
-    toast("🔒 #"+s.n+" cerrado · quedó abajo en «Para volver»", ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
+    toast("⚠️ #"+s.n+" reportado con novedad", ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
     decirMarca(s,"closed");
   }
   else if(a==="stkphoto"){ takePhoto(i); }
@@ -2134,18 +2134,16 @@ function buildReport(){
   const done=by("done"), closed=by("closed"), nf=by("notfound"), pend=by("pend");
   const L=[]; L.push("📋 Ruta del "+shortDate(cur)+(r.zone?" · "+r.zone:"")); L.push("");
   L.push(`✅ Visitadas: ${done.length} de ${total}`);
-  L.push(`🔒 Cerradas, volver: ${closed.length}`);
-  L.push(`❓ No encontradas: ${nf.length}`);
+  L.push(`⚠️ Con novedad: ${closed.length+nf.length}`);
   L.push(`⏳ Pendientes: ${pend.length}`);
   { const sy=st.filter(x=>x.stk==="si").length, sn=st.filter(x=>x.stk==="no").length; if(sy||sn) L.push(`🏷️ Con sticker: ${sy} · Sin sticker: ${sn}`); }
   const gv=by("given"); if(gv.length) L.push(`👥 Pasadas a compañeros: ${gv.length}`);
   if(done.length){ const ts=done.map(s=>s.at).filter(Boolean).sort((a,b)=>a-b); if(ts.length) L.push(`🕒 De ${hhmm(ts[0])} a ${hhmm(ts[ts.length-1])}`); }
   const line=s=>`• #${s.n} ${s.name} – ${s.address} (Caja ${s.qr||"-"})${s.note?": "+s.note:""}`;
-  if(closed.length){ L.push(""); L.push("🔒 CERRADAS, VOLVER"); closed.forEach(s=>L.push(line(s))); }
-  if(nf.length){ L.push(""); L.push("❓ NO ENCONTRADAS"); nf.forEach(s=>L.push(line(s))); }
+  if(closed.length+nf.length){ L.push(""); L.push("⚠️ REPORTADOS CON NOVEDAD"); closed.concat(nf).sort((a,b)=>a.n-b.n).forEach(s=>L.push(line(s))); }
   if(gv.length){ L.push(""); L.push("👥 PASADAS A COMPAÑEROS"); const byTo={}; gv.forEach(s=>(byTo[s.to||"compañero"]=byTo[s.to||"compañero"]||[]).push(s)); Object.keys(byTo).forEach(k=>L.push(`• ${k}: `+byTo[k].sort((a,b)=>a.n-b.n).map(s=>"#"+s.n).join(", "))); }
   if($("#repPend").checked && pend.length){ L.push(""); L.push("⏳ PENDIENTES"); pend.forEach(s=>L.push(line(s))); }
-  if(xs.length){ L.push(""); L.push("📅 DE OTROS DÍAS"); const ic=s=>s.status==="done"?"✅":s.status==="closed"?"🔒":s.status==="notfound"?"❓":s.status==="given"?"👥":"⏳";
+  if(xs.length){ L.push(""); L.push("📅 DE OTROS DÍAS"); const ic=s=>s.status==="done"?"✅":s.status==="closed"?"⚠️":s.status==="notfound"?"⚠️":s.status==="given"?"👥":"⏳";
     xs.slice().sort((a,b)=>a.xdow-b.xdow||a.n-b.n).forEach(s=>L.push(`${ic(s)} ${DOW_FULL[s.xdow]} #${s.n} ${s.name} (Caja ${s.qr||"-"})${s.status==="done"&&s.at?" "+hhmm(s.at):""}`)); }
   if($("#repDone").checked && done.length){ L.push(""); L.push("✅ VISITADAS"); done.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(s=>L.push(`• ${s.at?hhmm(s.at)+" ":""}#${s.n} ${s.name} (Caja ${s.qr||"-"})${s.note?" – "+s.note:""}`)); }
   return L.join("\n");
@@ -2303,7 +2301,7 @@ function openMapReal(){
   const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; return GEO?llOf(s):null; };
   const items=r.stops.map((s,i)=>({s,i,ll:(s.status==="pend"||s.status==="closed")?where(s):null})).filter(x=>x.ll);
   const miss=r.stops.filter(s=>(s.status==="pend"||s.status==="closed")).length-items.length;
-  TM.items=items.map(x=>({i:x.i, ll:x.ll, col:x.s.status==="closed"?"#ca8a04":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:x.s.status==="closed"?"🔒":(r.order==="route"?pos[x.i]:x.s.n)}));
+  TM.items=items.map(x=>({i:x.i, ll:x.ll, col:x.s.status==="closed"?"#ca8a04":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:x.s.status==="closed"?"⚠️":(r.order==="route"?pos[x.i]:x.s.n)}));
   TM.line=r.order==="route"?ord.filter(i=>r.stops[i].status==="pend").map(i=>where(r.stops[i])).filter(Boolean):[];
   TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   if(TM.me&&TM.line.length) TM.line.unshift(TM.me);
@@ -2471,7 +2469,7 @@ $("#mapBox").addEventListener("click",e=>{
 });
 function showPin(i){
   const r=routes[cur], s=r.stops[i];
-  const st=s.status==="closed"?"🔒 Cerrada, volver":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
+  const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}</div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
     <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
@@ -2903,7 +2901,7 @@ function alignNext(smooth){
 let decirOn=(()=>{ try{ return localStorage.getItem("mrd_decir")!=="0"; }catch(e){ return true; } })();
 function decirMarca(s,a){
   if(!decirOn||!("speechSynthesis" in window)) return;
-  const txt="Cliente "+s.n+(s.xdow!=null?" del "+DOW_FULL[s.xdow]:"")+", "+(a==="done"?"visitado":a==="closed"?"cerrado":"no encontrado");
+  const txt="Cliente "+s.n+(s.xdow!=null?" del "+DOW_FULL[s.xdow]:"")+", "+(a==="done"?"visitado":"con novedad");
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
     u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; u.volume=1; speechSynthesis.speak(u); }catch(e){}
 }
@@ -2995,7 +2993,7 @@ function peliDraw(){
   const done=D.ev.filter(e=>{ const q=pts.find(p=>p.ev===e); return q&&q.v<=V; });
   let h=`<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;pointer-events:none"><polyline points="${path.map(ll=>P(ll).join(",")).join(" ")}" fill="none" stroke="#7c3aed" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".85"/></svg>`;
   const col=st=>st==="done"?"#16a34a":st==="closed"?"#d97706":st==="given"?"#2563eb":"#64748b";
-  const ico=st=>st==="done"?"✓":st==="closed"?"🔒":st==="given"?"👥":"?";
+  const ico=st=>st==="done"?"✓":(st==="closed"||st==="notfound")?"⚠️":st==="given"?"👥":"?";
   done.forEach((e,k)=>{ const [x,y]=P(e.ll); const fresh=k===done.length-1; h+=`<div class="pepin${fresh?" new":""}" style="left:${x-15}px;top:${y-15}px;background:${col(e.s.status)}"><b>${e.s.n}</b><i>${ico(e.s.status)}</i></div>`; });
   { const [x,y]=P(cur2); h+=`<div class="pemoto" style="left:${x-17}px;top:${y-17}px">🛵</div>`; }
   let ov=document.getElementById("peLay"); if(!ov||!L.contains(ov)){ ov=document.createElement("div"); ov.id="peLay"; ov.style.cssText="position:absolute;inset:0;pointer-events:none"; L.appendChild(ov); }
@@ -3003,13 +3001,13 @@ function peliDraw(){
   const vis=done.filter(e=>e.s.status==="done").length, cer=done.filter(e=>e.s.status==="closed").length, pas=done.filter(e=>e.s.status==="given").length;
   const t0=pts[0].t, el=Math.max(0,Math.round(((cur2.t||t0)-t0)/60));
   $("#peClock").textContent="🕒 "+hhmmS(cur2.t||t0);
-  $("#peStats").innerHTML=`<span>✓ <b>${vis}</b></span>${cer?`<span>🔒 <b>${cer}</b></span>`:""}${pas?`<span>👥 <b>${pas}</b></span>`:""}<span>🛵 <b>${((cur2.km||0)/1000).toFixed(1)}</b> km</span><span>⏱ <b>${el>=60?Math.floor(el/60)+" h "+(el%60):el+" min"}</b></span>`;
+  $("#peStats").innerHTML=`<span>✓ <b>${vis}</b></span>${cer?`<span>⚠️ <b>${cer}</b></span>`:""}${pas?`<span>👥 <b>${pas}</b></span>`:""}<span>🛵 <b>${((cur2.km||0)/1000).toFixed(1)}</b> km</span><span>⏱ <b>${el>=60?Math.floor(el/60)+" h "+(el%60):el+" min"}</b></span>`;
   if(done.length-1!==PELI.lastEv){ PELI.lastEv=done.length-1; const e=done[done.length-1]; if(e){ const pp=$("#pePop"); pp.innerHTML=`${ico(e.s.status)} <b>#${e.s.n}</b> ${esc(e.s.name)} · ${hhmmS(e.t)}`; pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show"); try{ PELI.play&&navigator.vibrate&&navigator.vibrate(15); }catch(x){} } }
 }
 function peliEnd(){
   const D=PELI.data, pts=D.pts, vis=D.ev.filter(e=>e.s.status==="done").length, cer=D.ev.filter(e=>e.s.status==="closed").length;
   const mins=Math.round((pts[pts.length-1].t-pts[0].t)/60);
-  const pp=$("#pePop"); pp.innerHTML=`🏁 <b>${vis} visitados</b>${cer?` · ${cer} cerrados`:""} · ${(D.km/1000).toFixed(1)} km · ${Math.floor(mins/60)} h ${mins%60} min<br><small>de ${hhmmS(pts[0].t)} a ${hhmmS(pts[pts.length-1].t)}</small>`;
+  const pp=$("#pePop"); pp.innerHTML=`🏁 <b>${vis} visitados</b>${cer?` · ${cer} con novedad`:""} · ${(D.km/1000).toFixed(1)} km · ${Math.floor(mins/60)} h ${mins%60} min<br><small>de ${hhmmS(pts[0].t)} a ${hhmmS(pts[pts.length-1].t)}</small>`;
   pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show","fin");
 }
 /* ================= 📅 MEZCLAR CLIENTES DE OTRO DÍA ================= */
@@ -3194,7 +3192,7 @@ $("#scanFile").addEventListener("change",async()=>{
   $("#scanTitle").textContent="✓ Caja "+s.qr;
   $("#scanSub").textContent=s.status==="done"?"Esta parada ya estaba marcada como visitada ("+hhmm(s.at)+").":"Es la parada #"+s.n+" de tu ruta.";
   $("#scanBody").innerHTML=`<div class="scanbox"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div>${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
-    <div class="acts">${goBtn("skip w2","closed","🔒 Cerrado, volver"+sig)}${goBtn("go w2","done","✓ Visitada"+sig)}${goBtn("nf w6","notfound","❓ No encontrada"+sig)}</div></div>`;
+    <div class="acts">${goBtn("skip w2","closed","⚠️ Con novedad"+sig)}${goBtn("go w2","done","✓ Visitada"+sig)}${goBtn("nf w6","notfound","❓ No encontrada"+sig)}</div></div>`;
 });
 
 /* ---------- init ---------- */
