@@ -401,12 +401,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .tmtile.ok{opacity:1}
 .tmme{position:absolute;width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007;pointer-events:none;animation:mepulse 2s infinite}
 @keyframes mepulse{0%{box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007}70%{box-shadow:0 0 0 14px #2563eb00,0 1px 4px #0007}100%{box-shadow:0 0 0 0 #2563eb00,0 1px 4px #0007}}
-/* 👥 modo compañero: no puede cambiar el listado */
-.comp #btnAdd,.comp #btnGive,.comp #btnSplit,.comp #histNew,.comp #histAll,.comp #histXd,.comp #histBak,
-.comp [data-a="give"],.comp [data-a="edit"],.comp [data-a="del"],.comp [data-a="xdrem"],.comp [data-a="undo"][data-give],.comp #segFilter [data-f="given"]{display:none!important}
-.comp .tb{grid-template-columns:repeat(2,1fr)!important}
-.compask{position:fixed;inset:0;z-index:80;background:#0008;display:flex;align-items:flex-end;padding:12px}
-.compask .sheet{position:static;transform:none;width:100%;border-radius:18px}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -577,7 +571,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
-  <button class="big alt" id="histOwner" style="display:none">🔁 Salir del modo compañero (este celular es del dueño)</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
@@ -685,8 +678,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
     <button class="big alt" id="goCopy">Copiar</button>
     <a class="big" id="goWa" href="#" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">WhatsApp</a>
   </div>
-  <button class="big" id="goLink" style="background:#1d4ed8;margin-top:8px">📲 Mandarle el link de la app con sus clientes</button>
-  <p class="sub" style="margin-top:6px">Con el link, su compañero abre la app y le salen solo esos clientes, con mapa, ubicaciones y notas. Él marca visitados o con novedad y saca su reporte, pero no puede cambiar el listado.</p>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -810,20 +801,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 (function(){
 "use strict";
 const $=s=>document.querySelector(s);
-/* 👥 modo compañero: si abren el link que manda el dueño de la ruta, la app queda en "modo compañero"
-   (solo ve los clientes que le pasaron; no puede pegar listas ni cambiar el listado). Sus datos van aparte. */
-const COMP_LINK=/^#c=/.test(location.hash);
-let MODE=(()=>{ try{ return localStorage.getItem("mrd_mode")||""; }catch(e){ return ""; } })();
-let COMP_ASK=null;   // link de compañero abierto en un celular que ya tiene ruta propia: se pregunta DESPUÉS de mostrar la app
-if(COMP_LINK && MODE!=="comp"){
-  let has=false; try{ const r0=JSON.parse(localStorage.getItem("mrd_routes_v1")||"{}"); has=Object.values(r0).some(x=>x&&x.stops&&x.stops.length); }catch(e){}
-  if(!has){ MODE="comp"; try{ localStorage.setItem("mrd_mode","comp"); }catch(e){} }
-  else { COMP_ASK=location.hash; history.replaceState(null,"",location.pathname); }
-}
-const COMP=MODE==="comp", PFX=COMP?"mrdc_":"mrd_";
-const LS_KEY=PFX+"routes_v1", LS_UI=PFX+"ui_v1", LS_TPL=PFX+"tpls_v1", LS_FIX=PFX+"fixed_v1";
-let compName=(()=>{ try{ return localStorage.getItem("mrdc_name")||""; }catch(e){ return ""; } })();
-if(COMP) document.documentElement.classList.add("comp");
+const LS_KEY="mrd_routes_v1", LS_UI="mrd_ui_v1", LS_TPL="mrd_tpls_v1";
 
 /* ---------- parsing ---------- */
 const deacc=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -1225,7 +1203,7 @@ try{ Object.assign(ui, JSON.parse(localStorage.getItem(LS_UI)||"{}")); }catch(e)
 let tpls={};            // "tpl_<zona>" -> {key, zone, dow, stops, updated, from}
 try{ tpls=JSON.parse(localStorage.getItem(LS_TPL)||"{}")||{}; }catch(e){ tpls={}; }
 let fixed={notes:{},locs:{},updated:0};   // nota fija por número de Caja
-try{ fixed=JSON.parse(localStorage.getItem(LS_FIX)||"null")||fixed; }catch(e){}
+try{ fixed=JSON.parse(localStorage.getItem("mrd_fixed_v1")||"null")||fixed; }catch(e){}
 let db=null, uid=null, cloudOK=false;
 function migrate(){ fixed.notes=fixed.notes||{}; fixed.locs=fixed.locs||{};
   Object.values(routes).forEach(r=>(r.stops||[]).forEach((s,i)=>{ if(s.status==="issue") s.status="closed"; if(!s.tasks) s.tasks=[]; if(s.n==null) s.n=i+1; if(s.address){ const g=grid(s.address,s.hood); s.c=g.c; s.k=g.k; } }));
@@ -1243,7 +1221,7 @@ function pickCurrent(){
   if(cur && routes[cur]) return;
   cur = routes[todayKey()] ? todayKey() : (keys.length? keys[keys.length-1] : null);
 }
-function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(routes)); localStorage.setItem(LS_TPL, JSON.stringify(tpls)); localStorage.setItem(LS_FIX, JSON.stringify(fixed)); }catch(e){} }
+function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(routes)); localStorage.setItem(LS_TPL, JSON.stringify(tpls)); localStorage.setItem("mrd_fixed_v1", JSON.stringify(fixed)); }catch(e){} }
 const isTpl=k=>k.startsWith("tpl_");
 const FIX="notas_fijas";
 const getDoc=k=>k===FIX?fixed:(isTpl(k)?tpls[k]:routes[k]);
@@ -1272,7 +1250,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-g";
 }
 
 /* ---------- dup detection ---------- */
@@ -1546,7 +1524,6 @@ function render(){
   if(!r){
     $("#faltanBtn").hidden=true; $("#etaPill").hidden=true;
     $("#subtitle").textContent="Sin ruta cargada";
-    if(COMP){ list.innerHTML=`<div class="empty"><h2>👋 ${esc(compName||"Hola")}</h2><p>Todavía no tiene clientes. Pídale al dueño de la ruta que le mande el <b>link de la app</b> por WhatsApp y ábralo en este celular.</p></div>`; return; }
     list.innerHTML=`<div class="empty"><h2>Carga tu ruta</h2><p>Abre la app "Ruta en calle", copia todo el texto y pégalo aquí. También sirve la lista de paradas que te mandan.</p>
       <button class="big" id="emptyPaste">＋ Pegar lista</button></div>`;
     $("#emptyPaste").onclick=openImport;
@@ -1640,9 +1617,8 @@ function render(){
     if(recHtml.includes('class="recs"')) sm.push("🗺️ tramos");
     recHtml=`<details class="opts"${optsOpen?" open":""}><summary><span class="ot">⚙️ Avisos y opciones</span><span class="osum">${sm.join(" · ")}</span><span class="oarr">▾</span></summary><div class="optsin">${recHtml}</div></details>`;
   }
-  if(ui.filter==="given" && !q && !COMP){
-    const byTo={}; r.stops.filter(x=>x.status==="given").forEach(x=>{ const k=x.to||"compañero"; (byTo[k]=byTo[k]||[]).push(x); });
-    recHtml=`<div class="recs"><h3>📲 Mandar el link de la app</h3><p>Cada compañero abre su link y le salen solo sus clientes.</p><div class="btnrow" style="flex-wrap:wrap">${Object.keys(byTo).map(k=>`<button class="big" data-clink="${esc(k)}" style="padding:10px;background:#1d4ed8">${esc(k)} (${byTo[k].length})</button>`).join("")}</div></div>`+`<div class="recs"><h3>↩︎ Recuperar clientes</h3><p>Si te dicen que siempre no, vuelven a tus pendientes con el mismo número.</p>
+  if(ui.filter==="given" && !q){
+    recHtml=`<div class="recs"><h3>↩︎ Recuperar clientes</h3><p>Si te dicen que siempre no, vuelven a tus pendientes con el mismo número.</p>
       <input class="search" id="recNums" placeholder="Ej: 40 en adelante, 40-70 o 41, 43" style="margin-top:0">
       <div class="btnrow" style="margin-top:8px"><button class="big alt" id="recSome" style="padding:11px">Recuperar esos</button><button class="big" id="recAll" style="padding:11px">Recuperar todas (${given})</button></div></div>`;
   }
@@ -2161,10 +2137,9 @@ $("#cfGo").onclick=()=>{
 /* report */
 function buildReport(){
   const r=routes[cur], st=r.stops.filter(s=>s.xdow==null), total=st.length, by=k=>st.filter(s=>s.status===k);
-  const compHdr=COMP&&compName?"👤 "+compName:"";
   const xs=r.stops.filter(s=>s.xdow!=null);
   const done=by("done"), closed=by("closed"), nf=by("notfound"), pend=by("pend");
-  const L=[]; if(compHdr) L.push(compHdr); L.push("📋 Ruta del "+shortDate(cur)+(r.zone?" · "+r.zone:"")); L.push("");
+  const L=[]; L.push("📋 Ruta del "+shortDate(cur)+(r.zone?" · "+r.zone:"")); L.push("");
   L.push(`✅ Visitadas: ${done.length} de ${total}`);
   L.push(`⚠️ Con novedad: ${closed.length+nf.length}`);
   L.push(`⏳ Pendientes: ${pend.length}`);
@@ -2239,7 +2214,6 @@ function giveText(r,list,to){
   const [y,m,d]=cur.split("-");
   return ["👥 Clientes para "+to, d+"/"+m+"/"+y, r.zone||"", "", list.map(stopBlock).join("\n\n")].filter((x,k)=>x!==""||k===3).join("\n");
 }
-$("#goLink").onclick=()=>{ if(!lastGiveTo) return; const r=routes[cur]; const st=r.stops.filter(x=>lastGiveTo.keys.includes(x.qr||("n"+x.n))).sort((a,b)=>a.n-b.n); sendCompLink(lastGiveTo.to,st); };
 $("#giveGo").onclick=()=>{
   const r=routes[cur], g=giveTargets(), typed=$("#giveTo").value.trim(), to=typed||"compañero";
   if(!g.ok.length){ toast("No hay clientes para pasar con esos números"); return; }
@@ -2251,28 +2225,11 @@ $("#giveGo").onclick=()=>{
   const t=giveText(r,list,to);
   $("#goTitle").textContent=`${list.length} cliente${list.length>1?"s":""} pasado${list.length>1?"s":""} a ${to}`;
   $("#goText").textContent=t; $("#goWa").href="https://wa.me/?text="+encodeURIComponent(t);
-  lastGive=t; lastGiveTo={to,keys:list.map(x=>x.qr||("n"+x.n))}; closeAll();
+  lastGive=t; closeAll();
   if(splitReturn){ const kk=splitReturn; splitReturn=null; setTimeout(()=>{ open("#vSplit"); $("#spRoute").value=kk; showSplit(); },60); }
-  else setTimeout(()=>open("#vGiveOut"),80);
   toast(`${list.length} pasado${list.length>1?"s":""} a ${to} (#${compressNums(list.map(x=>x.n))})`, ()=>{ prev.forEach(p=>Object.assign(r.stops[p.i],{status:p.status,at:p.at,to:p.to})); persist(cur); render(); });
 };
-let lastGive="", lastGiveTo=null;
-/* ---------- 📲 link para el compañero ---------- */
-async function b64z(str){ const cs=new CompressionStream("deflate-raw"); const buf=await new Response(new Blob([str]).stream().pipeThrough(cs)).arrayBuffer(); let bin=""; new Uint8Array(buf).forEach(b=>bin+=String.fromCharCode(b)); return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
-async function unb64z(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while(t.length%4) t+="="; const bin=atob(t), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); const ds=new DecompressionStream("deflate-raw"); return await new Response(new Blob([u]).stream().pipeThrough(ds)).text(); }
-async function compLink(r,to,stops){
-  const s2=stops.map(x=>{ const L=locOf(x), note=x.qr&&fixed.notes&&fixed.notes[x.qr]; return [x.n,x.name||"",x.address||"",x.qr||"",note||"",L&&L.lat!=null?+L.lat.toFixed(6):null,L&&L.lat!=null?+L.lng.toFixed(6):null]; });
-  const pay={v:1,t:to,d:r.date||cur,z:r.zone||"",s:s2};
-  const base=location.origin+location.pathname.replace(/index\.html$/,"");
-  return base+"#c="+(await b64z(JSON.stringify(pay)));
-}
-async function sendCompLink(to,stops){
-  const r=routes[cur]; if(!r||!stops.length){ toast("No hay clientes para mandar"); return; }
-  try{ const link=await compLink(r,to,stops);
-    const msg=`👋 ${to}, estos son sus ${stops.length} clientes de hoy (${compressNums(stops.map(x=>x.n))}).\nÁbralos en la app con este link (la primera vez toque "Aceptar"):\n${link}`;
-    window.open("https://wa.me/?text="+encodeURIComponent(msg),"_blank");
-  }catch(e){ toast("No se pudo armar el link en este celular"); }
-}
+let lastGive="";
 $("#btnGive").onclick=()=>{ splitReturn=null; openGive(""); };
 $("#goCopy").onclick=()=>copy($("#goText").textContent).then(ok=>toast(ok?"Copiado":"No se pudo copiar"));
 
@@ -3000,7 +2957,7 @@ function openAddr(){
   closeAll(); open("#vAddr");
 }
 $("#histAddr").onclick=openAddr;
-$("#list").addEventListener("click",e=>{ const cl=e.target.closest("[data-clink]"); if(cl){ const to=cl.dataset.clink, r=routes[cur]; sendCompLink(to, r.stops.filter(x=>x.status==="given"&&(x.to||"compañero")===to).sort((a,b)=>a.n-b.n)); return; } if(e.target.id==="addrOpen") openAddr(); else if(e.target.id==="noLocOpen") openNoLoc(false); });
+$("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr(); else if(e.target.id==="noLocOpen") openNoLoc(false); });
 /* ---------- 📍 clientes de la ruta sin ubicación fija ---------- */
 /* después de marcar: deja a la vista el cliente que sigue, justo debajo de la barra de arriba (sin subir hasta el principio) */
 function showNext(){
@@ -3319,32 +3276,6 @@ if(!Object.keys(tpls).length){ Object.values(routes).filter(r=>r.zone).sort((a,b
 ensureToday(); saveLocal();
 cur = routes[todayKey()] ? todayKey() : ((ui.cur && routes[ui.cur]) ? ui.cur : null);
 setSync(); render(); gpsStart(); vozWake();
-/* 👥 abrir el link del compañero: carga sus clientes (guarda lo que ya había marcado) */
-(async function compImport(){
-  if(!COMP||!COMP_LINK) return;
-  try{
-    const pay=JSON.parse(await unb64z(location.hash.slice(3)));
-    history.replaceState(null,"",location.pathname);
-    if(!pay||!Array.isArray(pay.s)) throw 0;
-    if(pay.t){ compName=pay.t; try{ localStorage.setItem("mrdc_name",compName); }catch(e){} const t=document.querySelector("#title"); if(t&&t.firstChild&&t.firstChild.nodeType===3) t.firstChild.textContent="Ruta de "+compName; }
-    const d=pay.d||todayKey(), old=routes[d]&&routes[d].stops||[];
-    const stops=pay.s.map(a=>{ const [n,name,address,qr,note,lat,lng]=a; const prev=old.find(x=>(qr&&x.qr===qr)||(!qr&&x.n===n&&x.name===name));
-      if(qr){ if(lat!=null&&lng!=null&&!(fixed.locs[qr]&&fixed.locs[qr].lat!=null)) fixed.locs[qr]={lat,lng,at:Date.now()}; if(note) fixed.notes[qr]=note; }
-      return Object.assign(freshStop({n,name,address,qr}), prev?{status:prev.status,at:prev.at}:{}); });
-    routes[d]={date:d, zone:pay.z?("Clientes de la "+pay.z):"Clientes pasados", stops, order:"route", updated:Date.now(), comp:true};
-    fixed.updated=Date.now(); migrate(); cur=d; ui.filter="pend"; saveLocal(); render();
-    toast(`👋 ${compName||""}: le cargaron ${stops.length} clientes`.trim());
-  }catch(e){ toast("No se pudo abrir el link. Pídale que se lo mande otra vez."); }
-})();
-if(COMP_ASK){ setTimeout(()=>{
-  const v=document.createElement("div"); v.className="compask"; v.innerHTML=`<div class="sheet" style="max-width:520px;margin:auto"><h2>👥 Link de compañero</h2><p class="sub">Este link es para un compañero. Este celular ya tiene su propia ruta.</p>
-    <button class="big alt" id="caMine">Es MI celular · no cargar nada</button><button class="big" id="caComp" style="margin-top:8px">Es el celular del compañero · cargar sus clientes</button></div>`;
-  document.body.appendChild(v);
-  v.querySelector("#caMine").onclick=()=>{ v.remove(); toast("Listo, no se cargó nada. Sus datos quedan igual."); };
-  v.querySelector("#caComp").onclick=()=>{ try{ localStorage.setItem("mrd_mode","comp"); }catch(e){} location.replace(location.pathname+COMP_ASK); location.reload(); };
-},400); }
-if(COMP){ const ob=document.getElementById("histOwner"); if(ob){ ob.style.display="block"; ob.onclick=()=>{ try{ localStorage.removeItem("mrd_mode"); }catch(e){} location.replace(location.pathname); }; } }
-if(COMP){ const t=document.querySelector("#title"); if(t&&t.firstChild&&t.firstChild.nodeType===3) t.firstChild.textContent="Ruta de "+(compName||"compañero"); }
 
 (async function cloud(){
   if(!window.claude || typeof window.claude.use!=="function"){ setSync(); return; }
