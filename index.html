@@ -395,6 +395,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .bakinfo.warn{background:#fef2f2;border-color:#fecaca;color:#991b1b}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:14px;background:#111827;color:#fff;padding:12px 14px;font:inherit;font-size:14px;box-shadow:0 6px 20px #0005;text-align:left}
 .updbar b{color:#86efac}
+.mlg{display:inline-flex;align-items:center;gap:4px;margin-right:9px;font-size:13px;font-weight:700}
+.mlg i{width:12px;height:12px;border-radius:50%;display:inline-block}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -596,7 +598,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="alldays" id="allDays"></div>
   <div class="allsort"><span>Orden:</span><button data-s="dia" class="on">Por día</button><button data-s="az">A–Z</button></div>
   <div id="allList"></div>
-  <div class="btnrow" style="margin-top:12px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
+  <button class="big" id="allMap" style="margin-top:12px;background:#1d4ed8">🗺️ Ver estos clientes en el mapa</button>
+  <div class="btnrow" style="margin-top:8px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1243,7 +1246,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -2295,18 +2298,22 @@ function tmBind(){
   box.addEventListener("pointerup",end); box.addEventListener("pointercancel",end);
 }
 function openMapReal(){
-  TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes";
+  TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; mapBackFn=null; $("#mapBack").style.display="none";
   const r=routes[cur]; if(!r) return; setGeoFor(r);
+  const allMode=ui.filter==="all";   // en "Todas": todos los clientes del día, también los visitados y los pasados
+  $("#mapTitle").textContent=allMode?"Mapa de todos los clientes del día":"Mapa de pendientes";
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
-  const where=s=>{ const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng}; return GEO?llOf(s):null; };
-  const items=r.stops.map((s,i)=>({s,i,ll:(s.status==="pend"||s.status==="closed")?where(s):null})).filter(x=>x.ll);
-  const miss=r.stops.filter(s=>(s.status==="pend"||s.status==="closed")).length-items.length;
-  TM.items=items.map(x=>({i:x.i, ll:x.ll, col:x.s.status==="closed"?"#ca8a04":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:x.s.status==="closed"?"⚠️":(r.order==="route"?pos[x.i]:x.s.n)}));
+  const where=s=>whereAny(s);
+  const want=s=>allMode||s.status==="pend"||s.status==="closed"||s.status==="notfound";
+  const items=r.stops.map((s,i)=>({s,i,ll:want(s)?where(s):null})).filter(x=>x.ll);
+  const miss=r.stops.filter(want).length-items.length;
+  const nov=st=>st==="closed"||st==="notfound";
+  TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?"#2563eb":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?"👥":(r.order==="route"?pos[x.i]:x.s.n)}));
   TM.line=r.order==="route"?ord.filter(i=>r.stops[i].status==="pend").map(i=>where(r.stops[i])).filter(Boolean):[];
   TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   if(TM.me&&TM.line.length) TM.line.unshift(TM.me);
   const nxd=items.filter(x=>x.s.xdow!=null).length;
-  $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+`${items.length} pendientes en el mapa`+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
+  $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none";
   $("#mapInfo").innerHTML="";
   open("#vMap");
@@ -2372,7 +2379,7 @@ function allData(){
   const by={}, out=[];
   src.forEach(({d,t})=>t.stops.forEach(x=>{ if(x.xdow!=null) return;
     const k=x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
-    let it=by[k]; if(!it){ it=by[k]={key:k, name:x.name||"", address:x.address||"", qr:x.qr||"", days:[]}; out.push(it); }
+    let it=by[k]; if(!it){ it=by[k]={key:k, name:x.name||"", address:x.address||"", qr:x.qr||"", c:x.c, k:x.k, days:[]}; out.push(it); }
     if(!it.days.some(z=>z.d===d)) it.days.push({d, n:x.n});
   }));
   out.forEach(it=>{ it.days.sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)); it.d=it.days[0].d; it.n=it.days[0].n; });
@@ -2424,6 +2431,7 @@ $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]")
 document.querySelector("#vAll .allsort").addEventListener("click",e=>{ const b=e.target.closest("[data-s]"); if(!b) return; allSt.sort=b.dataset.s; renderAll(); });
 $("#allList").addEventListener("click",e=>{ const el=e.target.closest(".allrow"); if(!el) return; const r=allData().find(x=>x.key===el.dataset.k); if(!r) return;
   copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.days.map(z=>DIAS[z.d]).join(", ")+")":"No se pudo copiar")); });
+$("#allMap").onclick=openAllMap;
 $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
@@ -2807,7 +2815,7 @@ function openSplitMap(k, ix){
   $("#mapSub").innerHTML=(ix==null?r.split.groups.map((_,g)=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:8px"><i style="width:12px;height:12px;border-radius:50%;background:${SP_COL[g%SP_COL.length]};display:inline-block"></i>Parte ${g+1}</span>`).join("")+"<br>":"")+
     `${items.length} clientes en el mapa`+(miss?` · ${miss} sin poder ubicar`:"")+(items.some(x=>x.ap)?" · borde punteado = aproximado por la dirección":"")+". El número es el del cliente.";
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
-  mapBackSplit=k; $("#mapBack").style.display="block";
+  mapBackSplit=k; mapBackFn=null; $("#mapBack").textContent="← Volver a la división"; $("#mapBack").style.display="block";
   closeAll(); open("#vMap");
   $("#mapBox").innerHTML='<div id="lmap" class="tmap"><div id="lmapIn"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button>'+(TM.me?'<button id="tmMe">◎</button>':'')+'</div></div>';
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
@@ -2817,7 +2825,45 @@ function openSplitMap(k, ix){
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
 }
 function backToSplit(){ const k=mapBackSplit; mapBackSplit=null; TM.onPin=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes"; openSplit(); if(k&&routes[k]){ $("#spRoute").value=k; showSplit(); } }
-$("#mapBack").onclick=backToSplit;
+$("#mapBack").onclick=()=>{ if(mapBackFn){ const f=mapBackFn; mapBackFn=null; f(); } else backToSplit(); };
+let mapBackFn=null;
+/* ubicación de cualquier cliente: la guardada, o calculada por la dirección con todas sus ubicaciones guardadas */
+let GEOALL2={k:null,m:null};
+function geoAllLive(){ const key=Object.keys(fixed.locs||{}).length+"|"+Object.keys(routes).length; if(GEOALL2.k===key) return GEOALL2.m;
+  const seen={}, all=[]; [...Object.values(routes),...Object.values(tpls)].forEach(r=>(r.stops||[]).forEach(x=>{ if(x.qr&&!seen[x.qr]){ seen[x.qr]=1; all.push(x); } }));
+  GEOALL2={k:key,m:fitGeo(all)}; return GEOALL2.m; }
+function whereAny(s,useGeo=true){
+  const L=locOf(s); if(L&&L.lat!=null) return {lat:L.lat,lng:L.lng};
+  if(useGeo&&GEO){ try{ const e=llOf(s); if(e&&isFinite(e.lat)) return {lat:e.lat,lng:e.lng}; }catch(x){} }
+  const c=s.c, k=s.k; if(c==null) return null; const g=geoAllLive(); const kk=k!=null?k:20;
+  if(g) return {lat:g.A[0]+g.A[1]*c+g.A[2]*kk, lng:g.B[0]+g.B[1]*c+g.B[2]*kk, ap:true};
+  return {lat:4.6118+0.00098*(c-26), lng:-74.0700+0.0003*(c-26)-0.0012*(kk-7), ap:true};
+}
+/* 🗺️ mapa de TODOS los clientes de todos los días (pantalla "Todos los clientes") */
+function openAllMap(){
+  const rows=allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
+  TM.after=null; peliStop(); mapBackSplit=null;
+  const items=[]; let miss=0;
+  rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
+  TM.items=items; TM.line=[]; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.onPin=i=>{ const it=items[i]; if(!it) return; const r=it.r, fake={name:r.name,address:r.address,qr:r.qr};
+    $("#mapInfo").innerHTML=`<div class="card"><div class="hd"><div class="num" style="background:${it.col};color:#fff">${r.gn??""}</div><div class="name">${esc(r.name)}</div></div><div class="addr">${esc(r.address||"")}</div>
+      <div class="meta">${r.qr?`<span class="chip">Caja ${esc(r.qr)}</span>`:""}${r.days.map(dayChip).join("")}</div>
+      <div class="acts"><a href="${esc(gmapsUrl(fake))}" target="_blank" rel="noopener">📍 Maps</a><a href="${esc(wazeUrl(fake))}" target="_blank" rel="noopener">🚗 Waze</a></div></div>`;
+    $("#mapInfo").scrollIntoView({block:"nearest"}); };
+  const days=[...new Set(rows.map(r=>r.gd))].sort((a,b)=>ALL_ORD.indexOf(a)-ALL_ORD.indexOf(b));
+  $("#mapTitle").textContent="Mapa de todos los clientes";
+  $("#mapSub").innerHTML=days.map(d=>`<span class="mlg"><i style="background:${ALL_COL[ALL_ORD.indexOf(d)]}"></i>${dowName(d)}</span>`).join("")+`<br>${items.length} clientes en el mapa`+(miss?` · ${miss} sin poder ubicar`:"")+(items.some(x=>x.ap)?" · borde punteado = aproximado por la dirección":"")+". Toque uno para ver sus datos.";
+  $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
+  mapBackFn=()=>{ $("#mapBack").style.display="none"; open("#vAll"); renderAll(); }; $("#mapBack").textContent="← Volver a todos los clientes"; $("#mapBack").style.display="block";
+  closeAll(); open("#vMap");
+  $("#mapBox").innerHTML='<div id="lmap" class="tmap"><div id="lmapIn"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button>'+(TM.me?'<button id="tmMe">◎</button>':'')+'</div></div>';
+  $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
+  if(TM.me) $("#tmMe").onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); };
+  ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
+  tmBind();
+  requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
+}
 document.querySelectorAll("#vMap [data-close]").forEach(b=>b.addEventListener("click",()=>{ peliStop(); TM.after=null; }));
 function splitText(r,ix){
   const list=splitStops(r,ix).sort((a,b)=>a.n-b.n);
