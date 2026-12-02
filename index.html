@@ -391,6 +391,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .eta{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:600;background:#ffffff26;color:#fff;border-radius:10px;padding:4px 8px;max-width:100%;letter-spacing:0;line-height:1.3}
 .eta b{font-size:15px;font-weight:900}
 .eta[hidden]{display:none}
+.bakinfo{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:12px;padding:8px 10px;font-size:14px;margin:6px 0}
+.bakinfo.warn{background:#fef2f2;border-color:#fecaca;color:#991b1b}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -560,7 +562,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
-  <button class="big alt" id="histBak">📦 Pasar mis datos (respaldo)</button>
+  <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
@@ -597,8 +599,10 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 </div></div>
 
 <div class="veil" id="vBak"><div class="sheet">
-  <h2>📦 Pasar mis datos</h2>
-  <p class="sub">Sirve para llevar sus rutas, días guardados, notas y ubicaciones a otro celular o a la versión con GPS. Las fotos de stickers no se pasan.</p>
+  <h2>📦 Respaldo y pasar mis datos</h2>
+  <div class="bakinfo" id="bakInfo"></div>
+  <label class="chk" style="margin:4px 0 10px"><input type="checkbox" id="bakAuto"> 💾 Respaldo automático cada semana (se guarda en Descargas)</label>
+  <p class="sub">Sirve para no perder sus rutas, días guardados, notas y ubicaciones si se le daña el celular, o para pasarlos a otro celular. Para recuperar, pegue el respaldo o escoja el archivo en el paso 2.</p>
   <label>1. En la app vieja: sacar los datos</label>
   <div class="btnrow"><button class="big" id="bakCopy" style="padding:11px">📋 Copiar datos</button><button class="big alt" id="bakDl" style="padding:11px">⬇️ Descargar archivo</button></div>
   <label for="bakText" style="margin-top:14px">2. En la app nueva: pegue aquí lo que copió (o escoja el archivo)</label>
@@ -1237,7 +1241,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v1dic-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -2426,9 +2430,27 @@ $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   if(!rows.length){ toast("No hay clientes para descargar"); return; }
   const csv=[["Día","Número","Nombre","Dirección","Caja","Todos sus días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.gd),r.gn,r.name,r.address,r.qr,r.days.map(z=>dowName(z.d)).join(" / ")].map(q).join(","))).join("\r\n");
   dl("todos-los-clientes.csv","\ufeff"+csv); };
-$("#histBak").onclick=()=>{ closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
+$("#histBak").onclick=()=>{ bakInfo(); closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
 $("#bakCopy").onclick=()=>copy(bakData()).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
-$("#bakDl").onclick=()=>dl("mi-ruta-respaldo-"+todayKey()+".json", bakData());
+$("#bakDl").onclick=()=>{ dl("mi-ruta-respaldo-"+todayKey()+".json", bakData()); bakMark(); };
+/* 💾 respaldo automático: cada 7 días, con el primer toque en la app, se descarga solo a Descargas */
+const BAK_DAYS=7;
+function bakLast(){ try{ return +localStorage.getItem("mrd_lastBak")||0; }catch(e){ return 0; } }
+function bakMark(){ try{ localStorage.setItem("mrd_lastBak",String(Date.now())); }catch(e){} bakInfo(); }
+function bakAutoOn(){ try{ return localStorage.getItem("mrd_bakAuto")!=="0"; }catch(e){ return true; } }
+function bakInfo(){ const el=$("#bakInfo"); if(!el) return; const l=bakLast(); const d=l?Math.floor((Date.now()-l)/86400000):null;
+  el.innerHTML=l?`💾 Último respaldo: <b>${d===0?"hoy":d===1?"ayer":"hace "+d+" días"}</b> (${new Date(l).toLocaleDateString("es-CO",{day:"numeric",month:"short"})})`:"💾 Todavía no ha sacado ningún respaldo";
+  el.className="bakinfo"+(d==null||d>=BAK_DAYS?" warn":""); const c=$("#bakAuto"); if(c) c.checked=bakAutoOn(); }
+$("#bakAuto").onchange=e=>{ try{ localStorage.setItem("mrd_bakAuto",e.target.checked?"1":"0"); }catch(x){} toast(e.target.checked?"💾 Le saco un respaldo cada semana":"Respaldo automático apagado"); };
+function bakAutoCheck(){
+  if(IN_CLAUDE||!bakAutoOn()) return;
+  const hasData=Object.values(routes).some(r=>r.stops&&r.stops.length); if(!hasData) return;
+  const l=bakLast(); if(l && Date.now()-l < BAK_DAYS*86400000) return;
+  // se hace con el primer toque (el celular solo deja descargar cuando uno toca algo)
+  const go=()=>{ window.removeEventListener("pointerdown",go,true); setTimeout(()=>{ try{ dl("mi-ruta-respaldo-"+todayKey()+".json", bakData()); bakMark(); toast("💾 Respaldo semanal guardado en Descargas"); }catch(e){} },300); };
+  window.addEventListener("pointerdown",go,true);
+}
+setTimeout(bakAutoCheck,2500);
 $("#bakFile").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ $("#bakText").value=rd.result; toast("Archivo leído · toque Cargar estos datos"); }; rd.readAsText(f); };
 $("#bakIn").onclick=()=>{
   let d; try{ d=JSON.parse($("#bakText").value.trim()); }catch(e){ toast("Eso no parece un respaldo de la app"); return; }
