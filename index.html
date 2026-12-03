@@ -571,6 +571,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
+  <button class="big alt" id="histFoto">📷 Foto obligatoria al marcar Visitada: Sí</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
@@ -746,6 +747,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 </div></div>
 
 <input type="file" id="stkFile" accept="image/*" capture="environment" hidden>
+<input type="file" id="visFile" accept="image/*" capture="environment" hidden>
 <div class="veil" id="vStk"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🏷️ Stickers</h2><button class="iconbtn" data-close>✕</button></div>
   <label class="chk"><input type="checkbox" id="stkOn"> Mostrar en cada cliente los botones <b>Con sticker / Sin sticker</b></label>
@@ -1251,7 +1253,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v2dic-i";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v3dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -1646,6 +1648,7 @@ function render(){
     if(s.qr && !locOf(s) && s.status!=="given") chips.push(`<span class="chip noloc">📍 sin ubicación</span>`);
     if(leg[i]!=null){ const d=leg[i], t=d<60?"misma cuadra que el anterior":(d<1000?"≈ "+Math.round(d/50)*50+" m del anterior":"≈ "+(d/1000).toFixed(1)+" km del anterior"); chips.unshift(`<span class="chip ${d>2500?"warn":"legc"}">↪ ${t}</span>`); }
     if(isDone) chips.push(`<span class="chip ok">✓ Visitada ${hhmm(s.at)}</span>`);
+    if(isDone && s.photo) chips.push(`<button class="chip ok" data-a="verfoto" data-i="${i}" style="border:0;font:inherit;font-size:inherit;cursor:pointer">📷 Ver foto</button>`);
     if(s.status==="closed") chips.push(`<span class="chip iss">⚠️ Reportado con novedad${s.at?" · "+hhmm(s.at):""}</span>`);
     if(s.status==="notfound") chips.push(`<span class="chip iss">⚠️ Reportado con novedad${s.at?" · "+hhmm(s.at):""}</span>`);
     if(s.status==="given") chips.push(`<span class="chip give">👥 Pasada a ${esc(s.to||"compañero")}${s.at?" · "+hhmm(s.at):""}</span>`);
@@ -1702,6 +1705,7 @@ function onAct(e){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
   }
+  else if(a==="done" && fotoReq() && !b.dataset.fotoOk){ pedirFotoVisita(i,b); }
   else if(a==="done"||a==="closed"||a==="notfound"){
     const prev={status:s.status,at:s.at};
     s.status=a; s.at=Date.now();
@@ -1713,6 +1717,7 @@ function onAct(e){
     decirMarca(s,a);
   }
   else if(a==="undo"){ s.status="pend"; s.at=null; delete s.to; persist(cur); render(); }
+  else if(a==="verfoto"){ viewPhoto(s); }
   else if(a==="note"){ openNote(i); }
   else if(a==="give"){ openGive(String(s.n)); }
   else if(a==="loc"){ openLoc(i); }
@@ -2644,6 +2649,33 @@ $("#stkFile").addEventListener("change",async()=>{
     toast("📷 Foto guardada · #"+s.n+(s.stk==="si"?" con sticker":" sin sticker"));
   }catch(e){ toast("No se pudo leer la foto. Intenta de nuevo."); }
 });
+/* 📷 foto obligatoria para marcar Visitada */
+function fotoReq(){ try{ return localStorage.getItem("mrd_fotoReq")!=="0"; }catch(e){ return true; } }
+let visI=null, visBtn=null, visWait=false;
+function pedirFotoVisita(i,b){
+  visI=i; visBtn=b; visWait=true; const inp=$("#visFile"); inp.value="";
+  toast("📷 Tome la foto del cliente para marcarlo Visitada");
+  inp.click();
+}
+// si cierra la cámara sin tomar foto: no se marca
+$("#visFile").addEventListener("cancel",()=>{ if(visWait){ visWait=false; toast("⚠️ Sin foto no se puede marcar Visitada. Toque ✓ Visitada otra vez."); } });
+window.addEventListener("focus",()=>{ setTimeout(()=>{ if(visWait && !$("#visFile").files.length){ visWait=false; toast("⚠️ Sin foto no se puede marcar Visitada. Toque ✓ Visitada otra vez."); } },1200); });
+$("#visFile").addEventListener("change",async()=>{
+  const f=$("#visFile").files[0]; visWait=false; if(!f||visI==null||!cur) return;
+  const k=cur, r=routes[k], s=r.stops[visI]; if(!s) return;
+  toast("Guardando foto…");
+  try{
+    const d=new Date(); const label=`#${s.n} ${s.name} · Caja ${s.qr||"-"} · ${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()} ${hhmm(d.getTime())}`;
+    const img=await compressPhoto(f,label);
+    const id="visita_"+k+"_"+(s.qr||("n"+s.n));
+    const ok=await savePhoto(id,{img,date:k,n:s.n,name:s.name,qr:s.qr||"",at:Date.now()});
+    if(!ok){ toast("No se pudo guardar la foto en este celular. Intente otra vez."); return; }
+    s.photo=id;
+    // ahora sí: se marca Visitada (como si hubiera tocado el botón)
+    const fake=document.createElement("button"); fake.dataset.a="done"; fake.dataset.i=visI; fake.dataset.fotoOk="1"; if(visBtn&&visBtn.dataset.n!==undefined) fake.dataset.n=visBtn.dataset.n;
+    fake.style.display="none"; document.getElementById("list").appendChild(fake); fake.click(); fake.remove();
+  }catch(e){ toast("No se pudo leer la foto. Toque ✓ Visitada otra vez."); }
+});
 async function viewPhoto(s){
   $("#phTitle").textContent="#"+s.n+" "+s.name; $("#phBody").innerHTML='<p class="sub">Cargando foto…</p>'; open("#vPhoto");
   const v=s.photo?await getPhoto(s.photo):null;
@@ -2988,6 +3020,9 @@ function decirMarca(s,a){
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
     u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; u.volume=1; speechSynthesis.speak(u); }catch(e){}
 }
+function fotoLbl(){ const b=$("#histFoto"); if(b) b.textContent="📷 Foto obligatoria al marcar Visitada: "+(fotoReq()?"Sí":"No"); }
+fotoLbl();
+$("#histFoto").onclick=()=>{ const on=!fotoReq(); try{ localStorage.setItem("mrd_fotoReq",on?"1":"0"); }catch(e){} fotoLbl(); toast(on?"📷 Para marcar Visitada hay que tomar la foto":"La foto ya no es obligatoria"); };
 function decirLbl(){ $("#histDecir").textContent="🔊 Decir el número al marcar: "+(decirOn?"Sí":"No"); }
 decirLbl();
 $("#histDecir").onclick=()=>{ decirOn=!decirOn; try{ localStorage.setItem("mrd_decir",decirOn?"1":"0"); }catch(e){} decirLbl(); if(decirOn) decirMarca({n:41},"done"); toast(decirOn?"🔊 Le digo el número cada vez que marque un cliente":"Ya no le digo el número al marcar"); };
