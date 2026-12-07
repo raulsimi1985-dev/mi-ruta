@@ -571,6 +571,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
+  <button class="big alt" id="histClean">🧹 Limpiar días de hace más de 3 meses</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
@@ -3337,9 +3338,26 @@ $("#scanFile").addEventListener("change",async()=>{
 
 /* ---------- init ---------- */
 if(!Object.keys(tpls).length){ Object.values(routes).filter(r=>r.zone).sort((a,b)=>a.date<b.date?-1:1).forEach(r=>{ const k=tplKeyFor(r.zone,r.date); tpls[k]={key:k,zone:r.zone,dow:dowOf(r.date),stops:r.stops.map(pickInfo),from:r.date,updated:1}; }); }
+/* 🧹 limpieza: borra los días de ruta de hace más de 3 meses (y sus fotos) para que la app no se ponga lenta.
+   No toca las ubicaciones guardadas, las notas fijas ni las rutas de cada día de la semana. */
+async function cleanOld(manual){
+  try{
+    const d=new Date(); d.setDate(d.getDate()-90);
+    const lim=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    const old=Object.keys(routes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<lim&&k!==cur&&k!==todayKey());
+    const fotos=[];
+    old.forEach(k=>{ (routes[k].stops||[]).forEach(st=>{ if(st&&st.photo) fotos.push(st.photo); }); delete routes[k]; persist(k); });
+    if(fotos.length){ try{ const db2=await idb(); const t=db2.transaction("f","readwrite"); fotos.forEach(id=>t.objectStore("f").delete(id)); }catch(e){} }
+    try{ localStorage.setItem("mrd_clean_at",String(Date.now())); }catch(e){}
+    if(old.length){ saveLocal(); render(); toast("🧹 Se borraron "+old.length+" día"+(old.length>1?"s":"")+" de hace más de 3 meses"); }
+    else if(manual) toast("No hay días de hace más de 3 meses: todo está al día");
+  }catch(e){ if(manual) toast("No se pudo limpiar"); }
+}
+$("#histClean").onclick=()=>cleanOld(true);
 ensureToday(); saveLocal();
 cur = routes[todayKey()] ? todayKey() : ((ui.cur && routes[ui.cur]) ? ui.cur : null);
 setSync(); render(); gpsStart(); vozWake();
+{ let last=0; try{ last=+localStorage.getItem("mrd_clean_at")||0; }catch(e){} if(Date.now()-last>7*86400000) setTimeout(()=>cleanOld(false),4000); }
 
 (async function cloud(){
   if(!window.claude || typeof window.claude.use!=="function"){ setSync(); return; }
