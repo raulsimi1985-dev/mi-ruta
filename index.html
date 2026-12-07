@@ -1088,6 +1088,42 @@ function llOf(s){
   return {lat:GEO.A[0]+GEO.A[1]*p.c+GEO.A[2]*k, lng:GEO.B[0]+GEO.B[1]*p.c+GEO.B[2]*k};
 }
 let KMED=null;
+/* 🛣️ calles reales: distancias por las vías (respetando sentidos) entre los clientes con ubicación guardada.
+   Se piden una vez a OpenStreetMap (servidor de rutas de FOSSGIS) y quedan guardadas en el celular. Sin internet se usa el cálculo aproximado. */
+const ROAD={key:null,idx:{},d:null,busy:false,failAt:0,state:"off"};
+try{ const c=JSON.parse(localStorage.getItem("mrd_road_v1")||"null"); if(c&&c.key&&c.d&&Date.now()-c.at<30*86400000){ ROAD.key=c.key; ROAD.idx=c.idx; ROAD.d=c.d; ROAD.state="ok"; } }catch(e){}
+function roadPts(r){
+  const out=[], seen=new Set();
+  (r.stops||[]).forEach(st=>{ if(!st.qr||seen.has(st.qr)) return; const L=locOf(st); if(L&&L.lat!=null&&isFinite(L.lat)){ seen.add(st.qr); out.push({qr:st.qr,lat:L.lat,lng:L.lng}); } });
+  return out.slice(0,99);
+}
+async function roadLoad(r){
+  if(!r||IN_CLAUDE||ROAD.busy) return;
+  const pts=roadPts(r); if(pts.length<3){ ROAD.state="few"; return; }
+  const key=pts.map(p=>p.qr+"@"+p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
+  if(ROAD.key===key&&ROAD.d){ ROAD.state="ok"; return; }
+  if(navigator.onLine===false){ ROAD.state="offline"; return; }
+  if(Date.now()-ROAD.failAt<5*60000){ ROAD.state="fail"; return; }
+  ROAD.busy=true; ROAD.state="loading";
+  try{
+    const coords=pts.map(p=>p.lng.toFixed(6)+","+p.lat.toFixed(6)).join(";");
+    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
+    const res=await fetch("https://routing.openstreetmap.de/routed-car/table/v1/driving/"+coords+"?annotations=distance",{signal:ctl.signal});
+    clearTimeout(to);
+    const j=await res.json(); if(!res.ok||j.code!=="Ok"||!Array.isArray(j.distances)) throw new Error("osrm");
+    const idx={}; pts.forEach((p,k)=>idx[p.qr]=k);
+    ROAD.key=key; ROAD.idx=idx; ROAD.d=j.distances.map(row=>row.map(v=>v==null?null:Math.round(v))); ROAD.state="ok";
+    try{ localStorage.setItem("mrd_road_v1",JSON.stringify({key,idx,d:ROAD.d,at:Date.now()})); }catch(e){}
+    ordCache={k:null,v:null}; ordCache2={k:null,v:null}; render();
+  }catch(e){ ROAD.failAt=Date.now(); ROAD.state="fail"; }
+  finally{ ROAD.busy=false; }
+}
+/* ⏱️ ritmo de hoy en milisegundos por cliente (null si todavía no hay con qué calcular) */
+function paceMs(r){
+  const ts=r.stops.filter(s=>s.at&&s.status!=="pend"&&s.status!=="given"&&todayKeyOf(s.at)===cur).map(s=>s.at).sort((a,b)=>a-b);
+  const rec=ts.slice(-13); let tot=0,n=0; for(let k=1;k<rec.length;k++){ const g=rec[k]-rec[k-1]; if(g<=25*60000){ tot+=g; n++; } }
+  return {per:n?tot/n:null, last:ts.length?ts[ts.length-1]:null};
+}
 function posM(s){
   const p=ck(s); if(p.c==null) return null;
   const k=p.k!=null?p.k:KMED;
@@ -1100,6 +1136,7 @@ const AV_K=[7,11,15,19,30,45,68,72,86];
 const AV_PEN=350; // metros "extra" por cada avenida que se cruza
 function crossings(a1,a2,list){ if(a1==null||a2==null) return 0; const lo=Math.min(a1,a2), hi=Math.max(a1,a2); let n=0; for(const v of list) if(v>lo+0.3&&v<hi-0.3) n++; return n; }
 function dist(a,b){
+  if(ROAD.d&&a&&b&&a.qr&&b.qr){ const ia=ROAD.idx[a.qr], ib=ROAD.idx[b.qr]; if(ia!=null&&ib!=null){ const v=ROAD.d[ia]&&ROAD.d[ia][ib]; if(v!=null&&isFinite(v)) return v; } }
   const pa=ck(a), pb=ck(b);
   const ka=pa.k!=null?pa.k:KMED, kb=pb.k!=null?pb.k:KMED;
   const cross=crossings(pa.c,pb.c,AV_C)+crossings(ka,kb,AV_K);
@@ -1612,9 +1649,18 @@ function render(){
   }
   // en Ruta corta: cuánto hay desde el punto anterior (para ver dónde cree la app que queda cada cliente)
   const leg={};
+  const eta={};
   if(r.order==="route" && !q && (ui.filter==="pend"||ui.filter==="all")){
+    roadLoad(r);
     let prev=anchorPt(r);
     idx.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend") return; if(prev) leg[i]=dist(prev,s); prev=s; });
+    // hora estimada de llegada a cada cliente: moto a ≈18 km/h en ciudad + el tiempo que se demora en cada cliente
+    if(cur===todayKey()){
+      const SPD=5, pc=paceMs(r), legs=Object.values(leg); const avgLeg=legs.length?legs.reduce((a,b)=>a+b,0)/legs.length/SPD*1000:0;
+      const svc=pc.per?Math.max(2*60000,Math.min(30*60000,pc.per-avgLeg)):5*60000;
+      let t=Math.max(Date.now(),pc.last||0), first=true;
+      idx.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend"||isLater(s)) return; t+=(leg[i]!=null?leg[i]/SPD*1000:0)+(first?0:svc); first=false; eta[i]=t; });
+    }
   }
   let nextI;
   if(ui.filter!=="done" && !q){ nextI=idx.find(i=>r.stops[i].status==="pend"); if(nextI===undefined) nextI=idx.find(i=>r.stops[i].status==="closed"); }
@@ -1633,6 +1679,10 @@ function render(){
       else if(gp) recHtml+=`<div class="herebar gpsbar"><span>🛰️ <b>Ruta corta desde donde está usted</b> (GPS <span id="gpsAcc">±${Math.round(gps.acc)} m</span>). Se acomoda sola cuando se mueve.</span><button id="gpsToggle">Apagar</button></div>`;
       else recHtml+=`<div class="herebar gpsbar wait"><span>🛰️ ${gpsErr===1?"<b>El celular no le dio permiso de ubicación a la app.</b> Actívelo en el candado de la barra de direcciones (o en Ajustes → Apps → Chrome → Ubicación) y recargue.":gpsErr?"No llega la señal del GPS. Revise que la ubicación del celular esté prendida.":"Buscando su ubicación por GPS…"}</span><button id="gpsToggle">Apagar</button></div>`;
     }
+    { const rs=ROAD.state, nl=roadPts(r).length;
+      if(rs==="ok") recHtml+=`<div class="herebar" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46"><span>🛣️ <b>Ruta por calles reales</b> (respeta sentidos de las vías) para los ${nl} clientes con ubicación guardada.</span></div>`;
+      else if(rs==="loading") recHtml+=`<div class="herebar"><span>🛣️ Calculando la ruta por calles reales…</span></div>`;
+      else if(rs==="offline"||rs==="fail") recHtml+=`<div class="herebar gpsbar off"><span>📐 Ruta aproximada: ${rs==="offline"?"sin internet":"no se pudo calcular por calles"}. Cuando haya señal se calcula por calles reales.</span></div>`; }
     if(gp){ /* con GPS no hace falta "Estoy en…" */ }
     else {
     if(!hp && lm<0) recHtml+=`<div class="herebar" style="background:#fef3c7;border-color:#fcd34d;color:#78350f"><span>⚠️ Todavía no sé dónde está: la ruta arranca por el primero de la lista. Toque <b>Estoy en…</b> y escoja el cliente que tiene al lado.</span></div>`;
@@ -1684,6 +1734,7 @@ function render(){
     if(s.hood) chips.push(`<span class="chip">${esc(s.hood)}</span>`);
     if(s.c!=null && s.c<0) chips.push(`<span class="chip sur">⬇️ Sur</span>`);
     if(s.qr && !locOf(s) && s.status!=="given") chips.push(`<span class="chip noloc">📍 sin ubicación</span>`);
+    if(eta[i]!=null) chips.unshift(`<span class="chip legc">🕒 Llega ≈ ${hhmm(eta[i])}</span>`);
     if(leg[i]!=null){ const d=leg[i], t=d<60?"misma cuadra que el anterior":(d<1000?"≈ "+Math.round(d/50)*50+" m del anterior":"≈ "+(d/1000).toFixed(1)+" km del anterior"); chips.unshift(`<span class="chip ${d>2500?"warn":"legc"}">↪ ${t}</span>`); }
     if(isDone) chips.push(`<span class="chip ok">✓ Visitada ${hhmm(s.at)}</span>`);
     if(s.status==="closed") chips.push(`<span class="chip iss">⚠️ Reportado con novedad${s.at?" · "+hhmm(s.at):""}</span>`);
