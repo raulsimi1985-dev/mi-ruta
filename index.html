@@ -1276,6 +1276,14 @@ function mapsQ(s){
   const ad=(s.address||"").replace(/\s*\/?\s*\b(local|loc|lc)\b.*$/i,"").trim();
   return encodeURIComponent((ad||s.name)+", Bogotá, Colombia");
 }
+/* 📤 compartir la ubicación de un cliente (WhatsApp u otra app) */
+function shareLoc(s){
+  const L=locOf(s), exact=L&&L.lat!=null;
+  const gm=exact?`https://maps.google.com/?q=${L.lat},${L.lng}`:`https://www.google.com/maps/search/?api=1&query=${mapsQ(s)}`;
+  const t=[`📍 #${s.n} ${s.name||""}`.trim(), s.address||"", s.qr?`Caja ${s.qr}`:"", `Google Maps: ${gm}`, `Waze: ${wazeUrl(s)}`, exact?"":"(Ubicación aproximada por la dirección)"].filter(Boolean).join("\n");
+  if(navigator.share){ navigator.share({text:t}).catch(e=>{ if(e&&e.name!=="AbortError") location.href="https://wa.me/?text="+encodeURIComponent(t); }); }
+  else location.href="https://wa.me/?text="+encodeURIComponent(t);
+}
 function nowMin(){ const d=new Date(); return d.getHours()*60+d.getMinutes(); }
 function fmtMin(m){ return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
 function hrLabel(m){ let h=Math.floor(m/60); const mm=String(m%60).padStart(2,"0"); const ap=h>=12?"p. m.":"a. m."; h=h%12||12; return h+(mm!=="00"?":"+mm:"")+" "+ap; }
@@ -1664,10 +1672,10 @@ function render(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -1677,7 +1685,7 @@ function render(){
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("skip w2","closed","⚠️ Novedad")}
          ${goBtn("go w2","done","✓ Visitada")}`;
-      more=`<button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
@@ -1720,6 +1728,7 @@ function onAct(e){
   else if(a==="give"){ openGive(String(s.n)); }
   else if(a==="loc"){ openLoc(i); }
   else if(a==="here"){ setHere(cur,{i,qr:s.qr||""}); toast("📍 Ruta corta desde #"+s.n+" "+s.name); }
+  else if(a==="share"){ shareLoc(s); }
   else if(a==="stkyes"||a==="stkno"){
     const v=a==="stkyes"?"si":"no", prev=s.stk; s.stk=v; s.stkAt=Date.now();
     // marcar el sticker cuenta como visita: sale de pendientes y la siguiente se calcula desde aquí
@@ -2536,7 +2545,8 @@ function showPin(i){
   const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}</div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
-    <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
+    <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button><button id="mapShare">📤 Compartir</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
+  $("#mapShare").onclick=()=>shareLoc(s);
   $("#mapHere").onclick=()=>{ closeAll(); setHere(cur,{i,qr:s.qr||""}); toast("📍 Ruta corta desde #"+s.n+" "+s.name); };
   $("#mapGoList").onclick=()=>{ closeAll(); ui.filter="all"; $("#q").value=""; render(); const c=document.querySelectorAll("#list .card"); const el=[...c].find(x=>x.querySelector(".num")&&x.querySelector(".num").textContent==String(s.n)); if(el){ el.scrollIntoView({block:"center"}); el.style.outline="3px solid #2563eb"; setTimeout(()=>el.style.outline="",2500); } };
   $("#mapInfo").scrollIntoView({block:"nearest"});
