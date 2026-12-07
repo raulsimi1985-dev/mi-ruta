@@ -695,6 +695,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="maplegend"><span><i style="background:#0f6b4f"></i>Abierta ya</span><span><i style="background:#eab308"></i>Con novedad</span><span><i style="background:#2563eb"></i>Tu última</span></div>
   <div class="mapzoom"><button id="zOut">－</button><span id="zLbl">100%</span><button id="zIn">＋</button><small>Acerca para separar los puntos y desliza para moverte</small></div>
   <div id="mapBox"></div>
+  <div id="mapOff" hidden><button class="big alt" id="mapOffB" style="padding:12px">⬇️ Guardar mapa para usar sin internet</button><p class="sub" id="mapOffT" style="margin:8px 0 0"></p></div>
   <div id="mapInfo"></div>
 </div></div>
 
@@ -2261,7 +2262,7 @@ const mX=(lng,z)=>(lng+180)/360*256*Math.pow(2,z);
 const mY=(lat,z)=>{ const r=lat*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*256*Math.pow(2,z); };
 /* calles del mapa: se reutilizan las que ya cargaron (no se vuelven a pedir al mover el mapa),
    si una no carga se intenta con otro servidor, y se guardan en el celular para la próxima vez */
-const TILE_SRC=[(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,(z,x,y)=>`https://b.tile.openstreetmap.org/${z}/${x}/${y}.png`];
+const TILE_SRC=[(z,x,y)=>`https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://b.tile.openstreetmap.org/${z}/${x}/${y}.png`];
 function tileImg(z,x,y){
   const im=document.createElement("img"); im.alt=""; im.draggable=false; im.className="tmtile"; im.dataset.t=0;
   im.onload=()=>{ im.classList.add("ok"); };
@@ -2303,7 +2304,7 @@ function tmLiveMe(){
   tmMeT=setInterval(upd,3000); upd();
 }
 function tmZoom(dz, fx, fy){
-  const box=$("#lmap"), W=box.clientWidth, H=box.clientHeight; const nz=Math.max(10,Math.min(19,TM.z+dz)); if(nz===TM.z) return;
+  const box=$("#lmap"), W=box.clientWidth, H=box.clientHeight; const nz=Math.max(10,Math.min(navigator.onLine===false?MAPA_ZMAX:19,TM.z+dz)); if(nz===TM.z) return;
   fx=fx==null?W/2:fx; fy=fy==null?H/2:fy;
   const wx=TM.cx-W/2+fx, wy=TM.cy-H/2+fy, f=Math.pow(2,nz-TM.z);
   TM.cx=wx*f-fx+W/2; TM.cy=wy*f-fy+H/2; TM.z=nz; tmDraw();
@@ -2334,6 +2335,48 @@ function tmBind(){
       start=null; } };
   box.addEventListener("pointerup",end); box.addEventListener("pointercancel",end);
 }
+/* ⬇️ guardar el mapa en el celular: calles alrededor de todos sus clientes, hasta acercamiento 17 */
+const MAPA_ZMAX=17;
+let mapOffPlan=null, mapOffRun=false;
+function mapOffTiles(){
+  const pts=[], seen=new Set();
+  Object.values(routes).forEach(r=>(r&&r.stops||[]).forEach(s=>{ let ll=null; try{ ll=whereAny(s); }catch(e){} if(!ll||!isFinite(ll.lat)) return; const k=ll.lat.toFixed(3)+","+ll.lng.toFixed(3); if(seen.has(k)) return; seen.add(k); pts.push(ll); }));
+  if(gps&&isFinite(gps.lat)) pts.push({lat:gps.lat,lng:gps.lng});
+  const T=new Set(), tx=(ll,z)=>Math.floor(mX(ll.lng,z)/256), ty=(ll,z)=>Math.floor(mY(ll.lat,z)/256);
+  if(!pts.length) return {pts,urls:[]};
+  for(let z=11;z<=14;z++){ const xs=pts.map(p=>tx(p,z)), ys=pts.map(p=>ty(p,z));
+    for(let x=Math.min(...xs)-1;x<=Math.max(...xs)+1;x++) for(let y=Math.min(...ys)-1;y<=Math.max(...ys)+1;y++) T.add(z+"/"+x+"/"+y); }
+  for(const z of [15,16,17]){ const r=z===15?0:1; pts.forEach(p=>{ const x0=tx(p,z), y0=ty(p,z); for(let dx=-r;dx<=r;dx++) for(let dy=-r;dy<=r;dy++) T.add(z+"/"+(x0+dx)+"/"+(y0+dy)); }); }
+  const urls=[...T].map(k=>{ const [z,x,y]=k.split("/").map(Number); return TILE_SRC[0](z,x,y); });
+  return {pts,urls};
+}
+function mapOffInfo(){
+  const box=$("#mapOff"); if(!box) return; const ok=!IN_CLAUDE&&"caches" in window&&!!navigator.serviceWorker; box.hidden=!ok; if(!ok||mapOffRun) return;
+  let last=null; try{ last=localStorage.getItem("mrd_mapa_off"); }catch(e){}
+  mapOffPlan=null; $("#mapOffB").textContent="⬇️ Guardar mapa para usar sin internet";
+  $("#mapOffT").textContent=last?("Último guardado: "+last+". Vuelva a guardarlo cuando le agreguen clientes nuevos."):"Guarda las calles alrededor de todos sus clientes para ver el mapa sin datos. Hágalo con WiFi.";
+}
+async function mapOffGo(){
+  if(mapOffRun) return;
+  if(!mapOffPlan){ const p=mapOffTiles(); if(!p.urls.length){ $("#mapOffT").textContent="Todavía no hay clientes ubicados para guardar."; return; }
+    mapOffPlan=p; $("#mapOffB").textContent="✅ Sí, empezar a guardar";
+    $("#mapOffT").textContent=`Son ${p.urls.length.toLocaleString("es-CO")} pedacitos del mapa alrededor de ${p.pts.length} clientes, unos ${Math.max(1,Math.round(p.urls.length*0.02))} MB. Mejor con WiFi. Toque otra vez para empezar.`; return; }
+  if(navigator.onLine===false){ $("#mapOffT").textContent="Necesita internet para guardar el mapa. Conéctese al WiFi y vuelva a intentar."; return; }
+  mapOffRun=true; const urls=mapOffPlan.urls; let done=0, fail=0, i=0;
+  try{ if(navigator.storage&&navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
+  try{ await fetch("https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js",{mode:"cors"}); }catch(e){}
+  const c=await caches.open("mi-ruta-calles");
+  const upd=()=>{ $("#mapOffB").textContent=`Guardando… ${Math.round(done/urls.length*100)}%`; $("#mapOffT").textContent=`${done.toLocaleString("es-CO")} de ${urls.length.toLocaleString("es-CO")}. Puede seguir usando la app, pero no la cierre hasta que termine.`; };
+  const work=async()=>{ while(i<urls.length){ const u=urls[i++];
+      try{ if(!(await c.match(u))){ const r=await fetch(u,{mode:"cors",credentials:"omit"}); if(r.ok) await c.put(u,r); else fail++; } }catch(e){ fail++; }
+      done++; if(done%20===0||done===urls.length) upd(); } };
+  upd(); await Promise.all([work(),work(),work(),work()]);
+  mapOffRun=false; mapOffPlan=null;
+  const d=new Date(), f=d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear();
+  if(fail<urls.length*0.1){ try{ localStorage.setItem("mrd_mapa_off",f); }catch(e){} $("#mapOffB").textContent="✅ Mapa guardado"; $("#mapOffT").textContent="Listo: el mapa de sus clientes ya funciona sin internet (hasta acercamiento de calle). El GPS también funciona sin datos."; toast("🗺️ Mapa guardado para usar sin internet"); }
+  else { $("#mapOffB").textContent="⬇️ Intentar otra vez"; $("#mapOffT").textContent=`No se pudieron guardar ${fail} pedacitos, seguramente por la señal. Toque para intentar otra vez: lo que ya quedó no se vuelve a bajar.`; }
+}
+document.addEventListener("click",e=>{ if(e.target&&e.target.id==="mapOffB") mapOffGo(); });
 function openMapReal(){
   TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; mapBackFn=null; $("#mapBack").style.display="none";
   const r=routes[cur]; if(!r) return; setGeoFor(r);
@@ -2358,7 +2401,7 @@ function openMapReal(){
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
   if(TM.me) $("#tmMe").onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); };
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
-  tmBind(); tmLiveMe();
+  tmBind(); tmLiveMe(); mapOffInfo();
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll).concat(TM.me?[TM.me]:[])); tmDraw(); });
 }
 function openMap(){
@@ -2858,7 +2901,7 @@ function openSplitMap(k, ix){
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
   if(TM.me) $("#tmMe").onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); };
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
-  tmBind(); tmLiveMe();
+  tmBind(); tmLiveMe(); mapOffInfo();
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
 }
 function backToSplit(){ const k=mapBackSplit; mapBackSplit=null; TM.onPin=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes"; openSplit(); if(k&&routes[k]){ $("#spRoute").value=k; showSplit(); } }
@@ -2898,7 +2941,7 @@ function openAllMap(){
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
   if(TM.me) $("#tmMe").onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); };
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
-  tmBind(); tmLiveMe();
+  tmBind(); tmLiveMe(); mapOffInfo();
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
 }
 document.querySelectorAll("#vMap [data-close]").forEach(b=>b.addEventListener("click",()=>{ peliStop(); TM.after=null; }));
@@ -3045,7 +3088,7 @@ function openPeli(date){
   TM.items=[]; TM.line=[]; TM.me=null; TM.onPin=null;
   PELI.on=true; PELI.data=D; PELI.p=0; PELI.lastEv=-1;
   TM.after=peliDraw;
-  tmBind(); tmLiveMe();
+  tmBind(); tmLiveMe(); mapOffInfo();
   requestAnimationFrame(()=>{ tmFit(D.pts); tmDraw(); peliPlay(true); });
   $("#peDay").onchange=e=>{ peliStop(); openPeli(e.target.value); };
   $("#pePlay").onclick=()=>peliPlay(!PELI.play);

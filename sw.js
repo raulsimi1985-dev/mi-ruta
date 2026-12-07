@@ -1,7 +1,8 @@
-const C="mi-ruta-v41", TC="mi-ruta-calles";
+const C="mi-ruta-v42", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
-self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(caches.open(C).then(c=>c.addAll(CORE).catch(()=>{}))); });
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))])); });
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC&&k!==LC).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // Abre de una con lo guardado en el celular (sin esperar internet) y por detrás busca la versión nueva.
 // Si la encuentra, la guarda y le avisa a la app para que muestre "Hay una versión nueva".
 async function refresh(req, key){
@@ -19,13 +20,22 @@ function withTimeout(p,ms){ return Promise.race([p,new Promise(res=>setTimeout((
 const TILE_RE=/(^|\.)tile\.openstreetmap\.org$|basemaps\.cartocdn\.com$/;
 let tileN=0;
 async function tile(req){
-  const c=await caches.open(TC); const hit=await c.match(req); if(hit) return hit;
-  const r=await fetch(req); if(r && (r.ok||r.type==="opaque")){ c.put(req,r.clone()); if(++tileN%200===0) trim(c); } return r;
+  const c=await caches.open(TC); const hit=await c.match(req.url); if(hit) return hit;
+  // se pide con CORS para que el celular no cuente cada pedacito como si pesara 7 MB
+  let r=null; try{ r=await fetch(new Request(req.url,{mode:"cors",credentials:"omit"})); }catch(e){ r=null; }
+  if(!r||!r.ok) r=await fetch(req);
+  if(r && (r.ok||r.type==="opaque")){ c.put(req.url,r.clone()); if(++tileN%200===0) trim(c); } return r;
 }
-async function trim(c){ try{ const ks=await c.keys(); if(ks.length>4000) for(const k of ks.slice(0,ks.length-3500)) await c.delete(k); }catch(e){} }
+async function trim(c){ try{ const ks=await c.keys(); if(ks.length>12000) for(const k of ks.slice(0,ks.length-11000)) await c.delete(k); }catch(e){} }
+// herramienta del lector de QR: se guarda en el celular para que lea sin internet
+async function lib(req){
+  const c=await caches.open(LC); const hit=await c.match(req.url); if(hit) return hit;
+  const r=await fetch(req); if(r&&(r.ok||r.type==="opaque")) c.put(req.url,r.clone()); return r;
+}
 self.addEventListener("fetch",e=>{
   const req=e.request, u=new URL(req.url);
   if(req.method==="GET" && TILE_RE.test(u.hostname)){ e.respondWith(tile(req).catch(()=>Response.error())); return; }
+  if(req.method==="GET" && LIBS.includes(req.url)){ e.respondWith(lib(req).catch(()=>Response.error())); return; }
   if(req.method!=="GET"||u.origin!==location.origin) return;
   const isPage=req.mode==="navigate"||/\/(index\.html)?$/.test(u.pathname);
   const key=isPage?"index.html":req;
