@@ -2412,8 +2412,11 @@ function tmLiveMe(){
   const upd=()=>{ if(!$("#lmap")||!document.getElementById("vMap").classList.contains("show")){ clearInterval(tmMeT); return; }
     if(gps&&Date.now()-gps.at<120000){ const was=TM.me; TM.me={lat:gps.lat,lng:gps.lng,acc:gps.acc};
       if(!was||Math.abs(was.lat-TM.me.lat)>1e-6||Math.abs(was.lng-TM.me.lng)>1e-6){ tmDraw(); }
-      if(TM.kind==="pend"&&gpsUsable()&&(!TM.planAt||hav(TM.planAt.lat,TM.planAt.lng,TM.me.lat,TM.me.lng)>150)&&Date.now()-(TM.replanAt||0)>20000){
-        TM.replanAt=Date.now(); if(gps.acc<=150){ gpsFix=Object.assign({},gps); } ordCache={k:null,v:null}; openMapReal(true); try{ render(); }catch(x){} toast("🔄 Se movió: la ruta se reorganizó desde donde está"); }
+      if(TM.kind==="pend"&&gps.acc<=250){
+        const first=!TM.planAt, moved=!first&&hav(TM.planAt.lat,TM.planAt.lng,TM.me.lat,TM.me.lng)>150;
+        if(first||(moved&&Date.now()-(TM.replanAt||0)>20000)){
+          TM.replanAt=Date.now(); if(gpsOn&&gps.acc<=150){ gpsFix=Object.assign({},gps); } ordCache={k:null,v:null}; openMapReal(true); try{ render(); }catch(x){}
+          toast(first?"📍 Ruta trazada desde donde está usted":"🔄 Se movió: la ruta se reorganizó desde donde está"); } }
       if(!document.getElementById("tmMe")){ const z=document.querySelector(".tmz"); if(z){ const b=document.createElement("button"); b.id="tmMe"; b.textContent="◎"; b.onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); }; ["pointerdown","pointerup"].forEach(ev=>b.addEventListener(ev,x=>x.stopPropagation())); z.appendChild(b); } } } };
   try{ if(GPS_OK&&navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; try{ trkAdd(gps); }catch(x){} upd(); },()=>{},{enableHighAccuracy:true,maximumAge:20000,timeout:15000}); }catch(e){}
   tmMeT=setInterval(upd,3000); upd();
