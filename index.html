@@ -816,6 +816,31 @@ function parseDateLine(l){
   if(mo<1||mo>12||d<1||d>31) return null;
   return y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0");
 }
+/* 🛠️ arregla direcciones mal escritas: Cra, Kr, Cl, Cll, Dg, Tv, AK, AC, No., N°… */
+function fixAddr(a){
+  if(!a) return a;
+  let x=" "+String(a).replace(/\s+/g," ").trim()+" ";
+  const W=(re,to)=>{ x=x.replace(re,to); };
+  W(/([\s,])a\.?\s?k\.?(?=\s*\d)/ig,"$1Avenida Carrera ");
+  W(/([\s,])a\.?\s?c\.?(?=\s*\d)/ig,"$1Avenida Calle ");
+  W(/([\s,])(?:av|avd|avda|avenida)\.?(?=\s|\d)/ig,"$1Avenida ");
+  W(/([\s,])(?:carrera|carerra|carrrera|karrera|cra|cr|crr|kra|kr|krr|cr\.|k)\.?(?=\s*\d)/ig,"$1Carrera ");
+  W(/([\s,])(?:calle|cale|clle|cll|cl)\.?(?=\s*\d)/ig,"$1Calle ");
+  W(/([\s,])(?:diagonal|diag|dg)\.?(?=\s*\d)/ig,"$1Diagonal ");
+  W(/([\s,])(?:transversal|transv|trans|tv|tr)\.?(?=\s*\d)/ig,"$1Transversal ");
+  W(/\s*(?:n[°ºo]\.?|num\.?|número|numero)\s*(?=\d)/ig," # ");
+  W(/\s*#\s*/g," # ");
+  W(/(\d)\s*-\s*(\d)/g,"$1-$2");
+  W(/(\d)\s*([a-h])\b/ig,(m,d,l)=>d+l.toUpperCase());
+  W(/\bbis\b/ig,"Bis"); W(/\bsur\b/ig,"Sur"); W(/\beste\b/ig,"Este");
+  W(/\b(Carrera|Calle|Diagonal|Transversal|Avenida)\s+\1\b/g,"$1");
+  W(/Avenida\s+(Carrera|Calle)\s+(Carrera|Calle)\b/g,"Avenida $1");
+  W(/\s+/g," ");
+  W(/^(\s*(?:Avenida )?(?:Carrera|Calle|Diagonal|Transversal) \d+[A-H]?(?: Bis)?(?: [A-H])?(?: Sur| Este)?)\s*,\s*(\d+[A-H]?-\d+)/,"$1 # $2");
+  W(/Avenida ([a-zñáéíóú])/g,(m,c)=>"Avenida "+c.toUpperCase());
+  W(/\blocal\b/ig,"Local");
+  return x.replace(/\s+/g," ").replace(/\s+,/g,",").trim();
+}
 function prettyAddr(parts){
   let a=parts.join(" # ");
   a=a.replace(/\bcll\b\.?/ig,"Calle").replace(/\bcl\b\.?/ig,"Calle").replace(/\bcra\b\.?/ig,"Carrera").replace(/\bkr\b\.?/ig,"Carrera")
@@ -824,7 +849,7 @@ function prettyAddr(parts){
      .replace(/\s*#\s*/g," # ").replace(/\s+/g," ").trim();
   a=a.replace(/^(calle|carrera|diagonal|transversal)\b/i,w=>w[0].toUpperCase()+w.slice(1).toLowerCase());
   a=a.replace(/^Av\. ([a-z])/,(m,c)=>"Av. "+c.toUpperCase()).replace(/^autonorte\b/i,"Autonorte");
-  return a;
+  return fixAddr(a);
 }
 const SUR_RE=/\b(sur|tunjuelito|tunal|kennedy|bosa|usme|ciudad bolivar|rafael uribe|san cristobal|venecia|isla del sol|meissen|madelena|candelaria la nueva|marruecos|olaya|quiroga|santa lucia|san vicente sur|patio bonito|timiza|carvajal|americas|tintal|abraham lincoln)\b/;
 function grid(addr,extra){
@@ -1229,6 +1254,9 @@ function saveLocal(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(routes));
 const isTpl=k=>k.startsWith("tpl_");
 const FIX="notas_fijas";
 const getDoc=k=>k===FIX?fixed:(isTpl(k)?tpls[k]:routes[k]);
+(function(){ try{ if(localStorage.getItem("mrd_addrfix_v1")) return; let n=0;
+  [routes,tpls].forEach(col=>Object.values(col||{}).forEach(r=>(r&&Array.isArray(r.stops)?r.stops:[]).forEach(st=>{ if(st&&st.address){ const f=fixAddr(st.address); if(f!==st.address){ st.address=f; n++; } } })));
+  localStorage.setItem("mrd_addrfix_v1","1"); if(n){ saveLocal(); setTimeout(()=>{ try{ toast("🛠️ Se arreglaron "+n+" direcciones mal escritas"); }catch(e){} },1500); } }catch(e){} })();
 function saveUI(){ try{ localStorage.setItem(LS_UI, JSON.stringify({filter:ui.filter, nav:ui.nav, mates:ui.mates||[], stk:!!ui.stk, cur})); }catch(e){} }
 
 const pending={}, writing={};
@@ -1273,7 +1301,7 @@ function wazeUrl(s){ const L=locOf(s); return L&&L.lat!=null ? `https://waze.com
 function gmapsUrl(s){ const L=locOf(s); if(L&&L.lat==null&&L.url) return L.url; return `https://www.google.com/maps/dir/?api=1&destination=${mapsQ(s)}&travelmode=driving`; }
 function mapsQ(s){
   const L=locOf(s); if(L&&L.lat!=null) return encodeURIComponent(L.lat+","+L.lng);
-  const ad=(s.address||"").replace(/\s*\/?\s*\b(local|loc|lc)\b.*$/i,"").trim();
+  const ad=fixAddr(s.address||"").replace(/\s*\/?\s*\b(local|loc|lc)\b.*$/i,"").trim();
   return encodeURIComponent((ad||s.name)+", Bogotá, Colombia");
 }
 /* 📤 compartir la ubicación de un cliente (WhatsApp u otra app) */
