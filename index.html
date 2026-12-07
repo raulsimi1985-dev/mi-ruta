@@ -186,6 +186,7 @@ select.search{appearance:auto}
 #vMap.mapfull #mapInfo{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:31;max-height:55vh;overflow:auto;margin:0;border-radius:16px;box-shadow:0 6px 24px #0006;background:var(--card)}
 #vMap.mapfull #mapInfo:empty{display:none}
 .tmz svg{width:22px;height:22px;display:block;margin:auto}
+.pincopy{cursor:pointer;border-radius:12px;transition:background .2s}.pincopy:active,.pincopy.copied{background:#dcfce7}.chip.cphint{background:#eef2ff;color:#3730a3}
 .pineta{font-size:14px;color:#1e3a8a;background:#eff6ff;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-weight:600}
 .pinmark{display:flex;gap:8px;margin-top:8px}.pinmark button{flex:1;min-height:48px;border-radius:12px;font-weight:800;font-size:16px;border:0}
 .pinmark .pv{background:#0f6b4f;color:#fff}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
@@ -2523,7 +2524,8 @@ function mapGoNext(){
   showPin(i);
 }
 /* marcar Visitada / Novedad desde la tarjeta del mapa, y pasar al siguiente */
-$("#mapInfo").addEventListener("click",e=>{ const b=e.target.closest(".pinmark [data-a]"); if(!b) return;
+$("#mapInfo").addEventListener("click",e=>{ const c=e.target.closest('.pincopy[data-a="copy"]'); if(c){ onAct(e); c.classList.add("copied"); setTimeout(()=>c.classList.remove("copied"),700); return; }
+  const b=e.target.closest(".pinmark [data-a]"); if(!b) return;
   onAct(e);
   setTimeout(()=>{ ordCache={k:null,v:null}; if(TM.kind==="pend"){ openMapReal(true); mapGoNext(); } },150); });
 /* sin internet: el mapa muestra las calles que ya se vieron con señal (quedan guardadas en el celular) */
@@ -2725,7 +2727,7 @@ $("#mapBox").addEventListener("click",e=>{
 function showPin(i){
   const r=routes[cur], s=r.stops[i];
   const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
-  $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}</div></div></div>
+  $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">📋 Caja ${esc(s.qr)}</span>`:""}<span class="chip cphint">Toque para copiar</span></div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
     ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pn" data-a="closed" data-i="${i}">⚠️ Novedad</button><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
     <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button><button id="mapShare">📤 Compartir</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
@@ -3057,7 +3059,7 @@ function openSplitMap(k, ix){
   parts.forEach(g=>splitStops(r,g).forEach(s=>{ const ll=where(s); if(!ll){ miss++; return; } items.push({i:r.stops.indexOf(s), ll, ap:!!ll.ap, col:s.status==="given"?"#94a3b8":(s.status==="done"?"#64748b":SP_COL[g%SP_COL.length]), lab:s.n, g}); }));
   TM.kind=null; TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   TM.onPin=i=>{ const s=r.stops[i], g=items.find(x=>x.i===i).g;
-    $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num" style="background:${SP_COL[g%SP_COL.length]};color:#fff">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address||"")}</div><div class="chips"><span class="chip">Parte ${g+1}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}${s.status==="given"?`<span class="chip give">👥 ${esc(s.to||"compañero")}</span>`:""}</div></div></div>
+    $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num" style="background:${SP_COL[g%SP_COL.length]};color:#fff">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address||"")}</div><div class="chips"><span class="chip">Parte ${g+1}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}${s.status==="given"?`<span class="chip give">👥 ${esc(s.to||"compañero")}</span>`:""}</div></div></div>
       <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗 Waze</a></div></div>`;
     $("#mapInfo").scrollIntoView({block:"nearest"}); };
   $("#mapTitle").textContent=ix==null?"Mapa de la división":"Mapa · Parte "+(ix+1);
