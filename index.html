@@ -707,6 +707,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 <div class="veil" id="vMap"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="mapTitle">Mapa de pendientes</h2><button class="iconbtn" data-close>✕</button></div>
   <button class="big alt" id="mapBack" style="display:none;margin:4px 0 8px;padding:10px">← Volver a la división</button>
+  <button class="big alt" id="mapAllDays" style="display:none;margin:4px 0 8px;padding:10px">🗓️ Ver clientes de todos los días en este mapa</button>
   <p class="sub" id="mapSub"></p>
   <div class="maplegend"><span><i style="background:#0f6b4f"></i>Abierta ya</span><span><i style="background:#eab308"></i>Con novedad</span><span><i style="background:#2563eb"></i>Tu última</span></div>
   <div class="mapzoom"><button id="zOut">－</button><span id="zLbl">100%</span><button id="zIn">＋</button><small>Acerca para separar los puntos y desliza para moverte</small></div>
@@ -1333,7 +1334,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v7dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v7dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2538,6 +2539,7 @@ function mapOffInfo(){
 function openMapReal(keepView){
   if(!keepView){ TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; mapBackFn=null; $("#mapBack").style.display="none"; }
   const r=routes[cur]; if(!r) return; setGeoFor(r); TM.kind="pend";
+  $("#mapAllDays").style.display="block";
   const allMode=ui.filter==="all";   // en "Todas": todos los clientes del día, también los visitados y los pasados
   $("#mapTitle").textContent=allMode?"Mapa de todos los clientes del día":"Mapa de pendientes";
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
@@ -2660,9 +2662,8 @@ function renderAll(){
   const all=allData();
   const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
   const nSin=all.filter(r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); }).length;
-  const nReg=allRegistered().length;
-  { const bm=$("#allMap"); if(bm) bm.textContent=allSt.day==="all"&&!$("#allQ").value.trim()?`🗺️ Ver los ${nReg} clientes registrados en el mapa`:"🗺️ Ver estos clientes en el mapa"; }
-  $("#allSub").textContent=all.length?`${all.length} clientes en las últimas listas (${nReg} registrados en total), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  { const bm=$("#allMap"); if(bm) bm.textContent=allSt.day==="all"&&!$("#allQ").value.trim()?`🗺️ Ver los ${all.length} clientes de todos los días en un mapa`:"🗺️ Ver estos clientes en el mapa"; }
+  $("#allSub").textContent=all.length?`${all.length} clientes (la última lista de cada día), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
@@ -3061,7 +3062,7 @@ function renderSplit(k){
 const SP_COL=["#dc2626","#2563eb","#16a34a","#9333ea","#ea580c","#0891b2","#be185d","#65a30d"];
 let mapBackSplit=null;
 function openSplitMap(k, ix){
-  TM.after=null; peliStop();
+  TM.after=null; peliStop(); $("#mapAllDays").style.display="none";
   const r=routes[k]; if(!r||!r.split) return;
   const geo=(k===cur)?(setGeoFor(r),GEO):fitGeo(r.stops);
   const ks=r.stops.map(x=>x.k).filter(v=>v!=null).sort((a,b)=>a-b), kMed=ks.length?ks[Math.floor(ks.length/2)]:null;
@@ -3091,6 +3092,7 @@ function openSplitMap(k, ix){
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll)); tmDraw(); });
 }
 function backToSplit(){ const k=mapBackSplit; mapBackSplit=null; TM.onPin=null; $("#mapBack").style.display="none"; $("#mapTitle").textContent="Mapa de pendientes"; openSplit(); if(k&&routes[k]){ $("#spRoute").value=k; showSplit(); } }
+$("#mapAllDays").onclick=()=>openAllMap(true);
 $("#mapBack").onclick=()=>{ if(mapBackFn){ const f=mapBackFn; mapBackFn=null; f(); } else backToSplit(); };
 let mapBackFn=null;
 /* ubicación de cualquier cliente: la guardada, o calculada por la dirección con todas sus ubicaciones guardadas */
@@ -3106,9 +3108,10 @@ function whereAny(s,useGeo=true){
   return {lat:4.6118+0.00098*(c-26), lng:-74.0700+0.0003*(c-26)-0.0012*(kk-7), ap:true};
 }
 /* 🗺️ mapa de TODOS los clientes de todos los días (pantalla "Todos los clientes") */
-function openAllMap(){
-  const allMode=allSt.day==="all" && !$("#allQ").value.trim();   // en "Todos": TODOS los registrados
-  const rows=allMode?allRegistered():allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
+function openAllMap(fromMap){
+  if(fromMap){ allSt.day="all"; $("#allQ").value=""; }
+  // la ÚLTIMA lista de cada día (lunes, martes, …) juntas en un solo mapa
+  const rows=allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
   TM.after=null; peliStop(); mapBackSplit=null;
   const items=[]; let miss=0;
   rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
@@ -3122,7 +3125,10 @@ function openAllMap(){
   $("#mapTitle").textContent="Mapa de todos los clientes";
   $("#mapSub").innerHTML=days.map(d=>`<span class="mlg"><i style="background:${ALL_COL[ALL_ORD.indexOf(d)]}"></i>${dowName(d)}</span>`).join("")+`<br>${items.length} clientes en el mapa`+(miss?` · ${miss} sin poder ubicar`:"")+(items.some(x=>x.ap)?" · borde punteado = aproximado por la dirección":"")+". Toque uno para ver sus datos.";
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
-  mapBackFn=()=>{ $("#mapBack").style.display="none"; open("#vAll"); renderAll(); }; $("#mapBack").textContent="← Volver a todos los clientes"; $("#mapBack").style.display="block";
+  $("#mapAllDays").style.display="none";
+  if(fromMap){ mapBackFn=()=>{ $("#mapBack").style.display="none"; openMapReal(); }; $("#mapBack").textContent="← Volver al mapa de hoy"; }
+  else { mapBackFn=()=>{ $("#mapBack").style.display="none"; closeAll(); open("#vAll"); renderAll(); }; $("#mapBack").textContent="← Volver a todos los clientes"; }
+  $("#mapBack").style.display="block";
   closeAll(); open("#vMap");
   $("#mapBox").innerHTML='<div id="lmap" class="tmap"><div id="lmapIn"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button>'+(TM.me?'<button id="tmMe">◎</button>':'')+'</div></div>';
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
@@ -3259,6 +3265,7 @@ function peliBuild(date){
 }
 function hhmmS(t){ const d=new Date(t*1000); let h=d.getHours(), m=d.getMinutes(); const ap=h>=12?"p. m.":"a. m."; h=h%12||12; return h+":"+String(m).padStart(2,"0")+" "+ap; }
 function openPeli(date){
+  $("#mapAllDays").style.display="none";
   const days=peliDays(); if(!days.length){ toast("Todavía no hay días con clientes marcados"); return; }
   date=date&&days.includes(date)?date:(days.includes(cur)?cur:days[0]);
   const D=peliBuild(date); if(!D||D.empty){ toast("Ese día no tiene clientes marcados con ubicación"); return; }
