@@ -2696,7 +2696,7 @@ $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]")
 document.querySelector("#vAll .allsort").addEventListener("click",e=>{ const b=e.target.closest("[data-s]"); if(!b) return; allSt.sort=b.dataset.s; renderAll(); });
 $("#allList").addEventListener("click",e=>{ const el=e.target.closest(".allrow"); if(!el) return; const r=allData().find(x=>x.key===el.dataset.k); if(!r) return;
   copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.days.map(z=>DIAS[z.d]).join(", ")+")":"No se pudo copiar")); });
-$("#allMap").onclick=openAllMap;
+$("#allMap").onclick=()=>openAllMap(false);
 $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
