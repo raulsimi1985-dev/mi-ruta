@@ -1333,7 +1333,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v3dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v7dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2634,6 +2634,19 @@ function allData(){
   out.forEach(it=>{ it.days.sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)); it.d=it.days[0].d; it.n=it.days[0].n; });
   return out;
 }
+/* TODOS los clientes registrados: de todas las listas guardadas (no solo la última de cada día) */
+function allRegistered(){
+  const src=[...Object.values(routes).filter(r=>r.stops&&r.stops.length).map(r=>({d:dowOf(r.date),t:r,up:r.updated||0})),
+             ...Object.values(tpls).filter(t=>(t.stops||[]).length).map(t=>({d:t.dow,t,up:t.updated||0}))].sort((a,b)=>b.up-a.up);
+  const by={}, out=[];
+  src.forEach(({d,t})=>t.stops.forEach(x=>{ if(x.xdow!=null) return;
+    const k=x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
+    let it=by[k]; if(!it){ it=by[k]={key:k, name:x.name||"", address:x.address||"", qr:x.qr||"", c:x.c, k:x.k, days:[]}; out.push(it); }
+    if(d!=null&&!it.days.some(z=>z.d===d)) it.days.push({d, n:x.n});
+  }));
+  out.forEach(it=>{ if(!it.days.length) it.days=[{d:1,n:null}]; it.days.sort((a,b)=>ALL_ORD.indexOf(a.d)-ALL_ORD.indexOf(b.d)); it.d=it.days[0].d; it.n=it.days[0].n; it.gd=it.d; it.gn=it.n; });
+  return out;
+}
 function dayChip(z){ return `<span class="dchip" style="background:${ALL_COL[ALL_ORD.indexOf(z.d)]}">${DIAS[z.d].replace(/^./,c=>c.toUpperCase())}${z.n!=null?" #"+z.n:""}</span>`; }
 function allFiltered(){
   const q=deacc($("#allQ").value.trim().toLowerCase());
@@ -2647,7 +2660,9 @@ function renderAll(){
   const all=allData();
   const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
   const nSin=all.filter(r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); }).length;
-  $("#allSub").textContent=all.length?`${all.length} clientes, sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  const nReg=allRegistered().length;
+  { const bm=$("#allMap"); if(bm) bm.textContent=allSt.day==="all"&&!$("#allQ").value.trim()?`🗺️ Ver los ${nReg} clientes registrados en el mapa`:"🗺️ Ver estos clientes en el mapa"; }
+  $("#allSub").textContent=all.length?`${all.length} clientes en las últimas listas (${nReg} registrados en total), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
@@ -3092,7 +3107,8 @@ function whereAny(s,useGeo=true){
 }
 /* 🗺️ mapa de TODOS los clientes de todos los días (pantalla "Todos los clientes") */
 function openAllMap(){
-  const rows=allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
+  const allMode=allSt.day==="all" && !$("#allQ").value.trim();   // en "Todos": TODOS los registrados
+  const rows=allMode?allRegistered():allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
   TM.after=null; peliStop(); mapBackSplit=null;
   const items=[]; let miss=0;
   rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
