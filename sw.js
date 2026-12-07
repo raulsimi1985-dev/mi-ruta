@@ -1,8 +1,9 @@
-const C="mi-ruta-v42", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const C="mi-ruta-v43", TC="mi-ruta-calles", LC="mi-ruta-libs";
 const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
 self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))])); });
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC&&k!==LC).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+async function sinCarto(){ try{ const c=await caches.open(TC); for(const k of await c.keys()) if(k.url.includes("cartocdn.com")) await c.delete(k); }catch(e){} }
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC&&k!==LC).map(k=>caches.delete(k)))).then(sinCarto).then(()=>self.clients.claim())));
 // Abre de una con lo guardado en el celular (sin esperar internet) y por detrás busca la versión nueva.
 // Si la encuentra, la guarda y le avisa a la app para que muestre "Hay una versión nueva".
 async function refresh(req, key){
@@ -17,7 +18,7 @@ async function refresh(req, key){
 }
 function withTimeout(p,ms){ return Promise.race([p,new Promise(res=>setTimeout(()=>res(null),ms))]); }
 // calles del mapa: se guardan en el celular (abre rápido y sirve sin datos)
-const TILE_RE=/(^|\.)tile\.openstreetmap\.org$|basemaps\.cartocdn\.com$/;
+const TILE_RE=/(^|\.)tile\.openstreetmap\.org$/;
 let tileN=0;
 async function tile(req){
   const c=await caches.open(TC); const hit=await c.match(req.url); if(hit) return hit;
