@@ -181,7 +181,11 @@ select.search{appearance:auto}
 .tmz button.on{background:#2563eb;color:#fff;border-color:#2563eb}
 #vMap.mapfull .sheet{max-height:100vh!important;height:100vh;border-radius:0;padding-top:max(10px,env(safe-area-inset-top,0px))}
 #vMap.mapfull #mapSub,#vMap.mapfull #mapOff{display:none}
-#vMap.mapfull .tmap{height:calc(100vh - 90px)}
+#vMap.mapfull .tmap{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100%;border-radius:0;z-index:30}
+#vMap.mapfull .tmz{top:max(12px,env(safe-area-inset-top,0px))}
+#vMap.mapfull #mapInfo{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:31;max-height:55vh;overflow:auto;margin:0;border-radius:16px;box-shadow:0 6px 24px #0006;background:var(--card)}
+#vMap.mapfull #mapInfo:empty{display:none}
+.tmz svg{width:22px;height:22px;display:block;margin:auto}
 .pineta{font-size:14px;color:#1e3a8a;background:#eff6ff;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-weight:600}
 .pinmark{display:flex;gap:8px;margin-top:8px}.pinmark button{flex:1;min-height:48px;border-radius:12px;font-weight:800;font-size:16px;border:0}
 .pinmark .pv{background:#0f6b4f;color:#fff}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
@@ -347,7 +351,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .sheet{border-radius:24px 24px 0 0;padding-top:20px}
 .sheet h2{font-size:21px;letter-spacing:-.01em}
 .big{border-radius:14px}
-.toast{border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
+.toast{z-index:40;border-radius:14px;bottom:auto;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%) translateY(-20px);width:max-content;max-width:92vw;box-shadow:0 8px 24px #0004}
 .toast.show{transform:translateX(-50%)}
 
 /* 🎬 película */
@@ -2464,7 +2468,7 @@ function tmBind(){
       else { const pin=document.elementFromPoint(e.clientX,e.clientY); const pp=pin&&pin.closest&&pin.closest(".tmpin");
         if(pp&&pp.dataset.cl){ const [qx,qy]=pp.dataset.cl.split(",").map(Number); tmZoom(TM.z<16?2:1,qx,qy); }
         else if(pp) (TM.onPin||showPin)(+pp.dataset.i);
-        else { const now=Date.now(); if(now-lastTap<350){ const r=box.getBoundingClientRect(); tmZoom(1,e.clientX-r.left,e.clientY-r.top); } lastTap=now; } }
+        else { if($("#vMap").classList.contains("mapfull")) $("#mapInfo").innerHTML=""; const now=Date.now(); if(now-lastTap<350){ const r=box.getBoundingClientRect(); tmZoom(1,e.clientX-r.left,e.clientY-r.top); } lastTap=now; } }
       start=null; } };
   box.addEventListener("pointerup",end); box.addEventListener("pointercancel",end);
 }
@@ -2511,6 +2515,7 @@ function pinEtaHtml(r,i){
   return t?`<div class="pineta">${t}</div>`:"";
 }
 /* ⏭ ir al siguiente cliente en el mapa */
+window.addEventListener("resize",()=>{ if(document.getElementById("lmap")) requestAnimationFrame(tmDraw); });
 function mapGoNext(){
   const r=routes[cur]; if(!r) return; const i=orderedIdx(r).find(j=>r.stops[j].status==="pend");
   if(i==null){ toast("🎉 No le quedan pendientes"); return; }
@@ -2557,8 +2562,10 @@ function openMapReal(keepView){
     mk("tmNext","⏭","Siguiente cliente").onclick=e=>{ e.stopPropagation(); mapGoNext(); };
     const fb=mk("tmFol","🧭","Seguirme"); if(TM.follow) fb.classList.add("on");
     fb.onclick=e=>{ e.stopPropagation(); TM.follow=!TM.follow; fb.classList.toggle("on",TM.follow); if(TM.follow&&TM.me){ TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); } toast(TM.follow?"🧭 El mapa lo va siguiendo a usted":"Ya no lo sigue: mueva el mapa libre"); };
-    const fs=mk("tmFull",$("#vMap").classList.contains("mapfull")?"🗗":"⛶","Pantalla completa");
-    fs.onclick=e=>{ e.stopPropagation(); const on=$("#vMap").classList.toggle("mapfull"); fs.textContent=on?"🗗":"⛶"; requestAnimationFrame(tmDraw); }; }
+    const IC_FULL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    const IC_EXIT='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+    const fs=mk("tmFull","","Pantalla completa"); fs.innerHTML=$("#vMap").classList.contains("mapfull")?IC_EXIT:IC_FULL;
+    fs.onclick=e=>{ e.stopPropagation(); const on=$("#vMap").classList.toggle("mapfull"); fs.innerHTML=on?IC_EXIT:IC_FULL; if(!on) $("#mapInfo").innerHTML=""; requestAnimationFrame(()=>requestAnimationFrame(tmDraw)); }; }
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
   tmBind(); tmLiveMe(); mapOffInfo();
   requestAnimationFrame(()=>{ tmFit(items.map(x=>x.ll).concat(TM.me?[TM.me]:[])); tmDraw(); });
