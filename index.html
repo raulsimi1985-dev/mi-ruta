@@ -637,6 +637,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <p class="sub">Listo para copiar o mandar por WhatsApp.</p>
   <label class="chk"><input type="checkbox" id="repDone"> Incluir la lista de visitadas con hora</label>
   <label class="chk"><input type="checkbox" id="repPend" checked> Incluir la lista de pendientes</label>
+  <label class="chk" for="repJefe" style="display:block">Celular del jefe (opcional): así el botón abre directo el chat con él</label>
+  <input id="repJefe" type="tel" inputmode="tel" placeholder="Ej: 300 123 4567" autocomplete="off" style="width:100%;font-size:16px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;margin:4px 0 10px">
   <pre class="rep" id="repText"></pre>
   <div class="btnrow">
     <button class="big alt" id="repCopy">Copiar</button>
@@ -2154,6 +2156,12 @@ function buildReport(){
   { const sy=st.filter(x=>x.stk==="si").length, sn=st.filter(x=>x.stk==="no").length; if(sy||sn) L.push(`🏷️ Con sticker: ${sy} · Sin sticker: ${sn}`); }
   const gv=by("given"); if(gv.length) L.push(`👥 Pasadas a compañeros: ${gv.length}`);
   if(done.length){ const ts=done.map(s=>s.at).filter(Boolean).sort((a,b)=>a-b); if(ts.length) L.push(`🕒 De ${hhmm(ts[0])} a ${hhmm(ts[ts.length-1])}`); }
+  { // avance, tiempo en ruta, promedio por cliente y kilómetros del GPS
+    const hechos=done.length+closed.length+nf.length+gv.length; if(total) L.push(`📊 Avance: ${Math.round(hechos/total*100)}%`);
+    const tsAll=st.filter(s=>s.at&&s.status!=="pend"&&s.status!=="given").map(s=>s.at).sort((a,b)=>a-b);
+    if(tsAll.length>1){ const mins=Math.round((tsAll[tsAll.length-1]-tsAll[0])/60000); L.push(`⏱ Tiempo en ruta: ${Math.floor(mins/60)} h ${mins%60} min · unos ${Math.max(1,Math.round(mins/(tsAll.length-1)))} min por cliente`); }
+    try{ const tk=trkOf(cur); let m=0; for(let i=1;i<tk.length;i++){ const d=hav(tk[i-1][0],tk[i-1][1],tk[i][0],tk[i][1]); if(d<3000) m+=d; } if(m>=200) L.push(`🛵 Recorrido: ${(m/1000).toFixed(1)} km`); }catch(e){}
+  }
   const line=s=>`• #${s.n} ${s.name} – ${s.address} (Caja ${s.qr||"-"})${s.note?": "+s.note:""}`;
   if(closed.length+nf.length){ L.push(""); L.push("⚠️ REPORTADOS CON NOVEDAD"); closed.concat(nf).sort((a,b)=>a.n-b.n).forEach(s=>L.push(line(s))); }
   if(gv.length){ L.push(""); L.push("👥 PASADAS A COMPAÑEROS"); const byTo={}; gv.forEach(s=>(byTo[s.to||"compañero"]=byTo[s.to||"compañero"]||[]).push(s)); Object.keys(byTo).forEach(k=>L.push(`• ${k}: `+byTo[k].sort((a,b)=>a.n-b.n).map(s=>"#"+s.n).join(", "))); }
@@ -2163,7 +2171,10 @@ function buildReport(){
   if($("#repDone").checked && done.length){ L.push(""); L.push("✅ VISITADAS"); done.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(s=>L.push(`• ${s.at?hhmm(s.at)+" ":""}#${s.n} ${s.name} (Caja ${s.qr||"-"})${s.note?" – "+s.note:""}`)); }
   return L.join("\n");
 }
-function updReport(){ const t=buildReport(); $("#repText").textContent=t; $("#repWa").href="https://wa.me/?text="+encodeURIComponent(t); }
+function jefeNum(){ let n=""; try{ n=localStorage.getItem("mrd_jefe")||""; }catch(e){} return n; }
+function updReport(){ const t=buildReport(), n=jefeNum().replace(/\D/g,""), num=n.length===10?"57"+n:n; $("#repText").textContent=t; $("#repWa").href="https://wa.me/"+num+"?text="+encodeURIComponent(t); $("#repWa").textContent=num?"📲 Mandar al jefe":"WhatsApp"; }
+$("#repJefe").value=jefeNum();
+$("#repJefe").oninput=e=>{ try{ localStorage.setItem("mrd_jefe",e.target.value.trim()); }catch(x){} updReport(); };
 function openReport(){ updReport(); open("#vReport"); }
 $("#btnReport").onclick=openReport;
 $("#repDone").onchange=updReport; $("#repPend").onchange=updReport;
