@@ -2412,6 +2412,8 @@ function tmLiveMe(){
   const upd=()=>{ if(!$("#lmap")||!document.getElementById("vMap").classList.contains("show")){ clearInterval(tmMeT); return; }
     if(gps&&Date.now()-gps.at<120000){ const was=TM.me; TM.me={lat:gps.lat,lng:gps.lng,acc:gps.acc};
       if(!was||Math.abs(was.lat-TM.me.lat)>1e-6||Math.abs(was.lng-TM.me.lng)>1e-6){ tmDraw(); }
+      if(TM.kind==="pend"&&gpsUsable()&&(!TM.planAt||hav(TM.planAt.lat,TM.planAt.lng,TM.me.lat,TM.me.lng)>150)&&Date.now()-(TM.replanAt||0)>20000){
+        TM.replanAt=Date.now(); if(gps.acc<=150){ gpsFix=Object.assign({},gps); } ordCache={k:null,v:null}; openMapReal(true); try{ render(); }catch(x){} toast("🔄 Se movió: la ruta se reorganizó desde donde está"); }
       if(!document.getElementById("tmMe")){ const z=document.querySelector(".tmz"); if(z){ const b=document.createElement("button"); b.id="tmMe"; b.textContent="◎"; b.onclick=e=>{ e.stopPropagation(); TM.z=Math.max(TM.z,16); TM.cx=mX(TM.me.lng,TM.z); TM.cy=mY(TM.me.lat,TM.z); tmDraw(); }; ["pointerdown","pointerup"].forEach(ev=>b.addEventListener(ev,x=>x.stopPropagation())); z.appendChild(b); } } } };
   try{ if(GPS_OK&&navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{ gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; try{ trkAdd(gps); }catch(x){} upd(); },()=>{},{enableHighAccuracy:true,maximumAge:20000,timeout:15000}); }catch(e){}
   tmMeT=setInterval(upd,3000); upd();
@@ -2454,7 +2456,7 @@ function polyDec(str){ const out=[]; let i=0,lat=0,lng=0; while(i<str.length){ f
 async function roadTrace(){
   const line=TM.line.slice(0,RT_MAX+1); if(line.length<2) return;
   const sub=$("#mapSub"); const base=sub?sub.textContent:"";
-  const key=line.slice(1).map(p=>p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
+  const key=line.map((p,q)=>q===0?p.lat.toFixed(3)+","+p.lng.toFixed(3):p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
   const show=c=>{ TM.road={pts:c.pts,cut:c.cut}; tmDraw(); if(sub){ const h=Math.floor(c.min/60), m=c.min%60; sub.textContent=base+` 🛣️ Recorrido por calles: ${c.km} km, unos ${h?h+" h ":""}${m} min de moto${TM.line.length>RT_MAX+1?` (los primeros ${RT_MAX} clientes)`:""}. Línea azul fuerte: camino al siguiente cliente.`; } };
   try{ const c=JSON.parse(localStorage.getItem("mrd_trace_v1")||"null"); if(c&&c.key===key){ show(c); return; } }catch(e){}
   if(navigator.onLine===false||IN_CLAUDE) return;
@@ -2481,9 +2483,9 @@ function mapOffInfo(){
 }
 /* se borran del celular los pedazos de mapa malos ("API KEY REQUIRED") que se guardaron de CARTO */
 (async()=>{ try{ if(!("caches" in window)) return; const c=await caches.open("mi-ruta-calles"); for(const k of await c.keys()) if(k.url.includes("cartocdn.com")) await c.delete(k); try{ localStorage.removeItem("mrd_mapa_off"); }catch(e){} }catch(e){} })();
-function openMapReal(){
-  TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; mapBackFn=null; $("#mapBack").style.display="none";
-  const r=routes[cur]; if(!r) return; setGeoFor(r);
+function openMapReal(keepView){
+  if(!keepView){ TM.onPin=null; TM.after=null; peliStop(); mapBackSplit=null; mapBackFn=null; $("#mapBack").style.display="none"; }
+  const r=routes[cur]; if(!r) return; setGeoFor(r); TM.kind="pend";
   const allMode=ui.filter==="all";   // en "Todas": todos los clientes del día, también los visitados y los pasados
   $("#mapTitle").textContent=allMode?"Mapa de todos los clientes del día":"Mapa de pendientes";
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
@@ -2498,6 +2500,8 @@ function openMapReal(){
   if(TM.me&&TM.line.length) TM.line.unshift(TM.me);
   const nxd=items.filter(x=>x.s.xdow!=null).length;
   $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
+  TM.planAt=TM.me?{lat:TM.me.lat,lng:TM.me.lng}:null;
+  if(keepView){ tmDraw(); roadTrace(); return; }
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none";
   $("#mapInfo").innerHTML="";
   open("#vMap");
@@ -2992,7 +2996,7 @@ function openSplitMap(k, ix){
   const parts=ix==null?r.split.groups.map((_,g)=>g):[ix];
   const items=[]; let miss=0;
   parts.forEach(g=>splitStops(r,g).forEach(s=>{ const ll=where(s); if(!ll){ miss++; return; } items.push({i:r.stops.indexOf(s), ll, ap:!!ll.ap, col:s.status==="given"?"#94a3b8":(s.status==="done"?"#64748b":SP_COL[g%SP_COL.length]), lab:s.n, g}); }));
-  TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.kind=null; TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   TM.onPin=i=>{ const s=r.stops[i], g=items.find(x=>x.i===i).g;
     $("#mapInfo").innerHTML=`<div class="card"><div class="row1"><div class="num" style="background:${SP_COL[g%SP_COL.length]};color:#fff">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address||"")}</div><div class="chips"><span class="chip">Parte ${g+1}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}${s.status==="given"?`<span class="chip give">👥 ${esc(s.to||"compañero")}</span>`:""}</div></div></div>
       <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗 Waze</a></div></div>`;
@@ -3031,7 +3035,7 @@ function openAllMap(){
   TM.after=null; peliStop(); mapBackSplit=null;
   const items=[]; let miss=0;
   rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
-  TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.kind=null; TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   TM.onPin=i=>{ const it=items[i]; if(!it) return; const r=it.r, fake={name:r.name,address:r.address,qr:r.qr};
     $("#mapInfo").innerHTML=`<div class="card"><div class="hd"><div class="num" style="background:${it.col};color:#fff">${r.gn??""}</div><div class="name">${esc(r.name)}</div></div><div class="addr">${esc(r.address||"")}</div>
       <div class="meta">${r.qr?`<span class="chip">Caja ${esc(r.qr)}</span>`:""}${r.days.map(dayChip).join("")}</div>
@@ -3191,7 +3195,7 @@ function openPeli(date){
   $("#mapBox").innerHTML='<div id="lmap" class="tmap peli"><div id="lmapIn"></div><div class="peclock" id="peClock"></div><div class="pestats" id="peStats"></div><div class="pepop" id="pePop"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button></div></div>';
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
-  TM.items=[]; TM.line=[]; TM.road=null; TM.me=null; TM.onPin=null;
+  TM.kind=null; TM.items=[]; TM.line=[]; TM.road=null; TM.me=null; TM.onPin=null;
   PELI.on=true; PELI.data=D; PELI.p=0; PELI.lastEv=-1;
   TM.after=peliDraw;
   tmBind(); tmLiveMe(); mapOffInfo();
