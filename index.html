@@ -186,7 +186,7 @@ select.search{appearance:auto}
 #vMap.mapfull #mapInfo{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:31;max-height:55vh;overflow:auto;margin:0;border-radius:16px;box-shadow:0 6px 24px #0006;background:var(--card)}
 #vMap.mapfull #mapInfo:empty{display:none}
 .tmz svg{width:22px;height:22px;display:block;margin:auto}
-.pincopy{cursor:pointer;border-radius:12px;transition:background .2s}.pincopy:active,.pincopy.copied{background:#dcfce7}.chip.cphint{background:#eef2ff;color:#3730a3}
+.pincopy{cursor:pointer;border-radius:12px;transition:background .2s}.pincopy:active,.pincopy.copied{background:#dcfce7}.pincopy.copied{animation:cpshake .35s}@keyframes cpshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}.chip.cphint{background:#eef2ff;color:#3730a3}
 .pineta{font-size:14px;color:#1e3a8a;background:#eff6ff;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-weight:600}
 .pinmark{display:flex;gap:8px;margin-top:8px}.pinmark button{flex:1;min-height:48px;border-radius:12px;font-weight:800;font-size:16px;border:0}
 .pinmark .pv{background:#0f6b4f;color:#fff}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
@@ -2524,7 +2524,7 @@ function mapGoNext(){
   showPin(i);
 }
 /* marcar Visitada / Novedad desde la tarjeta del mapa, y pasar al siguiente */
-$("#mapInfo").addEventListener("click",e=>{ const c=e.target.closest('.pincopy[data-a="copy"]'); if(c){ onAct(e); c.classList.add("copied"); setTimeout(()=>c.classList.remove("copied"),700); return; }
+$("#mapInfo").addEventListener("click",e=>{ const c=e.target.closest('.pincopy[data-a="copy"]'); if(c){ try{ if(navigator.vibrate) navigator.vibrate(60); }catch(x){} onAct(e); c.classList.add("copied"); setTimeout(()=>c.classList.remove("copied"),700); return; }
   const b=e.target.closest(".pinmark [data-a]"); if(!b) return;
   onAct(e);
   setTimeout(()=>{ ordCache={k:null,v:null}; if(TM.kind==="pend"){ openMapReal(true); mapGoNext(); } },150); });
