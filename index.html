@@ -441,7 +441,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .repq.sent{opacity:.55}
 .repqt{flex:1;min-width:0;display:flex;flex-direction:column}
 .repqt small{color:var(--muted);font-size:12px}.repqt .rq{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.repqb{display:flex;gap:6px}.repqb button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:18px}
+.repqb{display:flex;gap:6px}.repqb button{min-width:92px;height:48px;border-radius:12px;border:0;background:#16a34a;color:#fff;font:inherit;font-weight:800;font-size:14.5px;padding:0 10px}
+.repq.sent .repqb button{background:#e5e7eb;color:#374151}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -1542,7 +1543,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-i";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-j";
 }
 
 /* ---------- dup detection ---------- */
@@ -3187,7 +3188,7 @@ function repQBtn(){ const b=$("#repQBtn"); if(!b) return; const n=repQ().filter(
   if(bx){ bx.hidden=!n; bx.innerHTML=`<span class="rbi">📤</span><span class="rbt"><b>${n} reporte${n!==1?"s":""} pendiente${n!==1?"s":""} por enviar</b><small>Toque aquí para mandarlos al grupo</small></span><span class="rbg">Enviar ›</span>`; } b.textContent=`📤 ${n} reporte${n!==1?"s":""} por enviar`; }
 async function openRepQ(){
   const q=repQ().filter(x=>!x.sent||Date.now()-x.sent<12*3600000).sort((a,b)=>(!!a.sent-!!b.sent)||a.at-b.at);
-  $("#repQList").innerHTML=q.length?q.map(x=>`<div class="repq${x.sent?" sent":""}" data-id="${x.id}"><img data-th="${x.id}" alt=""><div class="repqt"><b>#${x.n} ${esc(x.name)}</b><small>${hhmm(x.at)}${x.sent?" · ✓ enviado "+hhmm(x.sent):""}</small><small class="rq">${esc(x.text.split("\n").pop())}</small></div><div class="repqb"><button data-rs="${x.id}">📤</button><button data-rd="${x.id}">🗑️</button></div></div>`).join(""):`<div class="empty"><p>No hay reportes guardados.</p></div>`;
+  $("#repQList").innerHTML=q.length?q.map(x=>`<div class="repq${x.sent?" sent":""}" data-id="${x.id}"><img data-th="${x.id}" alt=""><div class="repqt"><b>#${x.n} ${esc(x.name)}</b><small>${hhmm(x.at)}${x.sent?" · ✓ enviado "+hhmm(x.sent):""}</small><small class="rq">${esc(x.text.split("\n").pop())}</small></div><div class="repqb"><button data-rs="${x.id}">${x.sent?"📤 Otra vez":"📤 Enviar"}</button></div></div>`).join(""):`<div class="empty"><p>No hay reportes guardados.</p></div>`;
   closeAll(); open("#vRepQ");
   for(const x of q){ const v=await idbGet(x.id).catch(()=>null); const im=document.querySelector(`[data-th="${x.id}"]`); if(im&&v) im.src=v.img; }
 }
