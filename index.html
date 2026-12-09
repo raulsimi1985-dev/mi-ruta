@@ -289,6 +289,9 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .allrow{display:flex;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .allrow:active{background:#f1f5f2}
 .allnav{display:flex;gap:5px;flex-shrink:0}
+.allacts{display:flex;gap:6px;padding:4px 4px 10px;border-bottom:1px solid var(--line);background:#f8faf9}
+.allacts button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:800;font-size:13.5px;padding:0 4px}
+.allacts .g{background:#dcfce7;color:#166534;border-color:#86efac}.allacts .c{background:#fff5f5;border-color:#f3c4c7}
 .allnav a{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-decoration:none;font-size:17px;line-height:1;color:inherit}
 .allnav a small{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px}
 .allm{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -1544,7 +1547,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-l";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-m";
 }
 
 /* ---------- dup detection ---------- */
@@ -2933,13 +2936,13 @@ function renderAll(){
   const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
   const nSin=all.filter(r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); }).length;
   { const bm=$("#allMap"); if(bm) bm.textContent=allSt.day==="all"&&!$("#allQ").value.trim()?`🗺️ Ver los ${all.length} clientes de todos los días en un mapa`:"🗺️ Ver estos clientes en el mapa"; }
-  $("#allSub").textContent=all.length?`${all.length} clientes (la última lista de cada día), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar sus datos.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
+  $("#allSub").textContent=all.length?`${all.length} clientes (la última lista de cada día), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar, hacer el reporte o la carta.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
   const sinLoc=r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); };
-  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>`;
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="carta" class="c">✉️ Carta${(window.cartaHecha&&cartaHecha(r.qr))?" ✓":""}</button></div>`:""}`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
@@ -2964,8 +2967,16 @@ $("#histAll").onclick=()=>{ closeAll(); $("#allQ").value=""; allSt.day="all"; op
 $("#allQ").addEventListener("input",renderAll);
 $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
 document.querySelector("#vAll .allsort").addEventListener("click",e=>{ const b=e.target.closest("[data-s]"); if(!b) return; allSt.sort=b.dataset.s; renderAll(); });
-$("#allList").addEventListener("click",e=>{ if(e.target.closest(".allnav")) return; const el=e.target.closest(".allrow"); if(!el) return; const r=allData().find(x=>x.key===el.dataset.k); if(!r) return;
-  copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+r.name+" ("+r.days.map(z=>DIAS[z.d]).join(", ")+")":"No se pudo copiar")); });
+let allOpenK=null;
+$("#allList").addEventListener("click",e=>{ if(e.target.closest(".allnav")) return;
+  const ab=e.target.closest("[data-aa]");
+  if(ab){ const r=allData().find(x=>x.key===ab.closest(".allacts").dataset.k); if(!r) return; const a=ab.dataset.aa;
+    const st={name:r.name,address:r.address,qr:r.qr,n:r.n,c:r.c,k:r.k};
+    if(a==="copy") copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
+    else if(a==="carta"){ if(window.abrirCarta) abrirCarta(st); else toast("Cargando la carta… intente otra vez"); }
+    else if(a==="rep") repStartObj(st);
+    return; }
+  const el=e.target.closest(".allrow"); if(!el) return; allOpenK=allOpenK===el.dataset.k?null:el.dataset.k; renderAll(); });
 $("#allMap").onclick=()=>openAllMap(false);
 $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
@@ -3133,9 +3144,12 @@ async function compressPhoto(file,label){
 }
 /* ================= 📸 REPORTE CON FOTO (para WhatsApp) ================= */
 const REP_FR=["Está conectada y funcionando sin novedad 👍","Estaba desconectada y el cliente autorizó para conectarla y dejarla funcionando sin novedad 👍"];
-let repI=null, repK=null, repImgData=null, repFrSel=0, repEditId=null;
+let repI=null, repK=null, repImgData=null, repFrSel=0, repEditId=null, repObj=null;
+// reporte desde "Todos los clientes": si el cliente está en la ruta de hoy se usa ese, si no, sus datos sueltos
+function repStartObj(o){ repEditId=null; repModo(false); repK=cur; const r=cur&&routes[cur]; const i=r&&o.qr?r.stops.findIndex(x=>String(x.qr)===String(o.qr)):-1;
+  if(i>=0){ repI=i; repObj=null; } else { repI=-1; repObj=o; } $("#repFile").value=""; $("#repFile").click(); }
 // datos del cliente del reporte (si el cliente ya no está en la ruta, se sacan del texto guardado)
-function repStop(){ const r=routes[repK], s=r&&repI!=null&&repI>=0?r.stops[repI]:null; if(s) return s;
+function repStop(){ if(repObj&&!repEditId) return repObj; const r=routes[repK], s=r&&repI!=null&&repI>=0?r.stops[repI]:null; if(s) return s;
   const it=repEditId&&repQ().find(x=>x.id===repEditId); if(!it) return null;
   const L=(it.text||"").split("\n"); let last=L.pop()||""; REP_FR.forEach(f=>last=last.replace(" "+f,"").replace(f,"")); if(last.trim()) L.push(last.trim());
   const qrL=L.find(x=>/^Código QR/i.test(x)); return {name:L[0]||it.name, address:L.length>2?L[1]:"", qr:qrL?qrL.replace(/^Código QR\s*/i,""):it.qr, n:it.n}; }
@@ -3146,7 +3160,7 @@ function repQSave(q){ try{ localStorage.setItem("mrd_repq",JSON.stringify(q.slic
 function repDone(s){ return !!(s&&s.repAt); }
 function repBase(s){ return [s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean); }
 function repText(s,fr){ const L=repBase(s); if(L.length) L[L.length-1]+=" "+fr; else L.push(fr); return L.join("\n"); }
-function repStart(i){ repEditId=null; repModo(false); repI=i; repK=cur; $("#repFile").value=""; $("#repFile").click(); }
+function repStart(i){ repObj=null; repEditId=null; repModo(false); repI=i; repK=cur; $("#repFile").value=""; $("#repFile").click(); }
 async function repCompress(file){
   const bmp=await createImageBitmap(file); let max=1600,q=0.82,u="";
   for(let t=0;t<6;t++){ const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)), w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
@@ -3157,7 +3171,7 @@ async function repCompress(file){
 $("#repFile").addEventListener("change",async()=>{
   const f=$("#repFile").files[0]; if(!f) return;
   if(repEditId){ toast("Preparando la foto…"); try{ repImgData=await repCompress(f); $("#repImg").src=repImgData; }catch(e){ toast("No se pudo leer la foto"); } return; }
-  if(repI==null) return; const s=routes[repK]&&routes[repK].stops[repI]; if(!s) return;
+  if(repI==null) return; const s=repStop(); if(!s) return;
   toast("Preparando la foto…");
   try{ repImgData=await repCompress(f); }catch(e){ toast("No se pudo leer la foto"); return; }
   $("#repImg").src=repImgData;
@@ -3189,11 +3203,11 @@ async function repSave(sendNow){
     if(sendNow){ const v=repImgData?{img:repImgData}:await idbGet(id).catch(()=>null); if(v){ const ok=await repShare(v.img,text,`reporte-${it.qr||it.n}.jpg`); if(ok){ it.sent=Date.now(); repQSave(q); } } }
     else toast("💾 Reporte corregido");
     repImgData=null; openRepQ(); return; }
-  const r=routes[repK], s=r&&r.stops[repI]; if(!s||!repImgData) return; const text=$("#repTxt").value.trim();
+  const s=repStop(); if(!s||!repImgData) return; const text=$("#repTxt").value.trim(); const enRuta=!repObj; repObj=null;
   const id="rep_"+repK+"_"+(s.qr||("n"+s.n))+"_"+Date.now();
   await idbPut(id,{img:repImgData}).catch(()=>{});
   const q=repQ(); const item={id,date:repK,n:s.n,name:s.name,qr:s.qr||"",text,at:Date.now(),sent:0}; q.push(item); repQSave(q);
-  closeAll(); repMarkVisit(s);
+  closeAll(); if(enRuta) repMarkVisit(s);
   if(sendNow){ const ok=await repShare(repImgData,text,`reporte-${s.qr||s.n}.jpg`); if(ok){ item.sent=Date.now(); const q2=repQ(); const it=q2.find(x=>x.id===id); if(it){ it.sent=Date.now(); repQSave(q2); } } }
   else toast("🕒 Guardado en «Por enviar»");
   repImgData=null;
