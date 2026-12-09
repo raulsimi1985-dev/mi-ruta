@@ -424,7 +424,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 #segFilter .notasf span{margin-left:1px}
 .row2{display:flex;gap:6px;width:100%;align-items:stretch}
 .row2 .search{min-width:84px}
-@media(max-width:420px){#btnMap2{display:none!important}}
 .row2 .seg{flex-shrink:0}
 .row2 #segOrder button{padding:7px 9px!important;font-size:13px!important}
 .row2 .search{flex:1;min-width:0;margin:0;padding:7px 10px;font-size:14px}
@@ -516,7 +515,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
           <input class="search" id="q" type="search" placeholder="Buscar…">
           <button id="gpsNow" class="tbic gps" type="button" hidden title="Actualizar GPS">🛰️<small>GPS</small></button>
           <button type="button" class="tbic" id="btnMap2" title="Mapa">🗺️<small>Mapa</small></button>
-          <button type="button" class="tbic" id="btnYango" title="Abrir el mapa de Yango donde estoy">🛴<small>Yango</small></button>
         </div>
       </div>
   </div>
@@ -1777,10 +1775,10 @@ function render(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="yango" data-i="${i}">🛴 Ver en Yango</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="yango" data-i="${i}">🛴 Ver en Yango</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -1790,7 +1788,7 @@ function render(){
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("skip w2","closed","⚠️ Novedad")}
          ${goBtn("go w2","done","✓ Visitada")}`;
-      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="yango" data-i="${i}">🛴 Ver en Yango</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
@@ -1834,7 +1832,6 @@ function onAct(e){
   else if(a==="loc"){ openLoc(i); }
   else if(a==="here"){ setHere(cur,{i,qr:s.qr||""}); toast("📍 Ruta corta desde #"+s.n+" "+s.name); }
   else if(a==="share"){ shareLoc(s); }
-  else if(a==="yango"){ const L=safeLL(s); if(L) openYango(L.lat,L.lng,17); else { toast("Este cliente no tiene ubicación: abro Yango donde usted está"); yangoAqui(); } }
   else if(a==="stkyes"||a==="stkno"){
     const v=a==="stkyes"?"si":"no", prev=s.stk; s.stk=v; s.stkAt=Date.now();
     // marcar el sticker cuenta como visita: sale de pendientes y la siguiente se calcula desde aquí
@@ -3679,27 +3676,6 @@ if(!("pictureInPictureEnabled" in document)){ const b=$("#btnFlot"); if(b) b.sty
 { const sp=document.getElementById("splash"); const t0=Date.now(); const hide=()=>{ if(!sp||sp.dataset.out) return; sp.dataset.out=1; setTimeout(()=>{ sp.style.opacity=0; setTimeout(()=>sp.remove(),500); },Math.max(0,900-(Date.now()-t0))); };
   if(document.readyState!=="loading") hide(); else document.addEventListener("DOMContentLoaded",hide); setTimeout(hide,4000); }
 
-/* ================= 🛴 YANGO: abrir el mapa de servicio de Yango Fleet en el sitio exacto ================= */
-const YANGO_BASE="https://fleet.yango.com/snickers/map/service?park_id=a39051bc174c420fad2137e1241e0d9c&location_warehouse=false&sort_field=time_in_status&sort_order=asc";
-function openYango(lat,lng,zoom){
-  const u=YANGO_BASE+(lat!=null?`&lat=${(+lat).toFixed(6)}&lng=${(+lng).toFixed(6)}&zoom=${zoom||16}`:"&lat=4.707003&lng=-74.020795&zoom=12.32");
-  let w=null; try{ w=window.open(u,"_blank","noopener"); }catch(e){}
-  if(!w) location.href=u;
-}
-function yangoAqui(){
-  const fresh=gps&&Date.now()-gps.at<60000&&gps.acc<=150;
-  if(fresh){ openYango(gps.lat,gps.lng,16.5); return; }
-  if(GPS_OK){
-    toast("🛰️ Buscando dónde está para abrir Yango…");
-    let done=false; const fallback=()=>{ if(done) return; done=true;
-      if(gps){ openYango(gps.lat,gps.lng,16); return; }
-      const nx=rfNext&&rfNext(); const L=nx&&nx.s&&safeLL(nx.s);
-      if(L){ toast("No llegó el GPS: abro Yango en el siguiente cliente"); openYango(L.lat,L.lng,16); } else openYango(); };
-    try{ navigator.geolocation.getCurrentPosition(p=>{ if(done) return; done=true; gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; openYango(gps.lat,gps.lng,16.5); }, fallback, {enableHighAccuracy:true,maximumAge:30000,timeout:6000}); }catch(e){ fallback(); }
-    setTimeout(fallback,7000);
-  } else openYango();
-}
-$("#btnYango").onclick=yangoAqui;
 })();
 </script>
 <script src="carta.js" defer></script>
