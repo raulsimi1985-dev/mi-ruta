@@ -634,7 +634,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <h2>📦 Respaldo y pasar mis datos</h2>
   <div class="bakinfo" id="bakInfo"></div>
   <label class="chk" style="margin:4px 0 10px"><input type="checkbox" id="bakAuto"> 💾 Respaldo automático cada semana (se guarda en Descargas)</label>
-  <p class="sub">Sirve para no perder sus rutas, días guardados, notas y ubicaciones si se le daña el celular, o para pasarlos a otro celular. Para recuperar, pegue el respaldo o escoja el archivo en el paso 2.</p>
+  <p class="sub">Guarda sus rutas, días guardados, notas, ubicaciones, recorridos del GPS y el celular del jefe. Sirve para no perderlos si se le daña el celular, o para pasarlos a otro celular. Para recuperar, pegue el respaldo o escoja el archivo en el paso 2.</p>
   <label>1. En la app vieja: sacar los datos</label>
   <div class="btnrow"><button class="big" id="bakCopy" style="padding:11px">📋 Copiar datos</button><button class="big alt" id="bakDl" style="padding:11px">⬇️ Descargar archivo</button></div>
   <label for="bakText" style="margin-top:14px">2. En la app nueva: pegue aquí lo que copió (o escoja el archivo)</label>
@@ -1484,7 +1484,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-d";
 }
 
 /* ---------- dup detection ---------- */
@@ -2415,7 +2415,12 @@ function buildReport(){
     const hechos=done.length+closed.length+nf.length+gv.length; if(total) L.push(`📊 Avance: ${Math.round(hechos/total*100)}%`);
     const tsAll=st.filter(s=>s.at&&s.status!=="pend"&&s.status!=="given").map(s=>s.at).sort((a,b)=>a-b);
     if(tsAll.length>1){ const mins=Math.round((tsAll[tsAll.length-1]-tsAll[0])/60000); L.push(`⏱ Tiempo en ruta: ${Math.floor(mins/60)} h ${mins%60} min · unos ${Math.max(1,Math.round(mins/(tsAll.length-1)))} min por cliente`); }
-    try{ const tk=trkOf(cur); let m=0; for(let i=1;i<tk.length;i++){ const d=hav(tk[i-1][0],tk[i-1][1],tk[i][0],tk[i][1]); if(d<3000) m+=d; } if(m>=200) L.push(`🛵 Recorrido: ${(m/1000).toFixed(1)} km`); }catch(e){}
+    let gpsKm=null; try{ const tk=trkOf(cur); let m=0; for(let i=1;i<tk.length;i++){ const d=hav(tk[i-1][0],tk[i-1][1],tk[i][0],tk[i][1]); if(d<3000) m+=d; } if(m>=200){ gpsKm=m/1000; L.push(`🛵 Recorrido: ${gpsKm.toFixed(1)} km`); } }catch(e){}
+    try{ const k=kmCompare(r); if(k){ L.push(""); L.push("🛣️ RUTA REAL VS. PLANEADA ("+k.n+" clientes hechos)");
+      L.push(`• Ruta corta ideal para esos clientes: ${k.ideal.toFixed(1)} km`);
+      L.push(`• En el orden en que los hizo: ${k.done.toFixed(1)} km`+(k.done>k.ideal*1.03?` (+${(k.done-k.ideal).toFixed(1)} km)`:" ✅"));
+      if(gpsKm!=null&&gpsKm>=k.ideal*0.5) L.push(`• Lo que marcó el GPS: ${gpsKm.toFixed(1)} km`+(gpsKm>k.ideal?` · ${Math.round((gpsKm/k.ideal-1)*100)}% más que la ideal`:""));
+      if(!k.road) L.push("  (medido aproximado: faltan distancias por calles)"); } }catch(e){}
   }
   const line=s=>`• #${s.n} ${s.name} – ${s.address} (Caja ${s.qr||"-"})${s.note?": "+s.note:""}`;
   if(closed.length+nf.length){ L.push(""); L.push("⚠️ REPORTADOS CON NOVEDAD"); closed.concat(nf).sort((a,b)=>a.n-b.n).forEach(s=>L.push(line(s))); }
@@ -2425,6 +2430,22 @@ function buildReport(){
     xs.slice().sort((a,b)=>a.xdow-b.xdow||a.n-b.n).forEach(s=>L.push(`${ic(s)} ${DOW_FULL[s.xdow]} #${s.n} ${s.name} (Caja ${s.qr||"-"})${s.status==="done"&&s.at?" "+hhmm(s.at):""}`)); }
   if($("#repDone").checked && done.length){ L.push(""); L.push("✅ VISITADAS"); done.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(s=>L.push(`• ${s.at?hhmm(s.at)+" ":""}#${s.n} ${s.name} (Caja ${s.qr||"-"})${s.note?" – "+s.note:""}`)); }
   return L.join("\n");
+}
+/* 🛣️ ruta real vs. planeada: con los clientes que hizo hoy, cuánto medía la ruta corta ideal (por calles, con sentidos)
+   y cuánto midió en el orden en que los hizo */
+let KMC={k:null,v:null};
+function kmCompare(r){
+  const vis=r.stops.filter(s=>s.at&&(s.status==="done"||s.status==="closed"||s.status==="notfound")&&todayKeyOf(s.at)===cur).sort((a,b)=>a.at-b.at);
+  if(vis.length<3) return null;
+  const key=cur+"|"+vis.map(s=>s.qr+":"+s.at).join(",")+"|"+roadSig();
+  if(KMC.k===key) return KMC.v;
+  setGeoFor(r); const ks=r.stops.map(x=>ck(x).k).filter(k=>k!=null).sort((x,y)=>x-y); KMED=ks.length?ks[Math.floor(ks.length/2)]:null;
+  const sum=a=>{ let t=0; for(let i=1;i<a.length;i++) t+=dist(a[i-1],a[i]); return t; };
+  const done=sum(vis), first=vis[0], rest=vis.slice(1);
+  let best=bestDir(first, rest, planZones(first, rest.slice()));
+  const ideal=Math.min(done, sum([first,...best]));
+  const v={n:vis.length, done:done/1000, ideal:ideal/1000, road:roadReady(first,rest)};
+  KMC={k:key,v}; return v;
 }
 function jefeNum(){ let n=""; try{ n=localStorage.getItem("mrd_jefe")||""; }catch(e){} return n; }
 function updReport(){ const t=buildReport(), n=jefeNum().replace(/\D/g,""), num=n.length===10?"57"+n:n; $("#repText").textContent=t; $("#repWa").href="https://wa.me/"+num+"?text="+encodeURIComponent(t); $("#repWa").textContent=num?"📲 Mandar al jefe":"WhatsApp"; }
@@ -2759,7 +2780,11 @@ let mapZ=1;
 function applyZoom(){ const sv=$("#mapBox svg"); if(sv) sv.style.width=(mapZ*100)+"%"; $("#zLbl").textContent=Math.round(mapZ*100)+"%"; }
 $("#zIn").onclick=()=>{ const b=$("#mapBox"), cx=(b.scrollLeft+b.clientWidth/2)/b.scrollWidth, cy=(b.scrollTop+b.clientHeight/2)/b.scrollHeight; mapZ=Math.min(4,mapZ+0.5); applyZoom(); b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2; b.scrollTop=cy*b.scrollHeight-b.clientHeight/2; };
 $("#zOut").onclick=()=>{ mapZ=Math.max(1,mapZ-0.5); applyZoom(); };
-function bakData(){ return JSON.stringify({app:"mi-ruta-del-dia",v:1,at:Date.now(),routes,tpls,fixed}); }
+function bakData(){
+  // también: recorridos del GPS (últimas 3 semanas), puntos en la calle de cada cliente y el celular del jefe
+  const trk={}; try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ try{ trk[k.slice(8)]=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){} }); }catch(e){}
+  return JSON.stringify({app:"mi-ruta-del-dia",v:2,at:Date.now(),routes,tpls,fixed,roadpt:ROADPT,trk,jefe:jefeNum()});
+}
 /* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
 const ALL_ORD=[1,2,3,4,5,6,0], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#15803d","#475569"];
 const dowName=d=>DOW_FULL[d].charAt(0).toUpperCase()+DOW_FULL[d].slice(1);
@@ -2880,6 +2905,9 @@ $("#bakIn").onclick=()=>{
   Object.entries(d.routes||{}).forEach(([k,v])=>{ if(!routes[k]||(v.updated||0)>(routes[k].updated||0)||!routes[k].stops.length){ routes[k]=v; n++; } });
   Object.entries(d.tpls||{}).forEach(([k,v])=>{ if(!tpls[k]||(v.updated||0)>(tpls[k].updated||0)){ tpls[k]=v; n++; } });
   if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
+  if(d.roadpt){ ROADPT=Object.assign({},d.roadpt,ROADPT); try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
+  if(d.trk) Object.entries(d.trk).forEach(([day,a])=>{ try{ const k="mrd_trk_"+day, old=JSON.parse(localStorage.getItem(k)||"[]"); if(Array.isArray(a)&&a.length>old.length){ localStorage.setItem(k,JSON.stringify(a)); if(trkKey===k) trkMem=a.slice(); } }catch(e){} });
+  if(d.jefe&&!jefeNum()){ try{ localStorage.setItem("mrd_jefe",d.jefe); $("#repJefe").value=d.jefe; }catch(e){} }
   migrate(); saveLocal(); [...Object.keys(routes),...Object.keys(tpls),FIX].forEach(k=>persist(k));
   cur = routes[todayKey()]&&routes[todayKey()].stops.length ? todayKey() : cur;
   closeAll(); render(); toast("✓ Datos cargados: "+Object.keys(d.routes||{}).length+" días, "+Object.keys((d.fixed||{}).locs||{}).length+" ubicaciones");
