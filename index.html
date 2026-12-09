@@ -1432,7 +1432,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2475,13 +2475,19 @@ const mX=(lng,z)=>(lng+180)/360*256*Math.pow(2,z);
 const mY=(lat,z)=>{ const r=lat*Math.PI/180; return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*256*Math.pow(2,z); };
 /* calles del mapa: se reutilizan las que ya cargaron (no se vuelven a pedir al mover el mapa),
    si una no carga se intenta con otro servidor, y se guardan en el celular para la próxima vez */
-const TILE_SRC=[(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://b.tile.openstreetmap.org/${z}/${x}/${y}.png`];
+const TILE_SRC=[(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://a.tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://b.tile.openstreetmap.org/${z}/${x}/${y}.png`,(z,x,y)=>`https://c.tile.openstreetmap.org/${z}/${x}/${y}.png`];
+/* un pedazo de calle que no carga se vuelve a pedir (con otro servidor) hasta que cargue: el mapa no se queda gris */
 function tileImg(z,x,y){
-  const im=document.createElement("img"); im.alt=""; im.draggable=false; im.className="tmtile"; im.dataset.t=0;
-  im.onload=()=>{ im.classList.add("ok"); };
-  im.onerror=()=>{ const t=+im.dataset.t+1; if(t<TILE_SRC.length){ im.dataset.t=t; im.src=TILE_SRC[t](z,x,y); } else if(!im.dataset.r){ im.dataset.r=1; setTimeout(()=>{ im.dataset.t=0; im.src=TILE_SRC[0](z,x,y)+"?r=1"; },2500); } };
+  const im=document.createElement("img"); im.alt=""; im.draggable=false; im.className="tmtile"; im.dataset.t=0; im.dataset.tries=0;
+  im.onload=()=>{ im.classList.add("ok"); im.classList.remove("bad"); };
+  im.onerror=()=>{ const tr=+im.dataset.tries+1; im.dataset.tries=tr; im.classList.add("bad");
+    const t=(+im.dataset.t+1)%TILE_SRC.length; im.dataset.t=t;
+    const wait=tr<TILE_SRC.length?150:Math.min(15000,1500*tr);
+    setTimeout(()=>{ if(!im.isConnected||im.classList.contains("ok")) return; im.src=TILE_SRC[t](z,x,y)+(tr>=TILE_SRC.length?"?r="+tr:""); },wait); };
   im.src=TILE_SRC[0](z,x,y); return im;
 }
+// cuando vuelve la señal, se piden otra vez los que quedaron grises
+window.addEventListener("online",()=>{ document.querySelectorAll("img.tmtile.bad").forEach(im=>{ const [z,tx,ty]=(im.dataset.k||"").split("/").map(Number); const n=Math.pow(2,z); if(!isFinite(z)) return; im.dataset.t=0; im.src=TILE_SRC[0](z,((tx%n)+n)%n,ty)+"?o="+Date.now(); }); });
 function tmDraw(){
   const box=$("#lmap"); if(!box) return; const W=box.clientWidth, H=box.clientHeight, z=TM.z, n=Math.pow(2,z);
   const x0=TM.cx-W/2, y0=TM.cy-H/2, L=$("#lmapIn");

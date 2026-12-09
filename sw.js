@@ -1,8 +1,8 @@
-const C="mi-ruta-v64", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const C="mi-ruta-v65", TC="mi-ruta-calles", LC="mi-ruta-libs";
 const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
 self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))])); });
-async function sinCarto(){ try{ const c=await caches.open(TC); for(const k of await c.keys()) if(k.url.includes("cartocdn.com")) await c.delete(k); }catch(e){} }
+async function sinCarto(){ try{ const c=await caches.open(TC); for(const k of await c.keys()){ if(k.url.includes("cartocdn.com")){ await c.delete(k); continue; } const r=await c.match(k); if(!r||r.type==="opaque"||!r.ok) await c.delete(k); } }catch(e){} }   // se borran también los pedazos guardados con error (dejaban el mapa gris)
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC&&k!==LC).map(k=>caches.delete(k)))).then(sinCarto).then(()=>self.clients.claim())));
 // Abre de una con lo guardado en el celular (sin esperar internet) y por detrás busca la versión nueva.
 // Si la encuentra, la guarda y le avisa a la app para que muestre "Hay una versión nueva".
@@ -25,7 +25,8 @@ async function tile(req){
   // se pide con CORS para que el celular no cuente cada pedacito como si pesara 7 MB
   let r=null; try{ r=await fetch(new Request(req.url,{mode:"cors",credentials:"omit"})); }catch(e){ r=null; }
   if(!r||!r.ok) r=await fetch(req);
-  if(r && (r.ok||r.type==="opaque")){ c.put(req.url,r.clone()); if(++tileN%200===0) trim(c); } return r;
+  // solo se guardan las que llegaron bien (una con error no se guarda, para no dejar el mapa gris para siempre)
+  if(r && r.ok){ c.put(req.url,r.clone()); if(++tileN%200===0) trim(c); } return r;
 }
 async function trim(c){ try{ const ks=await c.keys(); if(ks.length>12000) for(const k of ks.slice(0,ks.length-11000)) await c.delete(k); }catch(e){} }
 // herramienta del lector de QR: se guarda en el celular para que lea sin internet
