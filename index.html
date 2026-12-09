@@ -1261,6 +1261,95 @@ function onTheWay(start, path, tol){
   }
   return path;
 }
+/* 🚦 "de paso": se mira el recorrido REAL por las calles (respetando los sentidos). Si para llegar a un cliente
+   la ruta pasa por el frente de otros que iban más adelante, esos se hacen primero, en el orden en que se pasan.
+   Queda guardado para ese día ("X va antes que Y") hasta que se marquen. */
+const PASS=(()=>{ try{ return JSON.parse(localStorage.getItem("mrd_pass_v1")||"{}")||{}; }catch(e){ return {}; } })();
+const PASS_M=25;   // metros: a esta distancia (o menos) del recorrido se cuenta como "pasar por el frente"
+function passSave(){ try{ const ks=Object.keys(PASS).sort(); ks.slice(0,Math.max(0,ks.length-7)).forEach(k=>delete PASS[k]); localStorage.setItem("mrd_pass_v1",JSON.stringify(PASS)); }catch(e){} }
+function passSig(){ return cur&&PASS[cur]?PASS[cur].map(p=>p[0]+">"+p[1]).join(","):""; }
+function applyPass(r, seq){
+  const pr=cur&&PASS[cur]; if(!pr||!pr.length||seq.length<2) return seq;
+  seq=seq.slice(); const pos=k=>seq.findIndex(i=>skey(r.stops[i])===k);
+  for(let pass=0;pass<4;pass++){ let moved=false;
+    pr.forEach(([kx,ky])=>{ const px=pos(kx), py=pos(ky); if(px<0||py<0||px<py) return; const x=seq.splice(px,1)[0]; seq.splice(pos(ky),0,x); moved=true; });
+    if(!moved) break; }
+  return seq;
+}
+function passAdd(kx,ky){
+  const a=PASS[cur]=PASS[cur]||[];
+  if(a.some(p=>p[0]===kx&&p[1]===ky)) return false;
+  for(let q=a.length-1;q>=0;q--) if(a[q][0]===ky&&a[q][1]===kx) a.splice(q,1);   // lo contrario ya no vale
+  a.push([kx,ky]); return true;
+}
+/* revisa el recorrido por calles: pts = puntos de la línea, bnd = dónde empieza cada tramo, ids = índice del cliente de cada parada (-1 = usted) */
+function passScan(r, pts, bnd, ids){
+  if(!r||r.order!=="route"||!pts||!bnd||!ids||pts.length<2) return false;
+  const lat0=pts[0].lat, kx=Math.cos(lat0*Math.PI/180)*111320, ky=110540;
+  const XY=p=>[(p.lng-pts[0].lng)*kx,(p.lat-lat0)*ky];
+  const P=pts.map(XY);
+  const segD=(q,a,b)=>{ const dx=b[0]-a[0], dy=b[1]-a[1], L=dx*dx+dy*dy; let t=L?((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L:0; t=Math.max(0,Math.min(1,t)); return Math.hypot(q[0]-a[0]-t*dx,q[1]-a[1]-t*dy); };
+  const exact=ids.map(i=>{ if(i<0) return null; const s=r.stops[i]; if(!s||s.status!=="pend") return null; const L=locOf(s); return L&&L.lat!=null?XY(L):null; });
+  const taken=new Set(); let added=false;
+  for(let k=0;k+1<ids.length&&k<bnd.length;k++){
+    const y=ids[k+1]; if(y<0||!r.stops[y]) continue;
+    const a=bnd[k], b=k+1<bnd.length?bnd[k+1]:P.length-1; if(b<=a) continue;
+    const hits=[];
+    for(let j=k+2;j<ids.length;j++){
+      const q=exact[j]; if(!q||taken.has(j)) continue;
+      let best=Infinity, at=0;
+      for(let s=a;s<b;s++){ const d=segD(q,P[s],P[s+1]); if(d<best){ best=d; at=s; } }
+      if(best<=PASS_M){ hits.push({j,at}); taken.add(j); }
+    }
+    hits.sort((u,v)=>u.at-v.at).forEach(h=>{ if(passAdd(skey(r.stops[ids[h.j]]),skey(r.stops[y]))) added=true; });
+  }
+  if(added){ passSave(); ordCache={k:null,v:null}; ordCache2={k:null,v:null}; }
+  return added;
+}
+/* 🛣️ pide el recorrido por calles para una línea de puntos (queda en memoria y en el celular) */
+const TRC={};
+async function traceFetch(line){
+  const key=line.map((p,q)=>q===0?p.lat.toFixed(3)+","+p.lng.toFixed(3):p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
+  if(TRC[key]) return TRC[key];
+  try{ const c=JSON.parse(localStorage.getItem("mrd_trace_v1")||"null"); if(c&&c.key===key&&c.bnd){ TRC[key]=c; return c; } }catch(e){}
+  if(navigator.onLine===false||IN_CLAUDE) return null;
+  const coords=line.map(p=>p.lng.toFixed(6)+","+p.lat.toFixed(6)).join(";");
+  const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
+  const res=await fetch("https://routing.openstreetmap.de/routed-car/route/v1/driving/"+coords+"?overview=full&geometries=polyline&steps=false",{signal:ctl.signal});
+  clearTimeout(to);
+  const j=await res.json(); if(!res.ok||j.code!=="Ok"||!j.routes||!j.routes[0]) throw 0;
+  const rt=j.routes[0], pts=polyDec(rt.geometry);
+  // dónde empieza cada tramo (de un cliente al siguiente) dentro de la línea
+  const bnd=[0]; const legs=(rt.legs||[]).map(l=>l.distance);
+  let acc=0, goal=0, li=0; if(legs.length){ goal=legs[0]; }
+  for(let q=1;q<pts.length&&li<legs.length-1;q++){ acc+=hav(pts[q-1].lat,pts[q-1].lng,pts[q].lat,pts[q].lng); while(li<legs.length-1&&acc>=goal-5){ bnd.push(q); li++; goal+=legs[li]; } }
+  const cut=bnd.length>1?bnd[1]:pts.length-1;
+  // para la velocidad de una moto en Bogotá se toma ≈ 20 km/h (el servidor calcula para carro sin trancón)
+  const c={key,pts,cut,bnd,km:(rt.distance/1000).toFixed(1),min:Math.round(rt.distance/1000/20*60)};
+  TRC[key]=c; try{ localStorage.setItem("mrd_trace_v1",JSON.stringify(c)); }catch(e){}
+  return c;
+}
+/* la línea de la ruta corta: usted (si hay GPS) + pendientes en orden; ids = índice de cada punto (-1 = usted) */
+function routeLine(r){
+  const ord=orderedIdx(r), line=[], ids=[];
+  ord.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend"||isLater(s)) return; const ll=whereAny(s); if(ll){ line.push(ll); ids.push(i); } });
+  const me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  if(me&&line.length){ line.unshift(me); ids.unshift(-1); }
+  return {line,ids,me};
+}
+/* en la lista también (sin abrir el mapa): se revisa por detrás cada vez que cambia el orden */
+const PB={busy:false,key:null,rounds:0,at:0};
+async function passBg(r){
+  if(!r||r.order!=="route"||PB.busy||IN_CLAUDE||navigator.onLine===false) return;
+  const {line,ids}=routeLine(r); if(line.length<3) return;
+  const L=line.slice(0,71), I=ids.slice(0,71);
+  const key=L.map(p=>p.lat.toFixed(4)+","+p.lng.toFixed(4)).join(";"); if(key===PB.key) return;
+  if(Date.now()-PB.at>120000) PB.rounds=0; if(PB.rounds>=5) return;   // no se queda dando vueltas
+  PB.busy=true; PB.key=key; PB.at=Date.now();
+  try{ const c=await traceFetch(L); if(c&&passScan(r,c.pts,c.bnd,I)){ PB.rounds++; render(); if(document.getElementById("lmap")&&TM.kind==="pend") openMapReal(true); toast("🚦 Se ajustó la ruta: hace primero los que le quedan de paso"); } }
+  catch(e){ PB.key=null; }
+  finally{ PB.busy=false; }
+}
 function shortRoute(stops){
   if(stops.length<3) return stops.slice();
   const rest=stops.slice(1), path=[stops[0]];
@@ -1343,7 +1432,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v7dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -1566,14 +1655,14 @@ let ordCache={k:null,v:null};
 let ordCache2={k:null,v:null};
 function routeOrderIdx(r){
   if(r.order==="route") return orderedIdx(r);
-  const key=cur+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
+  const key=cur+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+passSig()+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
   if(ordCache2.k===key && ordCache2.r===r) return ordCache2.v;
   const tmp=Object.assign({},r,{order:"route"}); const saved=ordCache; const v=orderedIdx(tmp); ordCache=saved;
   ordCache2={k:key,r,v}; return v;
 }
 function orderedIdx(r){
   setGeoFor(r);
-  const key=cur+"|"+(r.order||"list")+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
+  const key=cur+"|"+(r.order||"list")+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+passSig()+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
   if(ordCache.k===key && ordCache.r===r) return ordCache.v;
   // si el cálculo anterior fue pesado, no se repite en cada movimiento del GPS ni cada minuto (máx. cada 45 s)
   const baseKey=key.replace(/\|\d+\|/,"|").replace(/\|[-\d.,]*$/,"");
@@ -1594,6 +1683,7 @@ function orderedIdx(r){
       now=near.map(x=>x._i).concat(applyPrefs(r, planZones(from, rest).map(x=>x._i)));
     }
     else { const f=pts[0]; now=applyPrefs(r, [f._i].concat(planZones(f, pts.slice(1)).map(x=>x._i))); }   // sin nada hecho aún: arranca por el primero de la lista
+    now=applyPass(r, now);   // 🚦 los que quedan de paso por las calles (con sus sentidos) van primero
   }
   const later=base.filter(i=>S(i).status==="pend" && isLater(S(i))).sort((a,b)=>S(a).opens-S(b).opens||S(a).n-S(b).n);
   const v=now.concat(later, base.filter(i=>S(i).status==="closed"), base.filter(i=>S(i).status==="notfound"), base.filter(i=>S(i).status==="done"), base.filter(i=>S(i).status==="given"));
@@ -1674,7 +1764,7 @@ function render(){
   const leg={};
   const eta={};
   if(r.order==="route" && !q && (ui.filter==="pend"||ui.filter==="all")){
-    roadLoad(r);
+    roadLoad(r); setTimeout(()=>passBg(r),0);
     let prev=anchorPt(r);
     idx.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend") return; if(prev) leg[i]=dist(prev,s); prev=s; });
     // hora estimada de llegada a cada cliente: moto a ≈18 km/h en ciudad + el tiempo que se demora en cada cliente
@@ -2488,25 +2578,17 @@ const RT_MAX=70;
 function polyDec(str){ const out=[]; let i=0,lat=0,lng=0; while(i<str.length){ for(const w of [0,1]){ let b,sh=0,res=0; do{ b=str.charCodeAt(i++)-63; res|=(b&31)<<sh; sh+=5; }while(b>=32); const d=(res&1)?~(res>>1):(res>>1); if(w===0) lat+=d; else lng+=d; } out.push({lat:lat/1e5,lng:lng/1e5}); } return out; }
 async function roadTrace(){
   const line=TM.line.slice(0,RT_MAX+1); if(line.length<2) return;
+  const ids=(TM.lineI||[]).slice(0,RT_MAX+1);
   const sub=$("#mapSub"); const base=sub?sub.textContent:"";
-  const key=line.map((p,q)=>q===0?p.lat.toFixed(3)+","+p.lng.toFixed(3):p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
   const show=c=>{ TM.road={pts:c.pts,cut:c.cut}; tmDraw(); if(sub){ const h=Math.floor(c.min/60), m=c.min%60; sub.textContent=base+` 🛣️ Recorrido por calles: ${c.km} km, unos ${h?h+" h ":""}${m} min de moto${TM.line.length>RT_MAX+1?` (los primeros ${RT_MAX} clientes)`:""}. Línea azul fuerte: camino al siguiente cliente.`; } };
-  try{ const c=JSON.parse(localStorage.getItem("mrd_trace_v1")||"null"); if(c&&c.key===key){ show(c); return; } }catch(e){}
-  if(navigator.onLine===false||IN_CLAUDE) return;
   try{
-    const coords=line.map(p=>p.lng.toFixed(6)+","+p.lat.toFixed(6)).join(";");
-    const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
-    const res=await fetch("https://routing.openstreetmap.de/routed-car/route/v1/driving/"+coords+"?overview=full&geometries=polyline&steps=false",{signal:ctl.signal});
-    clearTimeout(to);
-    const j=await res.json(); if(!res.ok||j.code!=="Ok"||!j.routes||!j.routes[0]) throw 0;
-    const rt=j.routes[0], pts=polyDec(rt.geometry);
-    // punto donde termina el primer tramo (llegada al siguiente cliente)
-    let cut=pts.length-1; const L0=rt.legs&&rt.legs[0]?rt.legs[0].distance:null;
-    if(L0!=null){ let acc=0; for(let q=1;q<pts.length;q++){ acc+=hav(pts[q-1].lat,pts[q-1].lng,pts[q].lat,pts[q].lng); if(acc>=L0-5){ cut=q; break; } } }
-    // para la velocidad de una moto en Bogotá se toma ≈ 20 km/h (el servidor calcula para carro sin trancón)
-    const c={key,pts,cut,km:(rt.distance/1000).toFixed(1),min:Math.round(rt.distance/1000/20*60)};
-    try{ localStorage.setItem("mrd_trace_v1",JSON.stringify(c)); }catch(e){}
-    if($("#lmap")) show(c);
+    const c=await traceFetch(line); if(!c) return;
+    if(!$("#lmap")) return;
+    // 🚦 si de camino a un cliente pasa por el frente de otros, se reorganiza y se vuelve a trazar
+    const r=routes[cur];
+    if(TM.kind==="pend"&&ids.length===line.length&&!PB.busy&&(Date.now()-PB.at>120000?(PB.rounds=0,true):PB.rounds<5)&&passScan(r,c.pts,c.bnd,ids)){
+      PB.rounds++; PB.at=Date.now(); try{ render(); }catch(x){} openMapReal(true); toast("🚦 Se ajustó la ruta: hace primero los que le quedan de paso"); return; }
+    show(c);
   }catch(e){ if(sub&&navigator.onLine!==false) sub.textContent=base+" (No se pudo trazar por calles ahora: se muestra en línea recta.)"; }
 }
 /* hora estimada de llegada a cada pendiente (mismo cálculo que la lista) */
@@ -2558,9 +2640,7 @@ function openMapReal(keepView){
   const miss=r.stops.filter(want).length-items.length;
   const nov=st=>st==="closed"||st==="notfound";
   TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?"#2563eb":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?"👥":(r.order==="route"?pos[x.i]:x.s.n)}));
-  TM.line=ord.filter(i=>r.stops[i].status==="pend"&&!isLater(r.stops[i])).map(i=>where(r.stops[i])).filter(Boolean); TM.road=null;
-  TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
-  if(TM.me&&TM.line.length) TM.line.unshift(TM.me);
+  { const RL=routeLine(r); TM.line=RL.line; TM.lineI=RL.ids; TM.me=RL.me; } TM.road=null;
   const nxd=items.filter(x=>x.s.xdow!=null).length;
   $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
   TM.planAt=TM.me?{lat:TM.me.lat,lng:TM.me.lng}:null;
@@ -3082,7 +3162,7 @@ function openSplitMap(k, ix){
   const parts=ix==null?r.split.groups.map((_,g)=>g):[ix];
   const items=[]; let miss=0;
   parts.forEach(g=>splitStops(r,g).forEach(s=>{ const ll=where(s); if(!ll){ miss++; return; } items.push({i:r.stops.indexOf(s), ll, ap:!!ll.ap, col:s.status==="given"?"#94a3b8":(s.status==="done"?"#64748b":SP_COL[g%SP_COL.length]), lab:s.n, g}); }));
-  TM.kind=null; TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.kind=null; TM.items=items; TM.line=[]; TM.lineI=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   TM.onPin=i=>{ const s=r.stops[i], g=items.find(x=>x.i===i).g;
     $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num" style="background:${SP_COL[g%SP_COL.length]};color:#fff">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address||"")}</div><div class="chips"><span class="chip">Parte ${g+1}</span>${s.qr?`<span class="chip">Caja ${esc(s.qr)}</span>`:""}${s.status==="given"?`<span class="chip give">👥 ${esc(s.to||"compañero")}</span>`:""}</div></div></div>
       <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗 Waze</a></div></div>`;
@@ -3124,7 +3204,7 @@ function openAllMap(fromMap){
   TM.after=null; peliStop(); mapBackSplit=null;
   const items=[]; let miss=0;
   rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
-  TM.kind=null; TM.items=items; TM.line=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
+  TM.kind=null; TM.items=items; TM.line=[]; TM.lineI=[]; TM.road=null; TM.me=(gps&&Date.now()-gps.at<300000)?{lat:gps.lat,lng:gps.lng,acc:gps.acc}:null;
   TM.onPin=i=>{ const it=items[i]; if(!it) return; const r=it.r, fake={name:r.name,address:r.address,qr:r.qr};
     $("#mapInfo").innerHTML=`<div class="card"><div class="hd"><div class="num" style="background:${it.col};color:#fff">${r.gn??""}</div><div class="name">${esc(r.name)}</div></div><div class="addr">${esc(r.address||"")}</div>
       <div class="meta">${r.qr?`<span class="chip">Caja ${esc(r.qr)}</span>`:""}${r.days.map(dayChip).join("")}</div>
@@ -3288,7 +3368,7 @@ function openPeli(date){
   $("#mapBox").innerHTML='<div id="lmap" class="tmap peli"><div id="lmapIn"></div><div class="peclock" id="peClock"></div><div class="pestats" id="peStats"></div><div class="pepop" id="pePop"></div><div class="tmz"><button id="tmIn">＋</button><button id="tmOut">－</button></div></div>';
   $("#tmIn").onclick=e=>{ e.stopPropagation(); tmZoom(1); }; $("#tmOut").onclick=e=>{ e.stopPropagation(); tmZoom(-1); };
   ["pointerdown","pointerup"].forEach(ev=>$(".tmz").addEventListener(ev,e=>e.stopPropagation()));
-  TM.kind=null; TM.items=[]; TM.line=[]; TM.road=null; TM.me=null; TM.onPin=null;
+  TM.kind=null; TM.items=[]; TM.line=[]; TM.lineI=[]; TM.road=null; TM.me=null; TM.onPin=null;
   PELI.on=true; PELI.data=D; PELI.p=0; PELI.lastEv=-1;
   TM.after=peliDraw;
   tmBind(); tmLiveMe(); mapOffInfo();
