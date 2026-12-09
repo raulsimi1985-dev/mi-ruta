@@ -259,7 +259,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .ring .rb{stroke:#ffffff33}
 .ring .rf{stroke:#fff;stroke-linecap:round;transition:stroke-dashoffset .4s;stroke-dasharray:119.4;stroke-dashoffset:119.4}
 .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:800;color:#fff}
-.tb{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.tb{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:12px}
+#btnFlot.on{background:#ffb020;color:#3a2600}
 .tb button{border:0;background:#ffffff1f;color:#fff;border-radius:14px;padding:8px 4px;font-size:12.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;backdrop-filter:blur(4px)}
 .tb button i{font-style:normal;font-size:20px;line-height:1}
 .tb button:active{background:#ffffff40}
@@ -375,7 +376,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .pepin.new{animation:pepin .6s ease}
 @keyframes pepin{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
 .pemoto{position:absolute;width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:20px;box-shadow:0 0 0 4px #7c3aed66,0 2px 8px #0005}
-.tb{grid-template-columns:repeat(3,1fr)!important}
+.tb{grid-template-columns:repeat(4,1fr)!important}
 /* 📅 clientes de otro día */
 .tag-xd{flex-shrink:0;background:#c026d3;color:#fff;font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:8px;letter-spacing:.03em}
 .card .hd .num.xd{background:#fae8ff!important;color:#a21caf!important;outline:2px solid #e879f9}
@@ -474,6 +475,12 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 </style>
 </head>
 <body>
+<div id="splash" style="position:fixed;inset:0;z-index:100000;display:grid;place-items:center;align-content:center;gap:18px;background:linear-gradient(160deg,#0b6b4c,#064734);transition:opacity .45s">
+  <img src="icon-192.png" alt="" style="width:120px;height:120px;border-radius:28px;box-shadow:0 14px 40px #0006;animation:spIn .7s cubic-bezier(.2,1.5,.4,1) both">
+  <div style="color:#fff;font:800 26px/1.1 system-ui,sans-serif;letter-spacing:-.01em;animation:spIn .7s .15s both">Mi Ruta del Día</div>
+  <div style="width:120px;height:4px;border-radius:2px;background:#ffffff33;overflow:hidden"><i style="display:block;width:40%;height:100%;background:#ffb020;border-radius:2px;animation:spBar 1s ease-in-out infinite"></i></div>
+</div>
+<style>@keyframes spIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}@keyframes spBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}</style>
 <div class="wrap">
   <header>
     <div class="top">
@@ -486,6 +493,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
       <button id="btnSplit"><i>✂️</i>Dividir</button>
       <button id="btnMap"><i>🗺️</i>Mapa</button>
       <button id="btnHist"><i>📅</i>Días</button>
+      <button id="btnFlot"><i>🪟</i>Flotante</button>
     </nav>
     <div style="display:none"><i id="barFill"></i></div>
   </header>
@@ -3559,6 +3567,112 @@ setSync(); render(); gpsStart(); vozWake();
     setSync(); render();
   }catch(e){ cloudOK=false; setSync(); }
 })();
+
+/* =====================================================================
+   🪟 VENTANA FLOTANTE + PANTALLA DE BLOQUEO + AVISOS CON EL CELULAR BLOQUEADO
+   (agregado aparte: no cambia nada de lo que ya hacía la app)
+   ===================================================================== */
+let rfOn=false, rfVid=null, rfCv=null, rfT=null, rfAC=null, rfUser=false, rfLost=false, rfMetaK="";
+function rfNext(){
+  const r=cur&&routes[cur]; if(!r) return null;
+  let idx=[]; try{ idx=orderedIdx(r); }catch(e){ idx=r.stops.map((_,i)=>i); }
+  let i=idx.find(k=>r.stops[k].status==="pend"); if(i===undefined) i=idx.find(k=>r.stops[k].status==="closed");
+  const given=r.stops.filter(s=>s.status==="given").length, mine=r.stops.length-given, done=r.stops.filter(s=>s.status==="done").length;
+  const out={r,i,s:i!==undefined?r.stops[i]:null,mine,done,faltan:Math.max(0,mine-done),dist:null,dir:""};
+  if(out.s && gps && Date.now()-gps.at<120000){ const L=llOf(out.s); if(L){ out.dist=hav(gps.lat,gps.lng,L.lat,L.lng); out.exact=!!locOf(out.s); try{ out.dir=haciaDonde(L.lat,L.lng); }catch(e){} } }
+  return out;
+}
+function rfWrap(c,txt,x,y,maxW,lh,maxLines){
+  const words=String(txt||"").split(/\s+/); let line="", n=0;
+  for(let k=0;k<words.length;k++){ const t=line?line+" "+words[k]:words[k];
+    if(c.measureText(t).width>maxW && line){ c.fillText(n===maxLines-1&&k<words.length?line+"…":line,x,y+n*lh); n++; line=words[k]; if(n>=maxLines) return; }
+    else line=t; }
+  if(line&&n<maxLines) c.fillText(line,x,y+n*lh);
+}
+function rfDraw(){
+  if(!rfCv) return; const c=rfCv.getContext("2d"), W=rfCv.width, H=rfCv.height, nx=rfNext();
+  const g=c.createLinearGradient(0,0,W,H); g.addColorStop(0,"#0b6b4c"); g.addColorStop(1,"#053a2a"); c.fillStyle=g; c.fillRect(0,0,W,H);
+  c.textBaseline="alphabetic"; c.textAlign="left";
+  if(!nx||!nx.s){ c.fillStyle="#fff"; c.font="800 40px system-ui,sans-serif"; c.textAlign="center"; c.fillText(nx&&nx.mine?"¡Ruta terminada!":"Sin ruta cargada",W/2,H/2+10); return; }
+  const s=nx.s;
+  c.fillStyle="#ffb020"; c.font="800 17px system-ui,sans-serif"; c.fillText(s.status==="closed"?"VOLVER (CON NOVEDAD)":"SIGUIENTE",18,30);
+  c.textAlign="right"; c.fillStyle="#d7f5e8"; c.font="800 17px system-ui,sans-serif"; c.fillText("Faltan "+nx.faltan+" de "+nx.mine,W-18,30); c.textAlign="left";
+  // número grande
+  c.fillStyle="#ffb020"; c.beginPath(); const bx=18,by=44,bw=118,bh=96,rr=18; c.moveTo(bx+rr,by); c.arcTo(bx+bw,by,bx+bw,by+bh,rr); c.arcTo(bx+bw,by+bh,bx,by+bh,rr); c.arcTo(bx,by+bh,bx,by,rr); c.arcTo(bx,by,bx+bw,by,rr); c.fill();
+  c.fillStyle="#3a2600"; c.textAlign="center"; c.font="900 "+(String(s.n).length>2?52:62)+"px system-ui,sans-serif"; c.fillText(String(s.n),bx+bw/2,by+bh/2+21); c.textAlign="left";
+  c.fillStyle="#fff"; c.font="800 26px system-ui,sans-serif"; rfWrap(c,s.name||"Cliente "+s.n,150,74,W-168,30,2);
+  c.fillStyle="#d7f5e8"; c.font="600 21px system-ui,sans-serif"; rfWrap(c,s.address||"Sin dirección",18,172,W-36,26,2);
+  // distancia
+  if(nx.dist!=null){ const d=nx.dist<1000?(Math.max(10,Math.round(nx.dist/10)*10))+" m":(nx.dist/1000).toFixed(1).replace(".",",")+" km";
+    c.fillStyle="#fff"; c.font="800 24px system-ui,sans-serif"; c.fillText((nx.exact?"":"≈ ")+d+(nx.dir?" · "+nx.dir:""),18,236); }
+  else { c.fillStyle="#9fd3be"; c.font="600 17px system-ui,sans-serif"; c.fillText("Prenda el GPS para ver la distancia",18,236); }
+  // barra del día
+  const f=nx.mine?nx.done/nx.mine:0; c.fillStyle="#ffffff33"; c.fillRect(18,H-18,W-36,7); c.fillStyle="#ffb020"; c.fillRect(18,H-18,(W-36)*f,7);
+}
+function rfMedia(){
+  if(!("mediaSession" in navigator)) return; const nx=rfNext();
+  try{
+    const t=nx&&nx.s?`#${nx.s.n} ${nx.s.name||""}`.trim():"Mi Ruta del Día";
+    const a=nx&&nx.s?`${nx.s.address||""} · faltan ${nx.faltan}`+(nx.dist!=null?` · ${nx.dist<1000?Math.round(nx.dist/10)*10+" m":(nx.dist/1000).toFixed(1)+" km"}`:""):"";
+    const k=t+"|"+a; if(k===rfMetaK) return; rfMetaK=k;
+    let art=[]; try{ if(rfCv) art=[{src:rfCv.toDataURL("image/png"),sizes:"480x270",type:"image/png"}]; }catch(e){}
+    navigator.mediaSession.metadata=new MediaMetadata({title:t,artist:a,album:"Mi Ruta del Día",artwork:art});
+    navigator.mediaSession.playbackState="playing";
+  }catch(e){}
+}
+async function rfNotify(txt){
+  if(!("Notification" in window)||Notification.permission!=="granted") return;
+  const opts={body:txt,tag:"mrd-"+Date.now(),renotify:true,icon:"icon-192.png",badge:"icon-192.png",vibrate:[300,120,300,120,500],data:{}};
+  try{ const r=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(new Error("sw")),2500))]); await r.showNotification("📍 Cliente cerca",opts); }
+  catch(e){ try{ new Notification("📍 Cliente cerca",opts); }catch(err){} }
+}
+async function rfReopen(){ if(!rfOn||!rfVid||document.pictureInPictureElement) return; try{ if(rfVid.paused) await rfVid.play(); }catch(e){} try{ await rfVid.requestPictureInPicture(); rfLost=false; }catch(e){} }
+function rfStop(){
+  rfOn=false; clearInterval(rfT); rfT=null;
+  try{ rfVid&&rfVid.srcObject&&rfVid.srcObject.getTracks().forEach(t=>t.stop()); }catch(e){}
+  try{ rfAC&&rfAC.close(); }catch(e){} rfAC=null;
+  try{ if("mediaSession" in navigator){ navigator.mediaSession.metadata=null; navigator.mediaSession.playbackState="none"; } }catch(e){}
+  if(rfVid) rfVid.remove(); rfVid=null; rfCv=null; rfLost=false; rfMetaK="";
+  const b=$("#btnFlot"); if(b){ b.classList.remove("on"); b.innerHTML="<i>🪟</i>Flotante"; }
+  if(document.hidden) gpsStop();
+}
+async function rfStart(){
+  if(!document.pictureInPictureEnabled){ toast("Este navegador no permite ventanas flotantes"); return; }
+  if(!cur||!routes[cur]){ toast("Primero cargue la ruta del día"); return; }
+  try{ if("Notification" in window&&Notification.permission==="default") Notification.requestPermission(); }catch(e){}
+  rfCv=document.createElement("canvas"); rfCv.width=480; rfCv.height=270; rfDraw();
+  let stream; try{ stream=rfCv.captureStream(2); }catch(e){ toast("No se pudo crear la ventana flotante"); return; }
+  // sonido en silencio para que Android no duerma la app con la pantalla bloqueada
+  let muted=true;
+  try{ const AC=window.AudioContext||window.webkitAudioContext; rfAC=new AC(); const o=rfAC.createOscillator(), gg=rfAC.createGain(); gg.gain.value=0.003; o.frequency.value=18; o.connect(gg); const dst=rfAC.createMediaStreamDestination(); gg.connect(dst); o.start(); dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t)); muted=false; }catch(e){}
+  rfVid=document.createElement("video"); rfVid.muted=muted; rfVid.playsInline=true; rfVid.srcObject=stream;
+  rfVid.style.cssText="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;bottom:0"; document.body.appendChild(rfVid);
+  rfUser=false;
+  rfVid.addEventListener("leavepictureinpicture",()=>{ if(rfUser){ rfStop(); return; } rfLost=true; setTimeout(()=>{ if(rfLost&&rfOn) rfReopen(); },800); });
+  rfVid.addEventListener("pause",()=>{ if(rfOn) setTimeout(()=>{ rfVid&&rfVid.play().catch(()=>{}); },300); });
+  try{ await rfVid.play(); await rfVid.requestPictureInPicture(); }
+  catch(e){ toast("No se pudo abrir la ventana flotante"); rfStop(); return; }
+  rfOn=true; rfMedia();
+  const b=$("#btnFlot"); if(b){ b.classList.add("on"); b.innerHTML="<i>🪟</i>Cerrar"; }
+  if(!vozOn){ try{ vozSet(true); }catch(e){} }
+  if(GPS_OK&&gpsOn) gpsStart();
+  let lastMed=0;
+  rfT=setInterval(()=>{ rfDraw(); const now=Date.now(); if(now-lastMed>4000){ lastMed=now; rfMedia(); } if(rfVid&&rfVid.paused) rfVid.play().catch(()=>{}); },1000);
+  toast("🪟 Ventana flotante abierta. Abra Waze y el siguiente cliente queda encima.");
+}
+/* el GPS sigue andando mientras la ventana flotante esté abierta */
+{ const _stop=gpsStop; gpsStop=function(){ if(rfOn&&document.hidden) return; _stop(); }; }
+/* los avisos de "cliente cerca" también llegan como notificación (suena y vibra con la pantalla apagada) */
+{ const _h=hablar; hablar=function(txt,sp){ _h(txt,sp); if((document.hidden||rfOn)&&/cerca|llegando/i.test(txt)) rfNotify(txt); }; }
+/* cuando cambia la lista (marcar visitada, etc.) se actualiza la ventana y la pantalla de bloqueo */
+{ const _r=render; render=function(){ const v=_r.apply(this,arguments); if(rfOn){ try{ rfDraw(); rfMedia(); }catch(e){} } return v; }; }
+document.addEventListener("visibilitychange",()=>{ if(!rfOn) return; if(rfVid&&rfVid.paused) rfVid.play().catch(()=>{}); if(!document.hidden&&rfLost) rfReopen(); if(document.hidden&&GPS_OK&&gpsOn) gpsStart(); });
+document.addEventListener("pointerdown",()=>{ if(rfLost) rfReopen(); },true);
+$("#btnFlot").onclick=()=>{ if(rfOn){ rfUser=true; try{ document.exitPictureInPicture(); }catch(e){} rfStop(); } else rfStart(); };
+if(!("pictureInPictureEnabled" in document)){ const b=$("#btnFlot"); if(b) b.style.opacity=".5"; }
+/* pantalla de bienvenida */
+{ const sp=document.getElementById("splash"); const t0=Date.now(); const hide=()=>{ if(!sp||sp.dataset.out) return; sp.dataset.out=1; setTimeout(()=>{ sp.style.opacity=0; setTimeout(()=>sp.remove(),500); },Math.max(0,900-(Date.now()-t0))); };
+  if(document.readyState!=="loading") hide(); else document.addEventListener("DOMContentLoaded",hide); setTimeout(hide,4000); }
 })();
 </script>
 <script src="carta.js" defer></script>

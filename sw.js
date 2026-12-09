@@ -1,4 +1,4 @@
-const C="mi-ruta-v58", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const C="mi-ruta-v59", TC="mi-ruta-calles", LC="mi-ruta-libs";
 const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
 self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))])); });
@@ -48,3 +48,6 @@ self.addEventListener("fetch",e=>{
     return (await caches.match(key,{ignoreSearch:true}))||fetch(req);
   })());
 });
+
+// Al tocar un aviso de "cliente cerca", abrir la app
+self.addEventListener("notificationclick",e=>{ e.notification.close(); e.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(cs=>{ for(const c of cs){ if("focus" in c) return c.focus(); } return self.clients.openWindow("./"); })); });
