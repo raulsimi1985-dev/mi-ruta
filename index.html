@@ -1547,7 +1547,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-m";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-n";
 }
 
 /* ---------- dup detection ---------- */
@@ -1610,7 +1610,7 @@ const GPS_OK=!IN_CLAUDE && !!navigator.geolocation;
 function gpsStart(){
   if(!GPS_OK||!gpsOn||gpsWatch!=null) return;
   try{ gpsWatch=navigator.geolocation.watchPosition(p=>{
-      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; vozCheck(p.coords); trkAdd(gps);
+      gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; try{ nearCheck(); }catch(x){} vozCheck(p.coords); trkAdd(gps);
       // la lista NO se reordena sola mientras anda (para que no brinque): solo con el primer dato,
       // al marcar un cliente o al tocar 🛰️ GPS. El GPS sigue sirviendo para distancias, mapa y avisos.
       if(gps.acc<=150 && !gpsFix){ gpsFix=Object.assign({},gps); render(); }
@@ -1679,6 +1679,15 @@ function haciaDonde(lat,lng){
   if(vozHead==null||!gps) return "";
   const b=rumbo(gps.lat,gps.lng,lat,lng); let d=((b-vozHead+540)%360)-180;
   if(Math.abs(d)<=50) return "adelante"; if(Math.abs(d)>=125) return "le quedó atrás"; return d>0?"a la derecha":"a la izquierda";
+}
+function nearCheck(){
+  if(!gps||!cur||!routes[cur]||gps.acc>80||!gpsOn) return; const r=routes[cur];
+  // 📌 el cliente pendiente que tiene pegado (≤ 120 m) queda de SIGUIENTE; se suelta si se aleja más de 400 m
+  { let bi=-1, bd=121; r.stops.forEach((s,i)=>{ if(s.status!=="pend") return; const L=llOf(s); if(!L) return; const d=hav(gps.lat,gps.lng,L.lat,L.lng); if(d<bd){ bd=d; bi=i; } });
+    let np=nearPin;
+    if(bi>=0) np={k:cur,i:bi};
+    else if(np){ const s=np.k===cur&&r.stops[np.i], L=s&&llOf(s); if(!L||s.status!=="pend"||hav(gps.lat,gps.lng,L.lat,L.lng)>400) np=null; }
+    if(JSON.stringify(np)!==JSON.stringify(nearPin)){ nearPin=np; ordCache={k:null,v:null}; try{ render(); }catch(x){} } }
 }
 function vozCheck(c){
   if(!vozOn||!VOZ_OK||!gps||!cur||!routes[cur]) return;
@@ -1777,9 +1786,10 @@ function routeOrderIdx(r){
   const tmp=Object.assign({},r,{order:"route"}); const saved=ordCache; const v=orderedIdx(tmp); ordCache=saved;
   ordCache2={k:key,r,v}; return v;
 }
+let nearPin=null;
 function orderedIdx(r){
   setGeoFor(r);
-  const key=cur+"|"+(r.order||"list")+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+roadSig()+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
+  const key=(nearPin&&nearPin.k===cur?"np"+nearPin.i+"~":"")+cur+"|"+(r.order||"list")+"|"+nowMin()+"|"+((fixed&&fixed.updated)||0)+"|"+r.stops.map(s=>s.status+(s.at||"")+(s.stkAt||"")).join(",")+"|"+(r.here?JSON.stringify(r.here):"")+"|"+prefSig(r)+"|"+roadSig()+"|"+(gpsUsable()?gpsFix.lat.toFixed(5)+","+gpsFix.lng.toFixed(5):"");
   if(ordCache.k===key && ordCache.r===r) return ordCache.v;
   // si el cálculo anterior fue pesado, no se repite en cada movimiento del GPS ni cada minuto (máx. cada 45 s)
   const baseKey=key.replace(/\|\d+\|/,"|").replace(/\|[-\d.,]*$/,"");
@@ -1803,6 +1813,7 @@ function orderedIdx(r){
     }
     else { const f=pts[0]; let A=planZones(f, pts.slice(1)); if(roadReady(f,A)) A=bestDir(f,A,A); now=applyPrefs(r, [f._i].concat(A.map(x=>x._i))); }   // sin nada hecho aún: arranca por el primero de la lista
   }
+  if(nearPin&&nearPin.k===cur&&S(nearPin.i)&&S(nearPin.i).status==="pend"){ const j=now.indexOf(nearPin.i); if(j>0){ now.splice(j,1); now.unshift(nearPin.i); } }
   const later=base.filter(i=>S(i).status==="pend" && isLater(S(i))).sort((a,b)=>S(a).opens-S(b).opens||S(a).n-S(b).n);
   const v=now.concat(later, base.filter(i=>S(i).status==="closed"), base.filter(i=>S(i).status==="notfound"), base.filter(i=>S(i).status==="done"), base.filter(i=>S(i).status==="given"));
   const took=performance.now()-tStart;
