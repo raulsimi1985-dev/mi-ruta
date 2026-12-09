@@ -2780,9 +2780,9 @@ let mapZ=1;
 function applyZoom(){ const sv=$("#mapBox svg"); if(sv) sv.style.width=(mapZ*100)+"%"; $("#zLbl").textContent=Math.round(mapZ*100)+"%"; }
 $("#zIn").onclick=()=>{ const b=$("#mapBox"), cx=(b.scrollLeft+b.clientWidth/2)/b.scrollWidth, cy=(b.scrollTop+b.clientHeight/2)/b.scrollHeight; mapZ=Math.min(4,mapZ+0.5); applyZoom(); b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2; b.scrollTop=cy*b.scrollHeight-b.clientHeight/2; };
 $("#zOut").onclick=()=>{ mapZ=Math.max(1,mapZ-0.5); applyZoom(); };
-function bakData(){
+function bakData(noTrk){
   // también: recorridos del GPS (últimas 3 semanas), puntos en la calle de cada cliente y el celular del jefe
-  const trk={}; try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ try{ trk[k.slice(8)]=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){} }); }catch(e){}
+  const trk={}; try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); if(!noTrk) Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ try{ trk[k.slice(8)]=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){} }); }catch(e){}
   return JSON.stringify({app:"mi-ruta-del-dia",v:2,at:Date.now(),routes,tpls,fixed,roadpt:ROADPT,trk,jefe:jefeNum()});
 }
 /* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
@@ -2877,7 +2877,7 @@ $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const csv=[["Día","Número","Nombre","Dirección","Caja","Todos sus días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.gd),r.gn,r.name,r.address,r.qr,r.days.map(z=>dowName(z.d)).join(" / ")].map(q).join(","))).join("\r\n");
   dl("todos-los-clientes.csv","\ufeff"+csv); };
 $("#histBak").onclick=()=>{ bakInfo(); closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
-$("#bakCopy").onclick=()=>copy(bakData()).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
+$("#bakCopy").onclick=()=>copy(bakData(true)).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
 $("#bakDl").onclick=()=>{ dl("mi-ruta-respaldo-"+todayKey()+".json", bakData()); bakMark(); };
 /* 💾 respaldo automático: cada 7 días, con el primer toque en la app, se descarga solo a Descargas */
 const BAK_DAYS=7;
