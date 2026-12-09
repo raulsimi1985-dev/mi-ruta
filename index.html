@@ -1114,12 +1114,17 @@ let KMED=null;
 /* 🛣️ calles reales: distancias por las vías (respetando sentidos) entre los clientes con ubicación guardada.
    Se piden una vez a OpenStreetMap (servidor de rutas de FOSSGIS) y quedan guardadas en el celular. Sin internet se usa el cálculo aproximado. */
 const ROAD={key:null,idx:{},d:null,busy:false,failAt:0,state:"off"};
+let ROADPT=(()=>{ try{ return JSON.parse(localStorage.getItem("mrd_roadpt_v1")||"{}")||{}; }catch(e){ return {}; } })();
 try{ const c=JSON.parse(localStorage.getItem("mrd_road_v1")||"null"); if(c&&c.key&&c.d&&Date.now()-c.at<30*86400000){ ROAD.key=c.key; ROAD.idx=c.idx; ROAD.d=c.d; ROAD.state="ok"; } }catch(e){}
 function roadPts(r){
   const out=[], seen=new Set();
-  (r.stops||[]).forEach(st=>{ if(!st.qr||seen.has(st.qr)) return; const L=locOf(st); if(L&&L.lat!=null&&isFinite(L.lat)){ seen.add(st.qr); out.push({qr:st.qr,lat:L.lat,lng:L.lng}); } });
+  const all=r.stops||[], st0=all.length<=99?all:all.filter(st=>st.status==="pend").concat(all.filter(st=>st.status!=="pend"));
+  st0.forEach(st=>{ if(!st.qr||seen.has(st.qr)) return; const L=locOf(st); if(L&&L.lat!=null&&isFinite(L.lat)){ seen.add(st.qr);
+    const P=ROADPT[st.qr]&&ROADPT[st.qr][2]===L.lat?ROADPT[st.qr]:null;   // 🚦 su punto en la calle, si ya se vio pasar por el frente
+    out.push(P?{qr:st.qr,lat:P[0],lng:P[1]}:{qr:st.qr,lat:L.lat,lng:L.lng}); } });
   return out.slice(0,99);
 }
+function mapRefresh(){ try{ if(document.getElementById("lmap")&&TM.kind==="pend"&&document.getElementById("vMap").classList.contains("show")) openMapReal(true); }catch(e){} }
 async function roadLoad(r){
   if(!r||IN_CLAUDE||ROAD.busy) return;
   const pts=roadPts(r); if(pts.length<3){ ROAD.state="few"; return; }
@@ -1137,7 +1142,7 @@ async function roadLoad(r){
     const idx={}; pts.forEach((p,k)=>idx[p.qr]=k);
     ROAD.key=key; ROAD.idx=idx; ROAD.d=j.distances.map(row=>row.map(v=>v==null?null:Math.round(v))); ROAD.state="ok";
     try{ localStorage.setItem("mrd_road_v1",JSON.stringify({key,idx,d:ROAD.d,at:Date.now()})); }catch(e){}
-    ordCache={k:null,v:null}; ordCache2={k:null,v:null}; render();
+    ordCache={k:null,v:null}; ordCache2={k:null,v:null}; render(); mapRefresh();
   }catch(e){ ROAD.failAt=Date.now(); ROAD.state="fail"; }
   finally{ ROAD.busy=false; }
 }
@@ -1157,7 +1162,7 @@ async function roadStartLoad(r){
     clearTimeout(to);
     const j=await res.json(); if(!res.ok||j.code!=="Ok"||!j.distances||!j.distances[0]) throw 0;
     const d={}; pts.forEach((p,k)=>{ const v=j.distances[0][k+1]; if(v!=null&&isFinite(v)) d[p.qr]=Math.round(v); });
-    ROADST.key=key; ROADST.g=g; ROADST.d=d; ordCache={k:null,v:null}; ordCache2={k:null,v:null}; render();
+    ROADST.key=key; ROADST.g=g; ROADST.d=d; ordCache={k:null,v:null}; ordCache2={k:null,v:null}; render(); mapRefresh();
   }catch(e){ ROADST.failAt=Date.now(); }
   finally{ ROADST.busy=false; }
 }
@@ -1334,7 +1339,7 @@ const TRC={};
 async function traceFetch(line){
   const key=line.map((p,q)=>q===0?p.lat.toFixed(3)+","+p.lng.toFixed(3):p.lat.toFixed(5)+","+p.lng.toFixed(5)).join(";");
   if(TRC[key]) return TRC[key];
-  try{ const c=JSON.parse(localStorage.getItem("mrd_trace_v1")||"null"); if(c&&c.key===key&&c.bnd){ TRC[key]=c; return c; } }catch(e){}
+  try{ const c=JSON.parse(localStorage.getItem("mrd_trace_v1")||"null"); if(c&&c.key===key&&c.bnd&&c.legs){ TRC[key]=c; return c; } }catch(e){}
   if(navigator.onLine===false||IN_CLAUDE) return null;
   const coords=line.map(p=>p.lng.toFixed(6)+","+p.lat.toFixed(6)).join(";");
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),15000);
@@ -1348,9 +1353,46 @@ async function traceFetch(line){
   for(let q=1;q<pts.length&&li<legs.length-1;q++){ acc+=hav(pts[q-1].lat,pts[q-1].lng,pts[q].lat,pts[q].lng); while(li<legs.length-1&&acc>=goal-5){ bnd.push(q); li++; goal+=legs[li]; } }
   const cut=bnd.length>1?bnd[1]:pts.length-1;
   // para la velocidad de una moto en Bogotá se toma ≈ 20 km/h (el servidor calcula para carro sin trancón)
-  const c={key,pts,cut,bnd,km:(rt.distance/1000).toFixed(1),min:Math.round(rt.distance/1000/20*60)};
+  const c={key,pts,cut,bnd,legs,km:(rt.distance/1000).toFixed(1),min:Math.round(rt.distance/1000/20*60)};
   TRC[key]=c; try{ localStorage.setItem("mrd_trace_v1",JSON.stringify(c)); }catch(e){}
   return c;
+}
+/* 🚦 punto en la calle de cada cliente: el servidor de rutas "pega" cada cliente a la calle más cercana y a veces
+   lo pega a la de atrás, a un parqueadero o a la avenida, y entonces cree que queda lejos (por eso lo dejaba para el final
+   aunque usted pasara por el frente). Cuando la línea azul pasa por el frente de un cliente (a menos de 25 m),
+   se guarda ese punto de la calle como "su" punto y se vuelven a pedir las distancias: así toda la ruta corta queda bien medida. */
+try{ localStorage.removeItem("mrd_rovr_v1"); }catch(e){}
+function rptScan(r, c, ids){
+  if(!r||!c||!c.bnd||!ids||ids.length<2) return false;
+  const pts=c.pts, lat0=pts[0].lat, kx=Math.cos(lat0*Math.PI/180)*111320, ky=110540;
+  const XY=p=>[(p.lng-pts[0].lng)*kx,(p.lat-lat0)*ky], P=pts.map(XY);
+  let changed=false;
+  ids.forEach(i=>{
+    if(i<0) return; const s=r.stops[i]; if(!s||s.status!=="pend"||!s.qr) return;
+    const L=locOf(s); if(!L||L.lat==null) return;   // solo los que tienen 📍 ubicación guardada
+    const q=XY(L); let best=Infinity, bp=null;
+    for(let t=0;t+1<P.length;t++){ const dx=P[t+1][0]-P[t][0], dy=P[t+1][1]-P[t][1], L2=dx*dx+dy*dy; let u=L2?((q[0]-P[t][0])*dx+(q[1]-P[t][1])*dy)/L2:0; u=Math.max(0,Math.min(1,u));
+      const d=Math.hypot(q[0]-P[t][0]-u*dx,q[1]-P[t][1]-u*dy); if(d<best){ best=d; bp=[P[t][0]+u*dx,P[t][1]+u*dy]; } }
+    if(best>25||!bp) return;
+    const lat=+(lat0+bp[1]/ky).toFixed(6), lng=+(pts[0].lng+bp[0]/kx).toFixed(6), o=ROADPT[s.qr];
+    if(o&&o[2]===L.lat) return;   // ya tiene su punto en la calle para esta ubicación
+    ROADPT[s.qr]=[lat,lng,L.lat]; changed=true;
+  });
+  if(changed){ try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
+  return changed;
+}
+/* se revisa por detrás (también sin abrir el mapa) cada vez que cambia el orden; máximo unas vueltas para no quedarse pegado */
+const RV={busy:false,key:null,rounds:0,at:0};
+async function rptBg(r){
+  if(!r||r.order!=="route"||RV.busy||IN_CLAUDE||navigator.onLine===false) return;
+  const {line,ids}=routeLine(r); if(line.length<3) return;
+  const L=line.slice(0,71), I=ids.slice(0,71);
+  const key=L.map(p=>p.lat.toFixed(4)+","+p.lng.toFixed(4)).join(";"); if(key===RV.key) return;
+  if(Date.now()-RV.at>120000) RV.rounds=0; if(RV.rounds>=6) return;
+  RV.busy=true; RV.key=key; RV.at=Date.now();
+  try{ const c=await traceFetch(L); if(c&&rptScan(r,c,I)){ RV.rounds++; roadLoad(r); ROADST.key=null; roadStartLoad(r); } }
+  catch(e){ RV.key=null; }
+  finally{ RV.busy=false; }
 }
 /* la línea de la ruta corta: usted (si hay GPS) + pendientes en orden; ids = índice de cada punto (-1 = usted) */
 function routeLine(r){
@@ -1442,7 +1484,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -1775,7 +1817,7 @@ function render(){
   const leg={};
   const eta={};
   if(r.order==="route" && !q && (ui.filter==="pend"||ui.filter==="all")){
-    roadLoad(r); roadStartLoad(r);
+    roadLoad(r); roadStartLoad(r); setTimeout(()=>rptBg(r),0);
     let prev=anchorPt(r);
     idx.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend") return; if(prev) leg[i]=dist(prev,s); prev=s; });
     // hora estimada de llegada a cada cliente: moto a ≈18 km/h en ciudad + el tiempo que se demora en cada cliente
@@ -2601,8 +2643,10 @@ async function roadTrace(){
   try{
     const c=await traceFetch(line); if(!c) return;
     if(!$("#lmap")) return;
-    // 🚦 si de camino a un cliente pasa por el frente de otros, se reorganiza y se vuelve a trazar
+    // 🚦 si la línea pasa por el frente de clientes que quedaron para después, se recalcula (solo si así queda más corta)
     const r=routes[cur];
+    if(TM.kind==="pend"&&ids.length===line.length&&(Date.now()-RV.at>120000?(RV.rounds=0,true):RV.rounds<6)&&rptScan(r,c,ids)){
+      RV.rounds++; RV.at=Date.now(); roadLoad(r); ROADST.key=null; roadStartLoad(r); }
     show(c);
   }catch(e){ if(sub&&navigator.onLine!==false) sub.textContent=base+" (No se pudo trazar por calles ahora: se muestra en línea recta.)"; }
 }
