@@ -415,6 +415,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .tmtile.ok{opacity:1}
 .tmme{position:absolute;width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007;pointer-events:none;animation:mepulse 2s infinite}
 @keyframes mepulse{0%{box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007}70%{box-shadow:0 0 0 14px #2563eb00,0 1px 4px #0007}100%{box-shadow:0 0 0 0 #2563eb00,0 1px 4px #0007}}
+.acts>.vfull{grid-column:span 2!important;height:54px!important;font-size:15.5px!important;color:#fff!important}
 /* 📸 reporte con foto */
 .repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
@@ -485,6 +486,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .acts.c1 .ic{flex-direction:column;gap:0;font-size:17px;line-height:1}
 .acts.c1 .ic small{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px}
 .acts.c1>.w2{font-size:14px!important}
+.acts.c1>.vfull{grid-column:span 2!important;height:46px!important}
 .card .fixnote,.card .note{margin-top:6px}
 .card .stkrow{margin-top:6px}
 .card .mvrow{margin:4px 0 0}
@@ -1527,7 +1529,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-g";
 }
 
 /* ---------- dup detection ---------- */
@@ -1972,8 +1974,7 @@ function render(){
       acts=`<a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps" title="Google Maps" class="ic">📍<small>Maps</small></a>
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
-         ${goBtn("skip w2","closed","⚠️ Novedad")}
-         ${goBtn("go w2","done","✓ Visitada")}`;
+         ${goBtn("go w6 vfull","done","✓ Visitada")}`;
       more=`<button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
@@ -3000,7 +3001,7 @@ function showPin(i){
   const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">📋 Caja ${esc(s.qr)}</span>`:""}<span class="chip cphint">Toque para copiar</span></div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
-    ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pn" data-a="closed" data-i="${i}">⚠️ Novedad</button><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
+    ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
     <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button><button id="mapShare">📤 Compartir</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
   $("#mapShare").onclick=()=>shareLoc(s);
   $("#mapHere").onclick=()=>{ closeAll(); setHere(cur,{i,qr:s.qr||""}); toast("📍 Ruta corta desde #"+s.n+" "+s.name); };
@@ -3837,7 +3838,7 @@ $("#scanFile").addEventListener("change",async()=>{
   $("#scanTitle").textContent="✓ Caja "+s.qr;
   $("#scanSub").textContent=s.status==="done"?"Esta parada ya estaba marcada como visitada ("+hhmm(s.at)+").":"Es la parada #"+s.n+" de tu ruta.";
   $("#scanBody").innerHTML=`<div class="scanbox"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div>${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
-    <div class="acts">${goBtn("skip w2","closed","⚠️ Con novedad"+sig)}${goBtn("go w2","done","✓ Visitada"+sig)}${goBtn("nf w6","notfound","❓ No encontrada"+sig)}</div></div>`;
+    <div class="acts">${goBtn("go w6 vfull","done","✓ Visitada"+sig)}${goBtn("nf w6","notfound","❓ No encontrada"+sig)}</div></div>`;
 });
 
 /* ---------- init ---------- */
