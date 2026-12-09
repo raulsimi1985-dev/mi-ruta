@@ -1544,7 +1544,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-k";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-l";
 }
 
 /* ---------- dup detection ---------- */
@@ -1705,6 +1705,8 @@ function vozCheck(c){
   hablar(partes.join(" "));
   const top=(llegando[0]||nuevos[0]);
   vozBanner(top, llegando.length+nuevos.length);
+  // pasó cerca de clientes: la ruta corta se vuelve a medir desde aquí (una sola vez por aviso), para que el de cerca quede de SIGUIENTE
+  if(gpsOn && gps.acc<=80){ gpsFix=Object.assign({},gps); ordCache={k:null,v:null}; try{ render(); showNext(); }catch(x){} }
 }
 function vozBanner(it,n){
   let b=document.getElementById("vozBan");
@@ -1712,7 +1714,7 @@ function vozBanner(it,n){
     b.addEventListener("click",()=>{ b.style.display="none"; const i=+b.dataset.i; ui.filter="all"; render(); const el=document.querySelector(`[data-ci="${i}"]`); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); });
     document.body.appendChild(b); }
   const i=routes[cur].stops.indexOf(it.s); b.dataset.i=i;
-  b.innerHTML=`📢 #${it.s.n} ${esc(it.s.name||"")} · ${it.exact?"":"≈"}${Math.round(it.d)} m${it.dir?" · "+it.dir:""}${n>1?` <small style="font-weight:600">(+${n-1} más cerca)</small>`:""}<div style="font-size:12.5px;font-weight:600;opacity:.85;margin-top:3px">${esc(it.s.address||"")} · toque para verlo</div>`;
+  b.innerHTML=`📢 #${it.s.n} ${esc(it.s.name||"")} · ${it.exact?"":"≈"}${Math.round(it.d)} m${it.dir?" · "+it.dir:""}${n>1?` <small style="font-weight:600">(+${n-1} cliente${n-1!==1?"s":""} más por aquí)</small>`:""}<div style="font-size:12.5px;font-weight:600;opacity:.85;margin-top:3px">${esc(it.s.address||"")} · toque para verlo</div>`;
   b.style.display="block"; clearTimeout(b._t); b._t=setTimeout(()=>{ b.style.display="none"; },25000);
 }
 function vozSet(on){
