@@ -415,6 +415,21 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .tmtile.ok{opacity:1}
 .tmme{position:absolute;width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007;pointer-events:none;animation:mepulse 2s infinite}
 @keyframes mepulse{0%{box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007}70%{box-shadow:0 0 0 14px #2563eb00,0 1px 4px #0007}100%{box-shadow:0 0 0 0 #2563eb00,0 1px 4px #0007}}
+/* 📸 reporte con foto */
+.repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
+.repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
+.repfr{display:flex;flex-direction:column;gap:6px}
+.repfrb{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;line-height:1.3}
+.repfrb.on{border-color:#16a34a;background:#f0fdf4;font-weight:700}
+#repTxt{width:100%;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px}
+.repqbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:99px;background:#16a34a;color:#fff;font:inherit;font-weight:800;font-size:14px;padding:10px 16px;box-shadow:0 6px 18px #0005}
+.repqbtn[hidden]{display:none}
+.repq{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.repq img{width:58px;height:58px;object-fit:cover;border-radius:10px;background:#e5e7eb;flex-shrink:0}
+.repq.sent{opacity:.55}
+.repqt{flex:1;min-width:0;display:flex;flex-direction:column}
+.repqt small{color:var(--muted);font-size:12px}.repqt .rq{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.repqb{display:flex;gap:6px}.repqb button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:18px}
 /* barra fija más delgada (30 nov) */
 .stick{padding-top:8px;padding-bottom:6px}
 .stick .tools{gap:6px}
@@ -774,6 +789,23 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   </div>
 </div></div>
 
+<input type="file" id="repFile" accept="image/*" capture="environment" hidden>
+<div class="veil" id="vRep"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📸 Reporte</h2><button class="iconbtn" data-close>✕</button></div>
+  <img id="repImg" class="repimg" alt="">
+  <div class="repfr" id="repFr"></div>
+  <label for="repTxt" style="margin-top:8px">Mensaje (lo puede corregir)</label>
+  <textarea id="repTxt" rows="5"></textarea>
+  <div class="btnrow" style="margin-top:8px"><button class="big alt" id="repLater" style="padding:12px">🕒 Guardar para después</button><button class="big" id="repSend" style="padding:12px;background:#16a34a">📤 Enviar ya</button></div>
+  <button class="big alt" id="repOtra" style="margin-top:8px">📷 Tomar otra foto</button>
+</div></div>
+<div class="veil" id="vRepQ"><div class="sheet" style="max-height:94vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📤 Reportes por enviar</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub">Toque 📤 en cada uno y escoja el grupo de WhatsApp: se manda la foto con su texto.</p>
+  <div id="repQList"></div>
+  <button class="big alt" data-close>Cerrar</button>
+</div></div>
+<button id="repQBtn" class="repqbtn" hidden></button>
 <input type="file" id="stkFile" accept="image/*" capture="environment" hidden>
 <div class="veil" id="vStk"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🏷️ Stickers</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1495,7 +1527,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -1947,7 +1979,7 @@ function render(){
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
-      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
@@ -1966,6 +1998,7 @@ function onAct(e){
   const r=routes[cur], i=+b.dataset.i, s=r.stops[i];
   const a=b.dataset.a;
   if(a==="carta"){ if(window.abrirCarta) abrirCarta(s); else toast("Cargando la carta… intente otra vez"); return; }
+  if(a==="rep"){ repStart(i); return; }
   if(a==="copy"){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
@@ -3080,6 +3113,76 @@ async function compressPhoto(file,label){
   }
   return u;
 }
+/* ================= 📸 REPORTE CON FOTO (para WhatsApp) ================= */
+const REP_FR=["Está conectada y funcionando sin novedad 👍","Estaba desconectada y el cliente autorizó para conectarla y dejarla funcionando sin novedad 👍"];
+let repI=null, repK=null, repImgData=null, repFrSel=0;
+function repQ(){ try{ return JSON.parse(localStorage.getItem("mrd_repq")||"[]"); }catch(e){ return []; } }
+function repQSave(q){ try{ localStorage.setItem("mrd_repq",JSON.stringify(q.slice(-200))); }catch(e){} repQBtn(); }
+function repDone(s){ return !!(s&&s.repAt); }
+function repBase(s){ return [s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean); }
+function repText(s,fr){ const L=repBase(s); if(L.length) L[L.length-1]+=" "+fr; else L.push(fr); return L.join("\n"); }
+function repStart(i){ repI=i; repK=cur; $("#repFile").value=""; $("#repFile").click(); }
+async function repCompress(file){
+  const bmp=await createImageBitmap(file); let max=1600,q=0.82,u="";
+  for(let t=0;t<6;t++){ const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)), w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
+    const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(bmp,0,0,w,h);
+    u=cv.toDataURL("image/jpeg",q); if(u.length<450000) return u; max=Math.round(max*0.85); q=Math.max(0.5,q-0.06); }
+  return u;
+}
+$("#repFile").addEventListener("change",async()=>{
+  const f=$("#repFile").files[0]; if(!f||repI==null) return; const s=routes[repK]&&routes[repK].stops[repI]; if(!s) return;
+  toast("Preparando la foto…");
+  try{ repImgData=await repCompress(f); }catch(e){ toast("No se pudo leer la foto"); return; }
+  $("#repImg").src=repImgData;
+  $("#repFr").innerHTML=REP_FR.map((t,k)=>`<button class="repfrb${k===repFrSel?" on":""}" data-fr="${k}">${k===0?"✅":"🔌"} ${esc(t)}</button>`).join("")+`<button class="repfrb" data-fr="x">✏️ Escribir otra cosa</button>`;
+  $("#repTxt").value=repText(s,REP_FR[repFrSel]);
+  closeAll(); open("#vRep");
+});
+$("#repFr").addEventListener("click",e=>{ const b=e.target.closest("[data-fr]"); if(!b) return; const s=routes[repK].stops[repI];
+  document.querySelectorAll("#repFr .repfrb").forEach(x=>x.classList.toggle("on",x===b));
+  if(b.dataset.fr==="x"){ $("#repTxt").value=repBase(s).join("\n")+" "; const t=$("#repTxt"); t.focus(); t.setSelectionRange(t.value.length,t.value.length); }
+  else { repFrSel=+b.dataset.fr; $("#repTxt").value=repText(s,REP_FR[repFrSel]); } });
+$("#repOtra").onclick=()=>{ $("#repFile").value=""; $("#repFile").click(); };
+function dataUrlFile(u,name){ const b=atob(u.split(",")[1]), a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return new File([a],name,{type:"image/jpeg"}); }
+async function repShare(img,text,name){
+  const file=dataUrlFile(img,name);
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file],text}); return true; }
+    catch(e){ if(e&&e.name==="AbortError") return false; }
+  }
+  // si el celular no deja compartir la foto: se copia el texto y se baja la foto para adjuntarla en WhatsApp
+  try{ await copy(text); }catch(e){}
+  const a=document.createElement("a"); a.href=img; a.download=name; document.body.appendChild(a); a.click(); a.remove();
+  toast("Texto copiado y foto guardada: péguelos en WhatsApp"); return true;
+}
+function repMarkVisit(s){ if(s.status==="pend"){ s.status="done"; s.at=Date.now(); try{ decirMarca(s,"done"); }catch(e){} } s.repAt=Date.now(); persist(repK); render(); try{ showNext(); }catch(e){} }
+async function repSave(sendNow){
+  const r=routes[repK], s=r&&r.stops[repI]; if(!s||!repImgData) return; const text=$("#repTxt").value.trim();
+  const id="rep_"+repK+"_"+(s.qr||("n"+s.n))+"_"+Date.now();
+  await idbPut(id,{img:repImgData}).catch(()=>{});
+  const q=repQ(); const item={id,date:repK,n:s.n,name:s.name,qr:s.qr||"",text,at:Date.now(),sent:0}; q.push(item); repQSave(q);
+  closeAll(); repMarkVisit(s);
+  if(sendNow){ const ok=await repShare(repImgData,text,`reporte-${s.qr||s.n}.jpg`); if(ok){ item.sent=Date.now(); const q2=repQ(); const it=q2.find(x=>x.id===id); if(it){ it.sent=Date.now(); repQSave(q2); } } }
+  else toast("🕒 Guardado en «Por enviar»");
+  repImgData=null;
+}
+$("#repSend").onclick=()=>repSave(true);
+$("#repLater").onclick=()=>repSave(false);
+function repQBtn(){ const b=$("#repQBtn"); if(!b) return; const n=repQ().filter(x=>!x.sent).length; b.hidden=!n; b.textContent=`📤 ${n} reporte${n!==1?"s":""} por enviar`; }
+async function openRepQ(){
+  const q=repQ().filter(x=>!x.sent||Date.now()-x.sent<12*3600000).sort((a,b)=>(!!a.sent-!!b.sent)||a.at-b.at);
+  $("#repQList").innerHTML=q.length?q.map(x=>`<div class="repq${x.sent?" sent":""}" data-id="${x.id}"><img data-th="${x.id}" alt=""><div class="repqt"><b>#${x.n} ${esc(x.name)}</b><small>${hhmm(x.at)}${x.sent?" · ✓ enviado "+hhmm(x.sent):""}</small><small class="rq">${esc(x.text.split("\n").pop())}</small></div><div class="repqb"><button data-rs="${x.id}">📤</button><button data-rd="${x.id}">🗑️</button></div></div>`).join(""):`<div class="empty"><p>No hay reportes guardados.</p></div>`;
+  closeAll(); open("#vRepQ");
+  for(const x of q){ const v=await idbGet(x.id).catch(()=>null); const im=document.querySelector(`[data-th="${x.id}"]`); if(im&&v) im.src=v.img; }
+}
+$("#repQBtn").onclick=openRepQ;
+$("#repQList").addEventListener("click",async e=>{
+  const sb=e.target.closest("[data-rs]"), db2=e.target.closest("[data-rd]");
+  if(sb){ const q=repQ(), it=q.find(x=>x.id===sb.dataset.rs); if(!it) return; const v=await idbGet(it.id).catch(()=>null); if(!v){ toast("No se encontró la foto"); return; }
+    const ok=await repShare(v.img,it.text,`reporte-${it.qr||it.n}.jpg`); if(ok){ it.sent=Date.now(); repQSave(q); openRepQ(); } }
+  if(db2){ const q=repQ().filter(x=>x.id!==db2.dataset.rd); repQSave(q); try{ idbDel&&idbDel(db2.dataset.rd); }catch(x){} openRepQ(); }
+});
+setTimeout(repQBtn,500);
 let photoI=null;
 function takePhoto(i){ photoI=i; $("#stkFile").value=""; $("#stkFile").click(); }
 $("#stkFile").addEventListener("change",async()=>{
