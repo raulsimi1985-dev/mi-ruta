@@ -3574,11 +3574,13 @@ setSync(); render(); gpsStart(); vozWake();
    (agregado aparte: no cambia nada de lo que ya hacía la app)
    ===================================================================== */
 function safeLL(s){ try{ const r=cur&&routes[cur]; if(r) setGeoFor(r); return llOf(s); }catch(e){ try{ const L=locOf(s); return L&&L.lat!=null?{lat:L.lat,lng:L.lng}:null; }catch(e2){ return null; } } }
+let rfSel=null, rfFlash=null, rfCopyPend=null;
 let rfOn=false, rfVid=null, rfCv=null, rfT=null, rfAC=null, rfUser=false, rfLost=false, rfMetaK="";
 function rfNext(){
   const r=cur&&routes[cur]; if(!r) return null;
   let idx=[]; try{ idx=orderedIdx(r); }catch(e){ idx=r.stops.map((_,i)=>i); }
   let i=idx.find(k=>r.stops[k].status==="pend"); if(i===undefined) i=idx.find(k=>r.stops[k].status==="closed");
+  if(rfSel!=null && r.stops[rfSel] && (r.stops[rfSel].status==="pend"||r.stops[rfSel].status==="closed")) i=rfSel; else rfSel=null;
   const given=r.stops.filter(s=>s.status==="given").length, mine=r.stops.length-given, done=r.stops.filter(s=>s.status==="done").length;
   const out={r,i,s:i!==undefined?r.stops[i]:null,mine,done,faltan:Math.max(0,mine-done),dist:null,dir:""};
   if(out.s && gps && Date.now()-gps.at<120000){ const L=safeLL(out.s); if(L){ out.dist=hav(gps.lat,gps.lng,L.lat,L.lng); out.exact=!!locOf(out.s); try{ out.dir=haciaDonde(L.lat,L.lng); }catch(e){} } }
@@ -3606,10 +3608,14 @@ function rfDraw(){
   c.fillStyle="#d7f5e8"; c.font="600 21px system-ui,sans-serif"; rfWrap(c,s.address||"Sin dirección",18,172,W-36,26,2);
   // distancia
   if(nx.dist!=null){ const d=nx.dist<1000?(Math.max(10,Math.round(nx.dist/10)*10))+" m":(nx.dist/1000).toFixed(1).replace(".",",")+" km";
-    c.fillStyle="#fff"; c.font="800 24px system-ui,sans-serif"; c.fillText((nx.exact?"":"≈ ")+d+(nx.dir?" · "+nx.dir:""),18,236); }
-  else { c.fillStyle="#9fd3be"; c.font="600 17px system-ui,sans-serif"; c.fillText("Prenda el GPS para ver la distancia",18,236); }
+    c.fillStyle="#fff"; c.font="800 24px system-ui,sans-serif"; c.fillText((nx.exact?"":"≈ ")+d+(nx.dir?" · "+nx.dir:""),18,222); }
+  else { c.fillStyle="#9fd3be"; c.font="600 17px system-ui,sans-serif"; c.fillText("Prenda el GPS para ver la distancia",18,222); }
+  // ayuda de botones (se ven al tocar la ventana)
+  c.textAlign="center"; c.fillStyle="#ffffffcc"; c.font="700 15px system-ui,sans-serif";
+  c.fillText("⏮ Otro cliente     ⏯ Copiar     ⏭ Visitado",W/2,H-20); c.textAlign="left";
+  if(rfFlash&&Date.now()<rfFlash.until){ c.fillStyle="rgba(0,0,0,.78)"; c.fillRect(0,H/2-38,W,76); c.fillStyle="#fff"; c.textAlign="center"; c.font="800 30px system-ui,sans-serif"; c.fillText(rfFlash.txt,W/2,H/2+11); c.textAlign="left"; }
   // barra del día
-  const f=nx.mine?nx.done/nx.mine:0; c.fillStyle="#ffffff33"; c.fillRect(18,H-18,W-36,7); c.fillStyle="#ffb020"; c.fillRect(18,H-18,(W-36)*f,7);
+  const f=nx.mine?nx.done/nx.mine:0; c.fillStyle="#ffffff33"; c.fillRect(18,H-9,W-36,5); c.fillStyle="#ffb020"; c.fillRect(18,H-9,(W-36)*f,5);
 }
 function rfMedia(){
   if(!("mediaSession" in navigator)) return; const nx=rfNext();
@@ -3630,7 +3636,7 @@ async function rfNotify(txt){
 }
 async function rfReopen(){ if(!rfOn||!rfVid||document.pictureInPictureElement) return; try{ if(rfVid.paused) await rfVid.play(); }catch(e){} try{ await rfVid.requestPictureInPicture(); rfLost=false; }catch(e){} }
 function rfStop(){
-  rfOn=false; clearInterval(rfT); rfT=null;
+  rfOn=false; clearInterval(rfT); rfT=null; rfHandlers(false); rfSel=null;
   try{ rfVid&&rfVid.srcObject&&rfVid.srcObject.getTracks().forEach(t=>t.stop()); }catch(e){}
   try{ rfAC&&rfAC.close(); }catch(e){} rfAC=null;
   try{ if("mediaSession" in navigator){ navigator.mediaSession.metadata=null; navigator.mediaSession.playbackState="none"; } }catch(e){}
@@ -3654,14 +3660,51 @@ async function rfStart(){
   rfVid.addEventListener("pause",()=>{ if(rfOn) setTimeout(()=>{ rfVid&&rfVid.play().catch(()=>{}); },300); });
   try{ await rfVid.play(); await rfVid.requestPictureInPicture(); }
   catch(e){ toast("No se pudo abrir la ventana flotante"); rfStop(); return; }
-  rfOn=true; rfMedia();
+  rfOn=true; rfMedia(); rfHandlers(true);
   const b=$("#btnFlot"); if(b){ b.classList.add("on"); b.innerHTML="<i>🪟</i>Cerrar"; }
   if(!vozOn){ try{ vozSet(true); }catch(e){} }
   if(GPS_OK&&gpsOn) gpsStart();
   let lastMed=0;
   rfT=setInterval(()=>{ rfDraw(); const now=Date.now(); if(now-lastMed>4000){ lastMed=now; rfMedia(); } if(rfVid&&rfVid.paused) rfVid.play().catch(()=>{}); },1000);
-  toast("🪟 Ventana flotante abierta. Abra Waze y el siguiente cliente queda encima.");
+  toast("🪟 Toque la ventanita: ⏭ marca visitado, ⏮ cambia de cliente, ⏯ copia");
 }
+
+/* 🎛️ botones de la ventana flotante (salen al tocarla) y de la pantalla de bloqueo */
+function rfSay(t){ rfFlash={txt:t,until:Date.now()+2200}; try{ rfDraw(); }catch(e){} }
+function rfHablar(t){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang)); u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; speechSynthesis.speak(u); }catch(e){} }
+function rfVisitado(){
+  const nx=rfNext(); if(!nx||!nx.s){ rfSay("Ruta terminada"); return; }
+  const s=nx.s; s.status="done"; s.at=Date.now(); rfSel=null;
+  persist(cur); try{ gpsRefresh(); }catch(e){} render(); try{ showNext(); }catch(e){}
+  const n2=rfNext(); rfSay("✓ #"+s.n+" visitado");
+  rfHablar("Cliente "+s.n+", visitado."+(n2&&n2.s?" Siguiente: cliente "+n2.s.n+", "+(n2.s.name||""):" Ruta terminada."));
+  rfMetaK=""; rfMedia();
+}
+function rfOtro(){
+  const r=cur&&routes[cur]; const nx=rfNext(); if(!r||!nx||!nx.s) return;
+  let idx=[]; try{ idx=orderedIdx(r); }catch(e){ idx=r.stops.map((_,i)=>i); }
+  const pend=idx.filter(k=>r.stops[k].status==="pend"||r.stops[k].status==="closed"); if(pend.length<2){ rfSay("No hay otro pendiente"); return; }
+  const p=pend.indexOf(nx.i); rfSel=pend[(p+1)%pend.length];
+  const s=r.stops[rfSel]; rfSay("Ahora: #"+s.n); rfHablar("Cliente "+s.n+", "+(s.name||"")); rfMetaK=""; rfMedia();
+}
+async function rfCopiar(){
+  const nx=rfNext(); if(!nx||!nx.s) return; const s=nx.s;
+  const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
+  let ok=false; try{ ok=await Promise.race([copy(t),new Promise(r=>setTimeout(()=>r(false),1200))]); }catch(e){}
+  if(ok){ rfCopyPend=null; rfSay("📋 Copiado #"+s.n); try{ navigator.vibrate&&navigator.vibrate(60); }catch(e){} }
+  else { rfCopyPend=t; rfSay("📋 Se copia al volver"); }
+}
+function rfKeepPlaying(){ try{ rfVid&&rfVid.paused&&rfVid.play().catch(()=>{}); navigator.mediaSession.playbackState="playing"; }catch(e){} }
+function rfHandlers(on){
+  if(!("mediaSession" in navigator)) return; const ms=navigator.mediaSession;
+  const set=(a,f)=>{ try{ ms.setActionHandler(a,on?f:null); }catch(e){} };
+  set("nexttrack",()=>{ rfVisitado(); rfKeepPlaying(); });
+  set("previoustrack",()=>{ rfOtro(); rfKeepPlaying(); });
+  set("play",()=>{ rfCopiar(); rfKeepPlaying(); });
+  set("pause",()=>{ rfCopiar(); rfKeepPlaying(); });
+}
+{ const tryPend=()=>{ if(!rfCopyPend||document.hidden) return; const t=rfCopyPend; copy(t).then(ok=>{ if(ok){ rfCopyPend=null; toast("📋 Copiado: nombre, dirección y QR"); } }); };
+  document.addEventListener("visibilitychange",tryPend); window.addEventListener("focus",tryPend); document.addEventListener("pointerdown",tryPend,true); }
 /* el GPS sigue andando mientras la ventana flotante esté abierta */
 { const _stop=gpsStop; gpsStop=function(){ if(rfOn&&document.hidden) return; _stop(); }; }
 /* los avisos de "cliente cerca" también llegan como notificación (suena y vibra con la pantalla apagada) */
