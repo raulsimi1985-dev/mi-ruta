@@ -420,6 +420,14 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 @keyframes mepulse{0%{box-shadow:0 0 0 0 #2563eb88,0 1px 4px #0007}70%{box-shadow:0 0 0 14px #2563eb00,0 1px 4px #0007}100%{box-shadow:0 0 0 0 #2563eb00,0 1px 4px #0007}}
 .acts>.vfull{grid-column:span 2!important;height:54px!important;font-size:15.5px!important;color:#fff!important}
 /* 📸 reporte con foto */
+.tb{grid-template-columns:repeat(5,1fr)!important}
+#btnRep{position:relative}
+.repbadge{position:absolute;top:2px;right:6px;min-width:20px;height:20px;border-radius:10px;background:#ef4444;color:#fff;font-size:12px;line-height:20px;padding:0 5px;box-shadow:0 0 0 2px #fff}
+.repbadge[hidden]{display:none}
+.repbox{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0 4px;border:0;border-radius:16px;background:#16a34a;color:#fff;padding:12px 14px;font:inherit;text-align:left;box-shadow:0 4px 14px #16a34a55}
+.repbox[hidden]{display:none}
+.repbox .rbi{font-size:26px}.repbox .rbt{flex:1;display:flex;flex-direction:column}.repbox .rbt b{font-size:15.5px}.repbox .rbt small{font-size:12px;opacity:.9}
+.repbox .rbg{background:#fff;color:#166534;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
 .repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
 .repfr{display:flex;flex-direction:column;gap:6px}
@@ -515,6 +523,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
       <button id="btnMap"><i>🗺️</i>Mapa</button>
       <button id="btnHist"><i>📅</i>Días</button>
       <button id="btnFlot"><i>🪟</i>Flotante</button>
+      <button id="btnRep"><i>📤</i>Reportes<b id="repBadge" class="repbadge" hidden></b></button>
     </nav>
     <div style="display:none"><i id="barFill"></i></div>
   </header>
@@ -539,6 +548,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
       </div>
   </div>
   <div class="sync" id="sync">Cargando…</div>
+  <button id="repBox" class="repbox" hidden></button>
   <div class="list" id="list"></div>
 </div>
 
@@ -1532,7 +1542,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-h";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-i";
 }
 
 /* ---------- dup detection ---------- */
@@ -3172,14 +3182,16 @@ async function repSave(sendNow){
 }
 $("#repSend").onclick=()=>repSave(true);
 $("#repLater").onclick=()=>repSave(false);
-function repQBtn(){ const b=$("#repQBtn"); if(!b) return; const n=repQ().filter(x=>!x.sent).length; b.hidden=!n; b.textContent=`📤 ${n} reporte${n!==1?"s":""} por enviar`; }
+function repQBtn(){ const b=$("#repQBtn"); if(!b) return; const n=repQ().filter(x=>!x.sent).length; b.hidden=true;
+  const bx=$("#repBox"), bg=$("#repBadge"); if(bg){ bg.hidden=!n; bg.textContent=n; }
+  if(bx){ bx.hidden=!n; bx.innerHTML=`<span class="rbi">📤</span><span class="rbt"><b>${n} reporte${n!==1?"s":""} pendiente${n!==1?"s":""} por enviar</b><small>Toque aquí para mandarlos al grupo</small></span><span class="rbg">Enviar ›</span>`; } b.textContent=`📤 ${n} reporte${n!==1?"s":""} por enviar`; }
 async function openRepQ(){
   const q=repQ().filter(x=>!x.sent||Date.now()-x.sent<12*3600000).sort((a,b)=>(!!a.sent-!!b.sent)||a.at-b.at);
   $("#repQList").innerHTML=q.length?q.map(x=>`<div class="repq${x.sent?" sent":""}" data-id="${x.id}"><img data-th="${x.id}" alt=""><div class="repqt"><b>#${x.n} ${esc(x.name)}</b><small>${hhmm(x.at)}${x.sent?" · ✓ enviado "+hhmm(x.sent):""}</small><small class="rq">${esc(x.text.split("\n").pop())}</small></div><div class="repqb"><button data-rs="${x.id}">📤</button><button data-rd="${x.id}">🗑️</button></div></div>`).join(""):`<div class="empty"><p>No hay reportes guardados.</p></div>`;
   closeAll(); open("#vRepQ");
   for(const x of q){ const v=await idbGet(x.id).catch(()=>null); const im=document.querySelector(`[data-th="${x.id}"]`); if(im&&v) im.src=v.img; }
 }
-$("#repQBtn").onclick=openRepQ;
+$("#repQBtn").onclick=openRepQ; $("#repBox").onclick=openRepQ; $("#btnRep").onclick=openRepQ;
 $("#repQList").addEventListener("click",async e=>{
   const sb=e.target.closest("[data-rs]"), db2=e.target.closest("[data-rd]");
   if(sb){ const q=repQ(), it=q.find(x=>x.id===sb.dataset.rs); if(!it) return; const v=await idbGet(it.id).catch(()=>null); if(!v){ toast("No se encontró la foto"); return; }
