@@ -289,6 +289,13 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .allrow{display:flex;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .allrow:active{background:#f1f5f2}
 .allnav{display:flex;gap:5px;flex-shrink:0}
+.viaf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.viaf label{display:flex;flex-direction:column;font-size:12px;font-weight:700;color:var(--muted);gap:3px}
+.viaf label{min-width:0}.viaf input,.viaf select{width:100%;box-sizing:border-box;min-width:0;font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink,#111)}
+.viar{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.viar .vn{width:28px;height:28px;border-radius:50%;background:#0f5a3f;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+.viar .vt{flex:1;min-width:0;display:flex;flex-direction:column}.viar .vt small{color:var(--muted);font-size:12.5px}
+.viar .vl{font-size:11.5px;font-weight:700;color:#92400e;background:#fef3c7;border-radius:8px;padding:3px 7px;white-space:nowrap}.viar .vl.on{color:#166534;background:#dcfce7}
 .allacts{display:flex;gap:6px;padding:4px 4px 10px;border-bottom:1px solid var(--line);background:#f8faf9}
 .allacts button{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:800;font-size:13.5px;padding:0 4px}
 .allacts .g{background:#dcfce7;color:#166534;border-color:#86efac}.allacts .c{background:#fff5f5;border-color:#f3c4c7}
@@ -661,8 +668,25 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="allsort"><span>Orden:</span><button data-s="dia" class="on">Por día</button><button data-s="az">A–Z</button></div>
   <div id="allList"></div>
   <button class="big" id="allMap" style="margin-top:12px;background:#1d4ed8">🗺️ Ver estos clientes en el mapa</button>
+  <button class="big alt" id="allVia" style="margin-top:8px">🛣️ Clientes sobre una vía (para un recorrido)</button>
   <div class="btnrow" style="margin-top:8px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
   <button class="big alt" data-close>Cerrar</button>
+</div></div>
+
+<div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="viaSub"></p>
+  <div class="viaf">
+    <label style="grid-column:span 2">Día<select id="viaD"></select></label>
+    <label>Vía<select id="viaT"><option value="k">Carrera</option><option value="c">Calle</option></select></label>
+    <label>Número<input id="viaN" inputmode="numeric" value="19"></label>
+    <label>Desde<input id="viaA" inputmode="numeric" value="140"></label>
+    <label>Hasta<input id="viaB" inputmode="numeric" value="106"></label>
+    <label>Cuadras a cada lado<input id="viaW" inputmode="numeric" value="2"></label>
+  </div>
+  <div id="viaList"></div>
+  <div class="btnrow" style="margin-top:10px"><button class="big alt" id="viaCopy" style="padding:11px">📋 Copiar</button><button class="big" id="viaSend" style="padding:11px;background:#16a34a">📤 Enviar al jefe</button></div>
+  <button class="big alt" id="viaBack" style="margin-top:8px">← Volver a todos los clientes</button>
 </div></div>
 
 <div class="veil" id="vBak"><div class="sheet">
@@ -1547,7 +1571,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-o";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v10dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2964,6 +2988,31 @@ function renderAll(){
   } else rows.slice().sort((a,b)=>a.name.localeCompare(b.name,"es")).forEach(r=>h+=row(r));
   $("#allList").innerHTML=h;
 }
+/* 🛣️ clientes sobre una vía (ej. carrera 19 de la calle 140 a la 106), en orden para hacer el recorrido */
+function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
+function viaRows(){
+  const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
+  if(n==null||A==null||B==null) return {rows:[],t,n,A,B};
+  const lo=Math.min(A,B)-0.5, hi=Math.max(A,B)+0.99, w=(W==null?2:W)+0.6, o=t==="k"?"c":"k";
+  const rows=[];
+  allFiltered().forEach(r=>{ const p=ck(r); if(p[t]==null||p[o]==null) return;
+    const off=Math.abs(p[t]-n), pos=p[o]; if(off>w||pos<lo||pos>hi) return; rows.push({r,off,pos}); });
+  rows.sort((x,y)=>A>=B?y.pos-x.pos:x.pos-y.pos);
+  return {rows,t,n,A,B};
+}
+function viaLado(off){ return off<0.7?"sobre la vía":(Math.round(off)<=1?"a 1 cuadra":"a "+Math.round(off)+" cuadras"); }
+function viaTitle(V){ const dia=allSt.day==="all"?"todos los días":dowName(+allSt.day).toLowerCase(); return `Clientes ${allSt.day==="all"?"de":"del"} ${dia} sobre la ${V.t==="k"?"Carrera":"Calle"} ${V.n}, de la ${V.t==="k"?"calle":"carrera"} ${V.A} a la ${V.B}`; }
+function viaRender(){
+  const V=viaRows(); $("#viaSub").textContent=viaTitle(V)+` · ${V.rows.length} cliente${V.rows.length!==1?"s":""}, en orden de recorrido.`;
+  $("#viaList").innerHTML=V.rows.length?V.rows.map((x,i)=>`<div class="viar"><b class="vn">${i+1}</b><div class="vt"><b>${esc(x.r.name)}</b><small>${esc(x.r.address)}${x.r.qr?" · Caja "+esc(x.r.qr):""}</small></div><span class="vl${x.off<0.7?" on":""}">${viaLado(x.off)}</span></div>`).join(""):`<div class="empty"><p>No hay clientes en ese tramo. Revise el día escogido arriba o amplíe las cuadras.</p></div>`;
+}
+function viaText(){ const V=viaRows(); return "*"+viaTitle(V)+"*\n\n"+V.rows.map((x,i)=>`${i+1}. ${x.r.name}\n${x.r.address}${x.r.qr?"\nCódigo QR "+x.r.qr:""}`).join("\n\n"); }
+$("#allVia").onclick=()=>{ $("#viaD").innerHTML=`<option value="all">Todos los días</option>`+ALL_ORD.map(d=>`<option value="${d}">${dowName(d)}</option>`).join(""); $("#viaD").value=String(allSt.day); closeAll(); open("#vVia"); viaRender(); };
+$("#viaD").addEventListener("change",()=>{ const v=$("#viaD").value; allSt.day=v; viaRender(); });
+["#viaT","#viaN","#viaA","#viaB","#viaW"].forEach(q=>$(q).addEventListener("input",viaRender));
+$("#viaCopy").onclick=()=>copy(viaText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
+$("#viaSend").onclick=async()=>{ const t=viaText(); if(navigator.share){ try{ await navigator.share({text:t}); return; }catch(e){ if(e&&e.name==="AbortError") return; } } window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank"); };
+$("#viaBack").onclick=()=>{ closeAll(); open("#vAll"); renderAll(); };
 function allText(){
   const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
   let t="", last=null;
