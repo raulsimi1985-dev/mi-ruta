@@ -1547,7 +1547,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-n";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v9dic-o";
 }
 
 /* ---------- dup detection ---------- */
@@ -1613,8 +1613,8 @@ function gpsStart(){
       gps={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy,at:Date.now()}; const was=gpsErr; gpsErr=null; try{ nearCheck(); }catch(x){} vozCheck(p.coords); trkAdd(gps);
       // la lista NO se reordena sola mientras anda (para que no brinque): solo con el primer dato,
       // al marcar un cliente o al tocar 🛰️ GPS. El GPS sigue sirviendo para distancias, mapa y avisos.
-      if(gps.acc<=150 && !gpsFix){ gpsFix=Object.assign({},gps); render(); }
-      else if(was!=null) render();
+      if(gps.acc<=150 && !gpsFix){ gpsFix=Object.assign({},gps); if(!document.hidden) render(); }
+      else if(was!=null){ if(!document.hidden) render(); }
       else updGpsBar();
     }, e=>{ gpsErr=e.code||-1; render(); }, {enableHighAccuracy:true, maximumAge:15000, timeout:30000});
   }catch(e){ gpsErr=-1; }
@@ -2090,7 +2090,7 @@ $("#q").addEventListener("input",render);
 $("#list").addEventListener("click",e=>{ const a=e.target.closest("a[data-nav]"); if(!a) return; if(ui.nav!==a.dataset.nav){ ui.nav=a.dataset.nav; saveUI(); setTimeout(render,80); } });
 // cada minuto: las que ya abrieron suben solas
 let lastMin=nowMin();
-setInterval(()=>{ const m=nowMin(); if(m!==lastMin){ lastMin=m; if(!document.querySelector(".veil.show") && document.activeElement!==$("#q")) render(); } },20000);
+setInterval(()=>{ const m=nowMin(); if(m!==lastMin){ lastMin=m; if(!document.hidden && !document.querySelector(".veil.show") && document.activeElement!==$("#q")) render(); } },20000);
 
 async function copy(t){
   try{ await navigator.clipboard.writeText(t); return true; }catch(e){
@@ -3139,8 +3139,15 @@ async function getPhoto(id){
   if(!v&&db&&uid){ try{ const sn=await photoRef(id).get(); if(sn.exists){ v=sn.data(); idbPut(id,v); } }catch(e){} }
   return v;
 }
+/* 🧠 fotos sin gastar memoria: se lee la foto ya achicada (no los 12 megapíxeles enteros) y se suelta al terminar */
+async function bmpChico(file,max){
+  try{ return await createImageBitmap(file,{resizeWidth:max,resizeQuality:"high"}); }catch(e){}
+  return await createImageBitmap(file);
+}
+function cvSoltar(cv){ try{ cv.width=0; cv.height=0; }catch(e){} }
 async function compressPhoto(file,label){
-  const bmp=await createImageBitmap(file);
+  const bmp=await bmpChico(file,1100);
+  try{
   let max=1100,q=0.62,u="";
   for(let t=0;t<6;t++){
     const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)), w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
@@ -3148,10 +3155,11 @@ async function compressPhoto(file,label){
     // sello con número, nombre, fecha y hora
     const fs=Math.max(14,Math.round(w/32)); cx.font=`bold ${fs}px sans-serif`; const pad=fs*0.5, bh=fs*1.8;
     cx.fillStyle="rgba(0,0,0,.55)"; cx.fillRect(0,h-bh,w,bh); cx.fillStyle="#fff"; cx.fillText(label,pad,h-bh/2+fs*0.35,w-pad*2);
-    u=cv.toDataURL("image/jpeg",q); if(u.length<190000) return u;
+    u=cv.toDataURL("image/jpeg",q); cvSoltar(cv); if(u.length<190000) return u;
     max=Math.round(max*0.82); q=Math.max(0.42,q-0.05);
   }
   return u;
+  } finally { try{ bmp.close(); }catch(e){} }
 }
 /* ================= 📸 REPORTE CON FOTO (para WhatsApp) ================= */
 const REP_FR=["Está conectada y funcionando sin novedad 👍","Estaba desconectada y el cliente autorizó para conectarla y dejarla funcionando sin novedad 👍"];
@@ -3173,11 +3181,13 @@ function repBase(s){ return [s.name, s.address, s.qr?"Código QR "+s.qr:""].filt
 function repText(s,fr){ const L=repBase(s); if(L.length) L[L.length-1]+=" "+fr; else L.push(fr); return L.join("\n"); }
 function repStart(i){ repObj=null; repEditId=null; repModo(false); repI=i; repK=cur; $("#repFile").value=""; $("#repFile").click(); }
 async function repCompress(file){
-  const bmp=await createImageBitmap(file); let max=1600,q=0.82,u="";
+  const bmp=await bmpChico(file,1600); let max=1600,q=0.82,u="";
+  try{
   for(let t=0;t<6;t++){ const sc=Math.min(1,max/Math.max(bmp.width,bmp.height)), w=Math.round(bmp.width*sc), h=Math.round(bmp.height*sc);
     const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(bmp,0,0,w,h);
-    u=cv.toDataURL("image/jpeg",q); if(u.length<450000) return u; max=Math.round(max*0.85); q=Math.max(0.5,q-0.06); }
+    u=cv.toDataURL("image/jpeg",q); cvSoltar(cv); if(u.length<450000) return u; max=Math.round(max*0.85); q=Math.max(0.5,q-0.06); }
   return u;
+  } finally { try{ bmp.close(); }catch(e){} }
 }
 $("#repFile").addEventListener("change",async()=>{
   const f=$("#repFile").files[0]; if(!f) return;
@@ -3629,6 +3639,7 @@ function trkAdd(g){
     if(Date.now()-trkSaveT>20000||trkMem.length%10===0){ trkSaveT=Date.now(); localStorage.setItem(k,JSON.stringify(trkMem)); }
   }catch(e){}
 }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ try{ render(); }catch(e){} } });
 window.addEventListener("pagehide",()=>{ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} });
 document.addEventListener("visibilitychange",()=>{ if(document.hidden){ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} } });
 function trkClean(){ try{ const lim=Date.now()-21*86400000; Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ const d=k.slice(8).split("-").map(Number); if(new Date(d[0],d[1]-1,d[2]).getTime()<lim) localStorage.removeItem(k); }); }catch(e){} }
@@ -3849,7 +3860,8 @@ function loadJsQR(){
   return jsqrP;
 }
 async function decodeImage(file){
-  const bmp=await createImageBitmap(file);
+  const bmp=await bmpChico(file,2000);
+  try{
   if("BarcodeDetector" in window){
     try{ const det=new BarcodeDetector({formats:["qr_code"]}); const r=await det.detect(bmp); if(r.length) return r[0].rawValue; }catch(e){}
   }
@@ -3860,9 +3872,11 @@ async function decodeImage(file){
     const cv=document.createElement("canvas"); cv.width=w; cv.height=h;
     const cx=cv.getContext("2d"); cx.drawImage(bmp,0,0,w,h);
     const d=cx.getImageData(0,0,w,h); const code=jsQR(d.data,w,h,{inversionAttempts:"attemptBoth"});
+    cvSoltar(cv);
     if(code&&code.data) return code.data;
   }
   return null;
+  } finally { try{ bmp.close(); }catch(e){} }
 }
 function findStop(r,text){
   const digits=(text.match(/\d{4,}/g)||[]);
