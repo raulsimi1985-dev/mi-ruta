@@ -189,7 +189,13 @@ select.search{appearance:auto}
 .pincopy{cursor:pointer;border-radius:12px;transition:background .2s}.pincopy:active,.pincopy.copied{background:#dcfce7}.pincopy.copied{animation:cpshake .35s}@keyframes cpshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}.chip.cphint{background:#eef2ff;color:#3730a3}
 .pineta{font-size:14px;color:#1e3a8a;background:#eff6ff;border-radius:10px;padding:6px 10px;margin:8px 0 0;font-weight:600}
 .pinmark{display:flex;gap:8px;margin-top:8px}.pinmark button{flex:1;min-height:48px;border-radius:12px;font-weight:800;font-size:16px;border:0}
-.pinmark .pv{background:#0f6b4f;color:#fff}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
+.pinmark .pv{background:#0f6b4f;color:#fff}.pinmark .pp{background:#ede9fe;color:#5b21b6;border:1.5px solid #c4b5fd}.pinmark .pp.on{background:#7c3aed;color:#fff;border-color:#7c3aed}
+.tmpin.psel{box-shadow:0 0 0 4px #7c3aed,0 0 0 7px #fff,0 1px 6px #0008;z-index:3}
+.mapselbar{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0 calc(4px + env(safe-area-inset-bottom));background:var(--bg,#fff);z-index:5}
+.mapselbar[hidden]{display:none}
+.mapselbar #mapSelGo{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:14px;background:#7c3aed;color:#fff;font:inherit;font-weight:800;font-size:15px;padding:12px 14px;text-align:left}
+.mapselbar #mapSelGo small{display:block;font-weight:600;opacity:.85;font-size:12px}
+.mapselbar #mapSelX{width:50px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:18px}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
 .tmattr{position:absolute;right:4px;bottom:3px;background:#ffffffcc;font:10px Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;padding:1px 4px;border-radius:4px;pointer-events:none}
 .tmz{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
 .tmz button{width:42px;height:42px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font:800 22px Roboto,"Google Sans","Noto Sans","Helvetica Neue",Arial,sans-serif;color:#0f172a;box-shadow:0 1px 4px #0003}
@@ -784,6 +790,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
     <button class="big alt" id="mapDl" style="padding:10px;margin-top:6px">⬇️ Bajar el mapa de la ruta de hoy (para usar sin señal)</button>
     <p class="sub" id="mapDlT" style="margin:4px 0 0"></p></div>
   <div id="mapInfo"></div>
+  <div id="mapSelBar" class="mapselbar" hidden><button id="mapSelGo"><span id="mapSelT"></span><b>Siguiente ›</b></button><button id="mapSelX" title="Quitar todos">✕</button></div>
 </div></div>
 
 <div class="veil" id="vLoc"><div class="sheet">
@@ -1571,7 +1578,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v10dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v10dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2620,12 +2627,15 @@ $("#giveGo").onclick=()=>{
   const t=giveText(r,list,to);
   $("#goTitle").textContent=`${list.length} cliente${list.length>1?"s":""} pasado${list.length>1?"s":""} a ${to}`;
   $("#goText").textContent=t; $("#goWa").href="https://wa.me/?text="+encodeURIComponent(t);
-  lastGive=t; closeAll();
+  lastGive=t; closeAll(); g.ok.forEach(i=>mapSel.delete(i)); mapSelBar();
   if(splitReturn){ const kk=splitReturn; splitReturn=null; setTimeout(()=>{ open("#vSplit"); $("#spRoute").value=kk; showSplit(); },60); }
+  else if(giveFromMap){ giveFromMap=false; setTimeout(()=>open("#vGiveOut"),60); }
   toast(`${list.length} pasado${list.length>1?"s":""} a ${to} (#${compressNums(list.map(x=>x.n))})`, ()=>{ prev.forEach(p=>Object.assign(r.stops[p.i],{status:p.status,at:p.at,to:p.to})); persist(cur); render(); });
 };
-let lastGive="";
-$("#btnGive").onclick=()=>{ splitReturn=null; openGive(""); };
+let lastGive="", giveFromMap=false;
+$("#mapSelGo").onclick=()=>{ const L=mapSelList(), r=routes[cur]; if(!L.length) return; giveFromMap=true; openGive(L.map(i=>r.stops[i].n).join(", ")); };
+$("#mapSelX").onclick=()=>{ mapSel=new Set(); try{ tmDraw(); }catch(e){} mapSelBar(); $("#mapInfo").innerHTML=""; };
+$("#btnGive").onclick=()=>{ splitReturn=null; giveFromMap=false; openGive(""); };
 $("#goCopy").onclick=()=>copy($("#goText").textContent).then(ok=>toast(ok?"Copiado":"No se pudo copiar"));
 
 function recover(filterNums){
@@ -2663,6 +2673,7 @@ function tileImg(z,x,y){
 // cuando vuelve la señal, se piden otra vez los que quedaron grises
 window.addEventListener("online",()=>{ document.querySelectorAll("img.tmtile.bad").forEach(im=>{ const [z,tx,ty]=(im.dataset.k||"").split("/").map(Number); const n=Math.pow(2,z); if(!isFinite(z)) return; im.dataset.t=0; im.src=TILE_SRC[0](z,((tx%n)+n)%n,ty)+"?o="+Date.now(); }); });
 function tmDraw(){
+  try{ mapSelBar(); }catch(e){}
   const box=$("#lmap"); if(!box) return; const W=box.clientWidth, H=box.clientHeight, z=TM.z, n=Math.pow(2,z);
   const x0=TM.cx-W/2, y0=TM.cy-H/2, L=$("#lmapIn");
   let T=document.getElementById("tmT"), O=document.getElementById("tmO");
@@ -2697,7 +2708,7 @@ function tmDraw(){
     const groups=[], R=28, grp=TM.kind==="pend"&&TM.z<18;
     vis.forEach(o=>{ const hot=o.it.col==="#dc2626"; let g=(!grp||hot)?null:groups.find(G=>!G.hot&&Math.hypot(G.x-o.x,G.y-o.y)<R); if(g){ g.m.push(o); } else groups.push({x:o.x,y:o.y,m:[o],hot}); });
     groups.sort((a,b)=>(a.hot?1:0)-(b.hot?1:0));
-    groups.forEach(G=>{ if(G.m.length===1){ const o=G.m[0], it=o.it; h+=`<div class="tmpin${it.ap?" ap":""}" data-i="${it.i}" style="left:${o.x-17}px;top:${o.y-17}px;background:${it.col}">${it.lab}</div>`; }
+    groups.forEach(G=>{ if(G.m.length===1){ const o=G.m[0], it=o.it; h+=`<div class="tmpin${it.ap?" ap":""}${TM.kind==="pend"&&mapSelHas(it.i)?" psel":""}" data-i="${it.i}" style="left:${o.x-17}px;top:${o.y-17}px;background:${it.col}">${it.lab}</div>`; }
       else { const cx=G.m.reduce((a,o)=>a+o.x,0)/G.m.length, cy=G.m.reduce((a,o)=>a+o.y,0)/G.m.length; h+=`<div class="tmpin cl" data-cl="${cx.toFixed(0)},${cy.toFixed(0)}" style="left:${cx-20}px;top:${cy-20}px">${G.m.length}</div>`; } });
   }
   h+=`<div class="tmattr">© OpenStreetMap</div>`;
@@ -3084,14 +3095,22 @@ $("#btnMap").onclick=()=>{ openMap(); applyZoom(); };
 $("#mapBox").addEventListener("click",e=>{
   const g=e.target.closest(".pin"); if(!g) return; showPin(+g.dataset.i);
 });
+/* 👥 escoger clientes en el mapa para pasarlos (al jefe o a un compañero) */
+let mapSel=new Set(), mapSelK=null;
+function mapSelHas(i){ return mapSelK===cur&&mapSel.has(i); }
+function mapSelToggle(i){ if(mapSelK!==cur){ mapSel=new Set(); mapSelK=cur; } if(mapSel.has(i)) mapSel.delete(i); else mapSel.add(i); try{ tmDraw(); }catch(e){} mapSelBar(); }
+function mapSelList(){ const r=routes[cur]; if(mapSelK!==cur||!r) return []; return [...mapSel].filter(i=>r.stops[i]&&r.stops[i].status==="pend").sort((a,b)=>r.stops[a].n-r.stops[b].n); }
+function mapSelBar(){ const b=$("#mapSelBar"); if(!b) return; const L=mapSelList(), r=routes[cur]; b.hidden=!L.length||TM.kind!=="pend";
+  if(L.length) $("#mapSelT").innerHTML=`👥 Pasar ${L.length} cliente${L.length>1?"s":""} <small>#${compressNums(L.map(i=>r.stops[i].n))}</small>`; }
 function showPin(i){
   const r=routes[cur], s=r.stops[i];
   const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">📋 Caja ${esc(s.qr)}</span>`:""}<span class="chip cphint">Toque para copiar</span></div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
-    ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
+    ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pp${mapSelHas(i)?" on":""}" id="pinPass" data-i="${i}">${mapSelHas(i)?"✓ Escogido":"👥 Pasar"}</button><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
     <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button><button id="mapShare">📤 Compartir</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
   $("#mapShare").onclick=()=>shareLoc(s);
+  { const pb=$("#pinPass"); if(pb) pb.onclick=()=>{ mapSelToggle(i); showPin(i); }; }
   $("#mapHere").onclick=()=>{ closeAll(); setHere(cur,{i,qr:s.qr||""}); toast("📍 Ruta corta desde #"+s.n+" "+s.name); };
   $("#mapGoList").onclick=()=>{ closeAll(); ui.filter="all"; $("#q").value=""; render(); const c=document.querySelectorAll("#list .card"); const el=[...c].find(x=>x.querySelector(".num")&&x.querySelector(".num").textContent==String(s.n)); if(el){ el.scrollIntoView({block:"center"}); el.style.outline="3px solid #2563eb"; setTimeout(()=>el.style.outline="",2500); } };
   $("#mapInfo").scrollIntoView({block:"nearest"});
