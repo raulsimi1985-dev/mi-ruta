@@ -528,6 +528,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div style="width:120px;height:4px;border-radius:2px;background:#ffffff33;overflow:hidden"><i style="display:block;width:40%;height:100%;background:#ffb020;border-radius:2px;animation:spBar 1s ease-in-out infinite"></i></div>
 </div>
 <style>@keyframes spIn{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}@keyframes spBar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}@media (prefers-reduced-motion:reduce){#splash *{animation:none!important}}</style>
+<script>/* si la app estaba abierta hace poco (la minimizó o cambió de app y Android la recargó), no se muestra la bienvenida: vuelve derecho a los clientes */
+(function(){ try{ var a=JSON.parse(localStorage.getItem("mrd_alive")||"null"); if(a&&(document.wasDiscarded||Date.now()-a.t<60*60000)){ var sp=document.getElementById("splash"); if(sp) sp.remove(); window.__mrdVolver=a; } }catch(e){} })();</script>
 <div class="wrap">
   <header>
     <div class="top">
@@ -1578,7 +1580,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v10dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v11dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -3707,7 +3709,12 @@ function trkAdd(g){
     if(Date.now()-trkSaveT>20000||trkMem.length%10===0){ trkSaveT=Date.now(); localStorage.setItem(k,JSON.stringify(trkMem)); }
   }catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ try{ render(); }catch(e){} } });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ try{ render(); }catch(e){} } else mrdAlive(); });
+/* recordar que la app está en uso y dónde iba la lista (para volver ahí si Android la recarga) */
+function mrdAlive(){ try{ localStorage.setItem("mrd_alive",JSON.stringify({t:Date.now(),y:Math.round(window.scrollY||0),k:cur})); }catch(e){} }
+setInterval(()=>{ if(!document.hidden) mrdAlive(); },30000); mrdAlive();
+window.addEventListener("pagehide",mrdAlive);
+if(window.__mrdVolver&&window.__mrdVolver.k===cur&&window.__mrdVolver.y>0){ const y=window.__mrdVolver.y; requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y))); setTimeout(()=>window.scrollTo(0,y),400); }
 window.addEventListener("pagehide",()=>{ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} });
 document.addEventListener("visibilitychange",()=>{ if(document.hidden){ try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); }catch(e){} } });
 function trkClean(){ try{ const lim=Date.now()-21*86400000; Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ const d=k.slice(8).split("-").map(Number); if(new Date(d[0],d[1]-1,d[2]).getTime()<lim) localStorage.removeItem(k); }); }catch(e){} }
