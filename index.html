@@ -280,6 +280,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 #segFilter .notasf span{font-weight:800}
 .gpsnow{order:-1;width:100%;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800;font-size:15px;background:#0e7490;color:#fff;box-shadow:0 2px 8px #0e749044}
 .gpsnow:disabled{opacity:.75}
+.nlbs{display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.nlmap{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:8px 11px;font-weight:800;font-size:13.5px;text-decoration:none;text-align:center;white-space:nowrap}
 .nlbtn{flex-shrink:0;border:1px solid #fca5a5;background:#fff;color:#991b1b;border-radius:10px;padding:8px 11px;font:inherit;font-weight:800;font-size:13.5px}
 .spmap{border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:6px 10px;font:inherit;font-weight:800;font-size:13.5px;white-space:nowrap}
 .sprng{font-size:13px;color:var(--muted);font-weight:700;margin-top:2px}
@@ -1580,7 +1582,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v11dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v12dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -3878,9 +3880,9 @@ function openNoLoc(afterLoad){
   if(!ids.length){ noLocFlow=false; closeAll(); toast("✅ Todos los clientes de esta ruta tienen ubicación fija"); return; }
   noLocFlow=true;
   $("#nlTitle").textContent=`📍 ${ids.length} sin ubicación fija`;
-  $("#nlSub").textContent=(afterLoad?"De la lista que acaba de cargar, estos no tienen ubicación guardada. ":"")+"Toque Guardar en cada uno: puede pegar la ubicación de Google Maps o, si está en la puerta, usar su GPS. Los que no tienen Caja no se pueden guardar.";
+  $("#nlSub").textContent=(afterLoad?"De la lista que acaba de cargar, estos no tienen ubicación guardada. ":"")+"Con 🗺️ Ver en Maps mira más o menos dónde queda por la dirección. Toque Guardar en cada uno: puede pegar la ubicación de Google Maps o, si está en la puerta, usar su GPS. Los que no tienen Caja no se pueden guardar.";
   $("#nlList").innerHTML=ids.map(i=>{ const s=r.stops[i];
-    return `<div class="allrow" style="cursor:default"><div class="allm"><b>#${s.n} ${esc(s.name||"(sin nombre)")}</b><small>${esc(s.address||"Sin dirección")}</small>${s.qr?`<small>Caja ${esc(s.qr)}</small>`:`<small style="color:#b91c1c">Sin Caja</small>`}</div>${s.qr?`<button class="nlbtn" data-nl="${i}">📍 Guardar</button>`:""}</div>`; }).join("");
+    return `<div class="allrow" style="cursor:default"><div class="allm"><b>#${s.n} ${esc(s.name||"(sin nombre)")}</b><small>${esc(s.address||"Sin dirección")}</small>${s.qr?`<small>Caja ${esc(s.qr)}</small>`:`<small style="color:#b91c1c">Sin Caja</small>`}</div><div class="nlbs"><a class="nlmap" href="https://www.google.com/maps/search/?api=1&query=${mapsQ(s)}" target="_blank" rel="noopener">🗺️ Ver en Maps</a>${s.qr?`<button class="nlbtn" data-nl="${i}">📍 Guardar</button>`:""}</div></div>`; }).join("");
   closeAll(); open("#vNoLoc");
 }
 document.querySelectorAll("#vNoLoc [data-close]").forEach(b=>b.addEventListener("click",()=>{ noLocFlow=false; }));
