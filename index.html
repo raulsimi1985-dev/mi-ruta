@@ -448,6 +448,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .repbox[hidden]{display:none}
 .repbox .rbi{font-size:26px}.repbox .rbt{flex:1;display:flex;flex-direction:column}.repbox .rbt b{font-size:15.5px}.repbox .rbt small{font-size:12px;opacity:.9}
 .repbox .rbg{background:#fff;color:#166534;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
+.rcbtn{border:0;background:#e0e7ff;color:#3730a3;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
 .repfr{display:flex;flex-direction:column;gap:6px}
@@ -1596,7 +1597,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v12dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v13dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2060,7 +2061,7 @@ function render(){
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
-      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${s.qr?`<button class="rcbtn" data-a="rcalle" data-i="${i}" title="Copiar la caja y abrir Ruta en Calle">🔁 Ruta en Calle</button>`:""}<button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
@@ -2081,6 +2082,7 @@ function onAct(e){
   if(a==="carta"){ if(window.abrirCarta) abrirCarta(s); else toast("Cargando la carta… intente otra vez"); return; }
   if(a==="rep"){ repStart(i); return; }
   if(a==="forms"){ openForms(s); return; }
+  if(a==="rcalle"){ rcAbrir(s); return; }
   if(a==="copy"){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
@@ -3033,6 +3035,9 @@ $("#btnForms").onclick=()=>openForms(null);
 $("#fmEdit").onclick=()=>{ $("#fmTxt").value=formsGet().map(([n,u])=>n+" | "+u).join("\n"); $("#fmEd").hidden=false; };
 $("#fmSave").onclick=()=>{ const F=[]; $("#fmTxt").value.split("\n").forEach(l=>{ const m=l.match(/https?:\/\/\S+/); if(!m) return; let n=l.replace(m[0],"").replace(/[|:]+\s*$/,"").replace(/\|/g,"").trim(); F.push([n||"Formulario",m[0]]); });
   try{ if(F.length) localStorage.setItem("mrd_forms",JSON.stringify(F)); else localStorage.removeItem("mrd_forms"); }catch(e){} toast("💾 Links guardados"); openForms(null); };
+/* 🔁 puente a la app del jefe: copia el número de la caja y abre Ruta en Calle para buscarla y marcarla */
+const RC_URL="https://claude.ai/artifact/9ikA6KUNLMzCPN5JdBVqwR";
+function rcAbrir(s){ const q=String(s.qr||"").trim(); copy(q).then(ok=>toast(ok?`Caja ${q} copiada · péguela en «Buscar caja»`:"Abra Ruta en Calle y busque la caja "+q)); setTimeout(()=>{ window.open(RC_URL,"_blank"); },350); }
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
