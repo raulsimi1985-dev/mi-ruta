@@ -455,6 +455,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .rcbar #rcGo{flex:1;border:0;border-radius:14px;background:#4338ca;color:#fff;font:inherit;font-size:15px;font-weight:700;padding:13px 12px;text-align:left}
 .rcbar #rcGo small{opacity:.8;font-weight:600;margin-left:4px}
 .rcbar #rcX{width:48px;border:0;border-radius:14px;background:#fff;font-size:18px}
+.expbtn{border:0;background:#ffedd5;color:#9a3412;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
 .repfr{display:flex;flex-direction:column;gap:6px}
@@ -1605,7 +1606,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2069,7 +2070,7 @@ function render(){
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
-      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="expbtn" data-a="expulsar" data-i="${i}" title="Abrir el formulario para expulsar/liberar baterías">🔋 Expulsar batería</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
@@ -2091,6 +2092,7 @@ function onAct(e){
   if(a==="rep"){ repStart(i); return; }
   if(a==="forms"){ openForms(s); return; }
   if(a==="rcalle"){ rcAbrir(s); return; }
+  if(a==="expulsar"){ expAbrir(s); return; }
   if(a==="copy"){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
@@ -3042,6 +3044,14 @@ function openForms(st){
   $("#fmEd").hidden=true; closeAll(); open("#vForms");
 }
 $("#btnForms").onclick=()=>openForms(null);
+/* 🔋 expulsar batería: abre el link de expulsar/liberar baterías (se guarda en 🔗 Links) con los datos del cliente copiados */
+function expLink(){ return formsGet().find(([n])=>/expuls|liberar|sacar bater/i.test(n)); }
+function expAbrir(s){
+  const L=expLink(), d=[s.name,s.address,s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
+  if(!L){ openForms(s); $("#fmTxt").value=formsGet().map(([n,u])=>n+" | "+u).join("\n")+"\n🔋 Expulsar batería | "; $("#fmEd").hidden=false; $("#fmSub").innerHTML="Falta el link para <b>expulsar batería</b>: péguelo al final del último renglón (después de la rayita) y toque Guardar. Los datos del cliente ya quedaron copiados."; setTimeout(()=>{ const t=$("#fmTxt"); t.focus(); t.setSelectionRange(t.value.length,t.value.length); },200); return; }
+  copy(d).then(ok=>toast(ok?"Datos de "+s.name+" copiados · abriendo Expulsar batería":"Abriendo Expulsar batería"));
+  const h=fmHref(L[1]); setTimeout(()=>{ if(h.startsWith("intent:")) location.href=h; else window.open(h,"_blank"); },300);
+}
 // abrir el formulario en una app escogida (Android): si no la tiene instalada, se abre en el navegador normal
 const FM_PKG={edge:"com.microsoft.emmx",brave:"com.brave.browser",chrome:"com.android.chrome"};
 function fmApp(){ try{ const v=localStorage.getItem("mrd_fmapp"); return v===null?"edge":v; }catch(e){ return "edge"; } }
