@@ -297,6 +297,11 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .allrow{display:flex;gap:8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .allrow:active{background:#f1f5f2}
 .allnav{display:flex;gap:5px;flex-shrink:0}
+.allnav .odcp{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;padding:0;font-family:inherit}
+.allnav .odcp small{font-size:9.5px;font-weight:700;color:var(--muted);margin-top:2px}
+.odhead{margin:16px 4px 6px;font-weight:800;font-size:15px;color:#6d28d9}.odhead small{background:#ede9fe;border-radius:99px;padding:1px 8px;margin-left:4px;font-size:12px}
+.odrow{display:flex;gap:8px;align-items:center;background:#fff;border:1px dashed #c4b5fd;border-radius:14px;padding:10px;margin:6px 0}
+.odt{flex:1;min-width:0;display:flex;flex-direction:column}.odt small{color:var(--muted);font-size:12.5px}
 .viaf{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
 .viaf label{display:flex;flex-direction:column;font-size:12px;font-weight:700;color:var(--muted);gap:3px}
 .viaf label{min-width:0}.viaf input,.viaf select{width:100%;box-sizing:border-box;min-width:0;font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink,#111)}
@@ -1605,7 +1610,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-d";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-e";
 }
 
 /* ---------- dup detection ---------- */
@@ -1943,7 +1948,7 @@ function render(){
   if(!idx.length){
     list.innerHTML = ui.filter==="pend" && !q && done===mine
       ? `<div class="empty"><h2>🎉 ¡Ruta terminada!</h2><p>Visitaste tus ${mine} paradas${given?` (${given} se pasaron a compañeros)`:""}.</p><button class="big" id="emptyRep">📤 Mandar resumen</button></div>`
-      : `<div class="empty"><p>${ui.filter==="notas"&&!q?"Ningún cliente de esta ruta tiene nota fija.":"No hay paradas aquí."}</p></div>`;
+      : `<div class="empty"><p>${ui.filter==="notas"&&!q?"Ningún cliente de esta ruta tiene nota fija.":(q?"Hoy no hay ningún cliente así.":"No hay paradas aquí.")}</p></div>`+(q?otrosHtml(q,r):"");
     const er=$("#emptyRep"); if(er) er.onclick=openReport;
     return;
   }
@@ -2052,10 +2057,10 @@ function render(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -2064,12 +2069,12 @@ function render(){
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("go w6 vfull","done","✓ Visitada")}`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
-      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
@@ -2077,8 +2082,18 @@ function render(){
       <div class="more${openMore.has(i)?" show":""}" data-m="${i}">${more}</div>
       ${warns.length?`<div class="fixbar"><span>¿Este cliente sobra o está mal?</span><button data-a="edit" data-i="${i}">✏️ Corregir</button><button class="del" data-a="del" data-i="${i}">🗑 Borrar</button></div>`:""}
     </div>`;
-  }).join("");
+  }).join("")+(q?otrosHtml(q,r):"");
 }
+/* 🔎 al buscar: también los clientes de otros días (por caja, nombre o dirección), con Maps y Waze */
+function otrosHtml(q,r){
+  q=q.replace(/^#/,""); if(q.length<2) return "";
+  const hoy=new Set(r.stops.map(x=>String(x.qr||"")).filter(Boolean));
+  const rows=allData().filter(x=>!(x.qr&&hoy.has(String(x.qr)))&&deacc((x.name+" "+x.address+" "+(x.qr||"")).toLowerCase()).includes(q)).slice(0,15);
+  if(!rows.length) return "";
+  return `<div class="odhead">📅 De otros días <small>${rows.length}${rows.length===15?"+":""}</small></div>`+rows.map(x=>`<div class="odrow"><div class="odt"><b>${esc(x.name)}</b><small>${esc(x.address)}${x.qr?" · Caja "+esc(x.qr):""}</small><div class="allc">${x.days.map(dayChip).join("")}</div></div><div class="allnav"><button class="odcp" data-odc="${esc(x.key)}">📋<small>Copiar</small></button><a href="${esc(gmapsUrl(x))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(x))}" target="_blank" rel="noopener">🚗<small>Waze</small></a></div></div>`).join("");
+}
+$("#list").addEventListener("click",e=>{ const b=e.target.closest("[data-odc]"); if(!b) return; const x=allData().find(z=>z.key===b.dataset.odc); if(!x) return;
+  copy([x.name,x.address,x.qr?"Código QR "+x.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: "+x.name:"No se pudo copiar")); });
 
 /* ---------- actions ---------- */
 const openMore=new Set();
