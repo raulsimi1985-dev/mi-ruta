@@ -193,6 +193,7 @@ select.search{appearance:auto}
 .tmpin.psel{box-shadow:0 0 0 4px #7c3aed,0 0 0 7px #fff,0 1px 6px #0008;z-index:3}
 .mapselbar{position:sticky;bottom:0;display:flex;gap:8px;padding:8px 0 calc(4px + env(safe-area-inset-bottom));background:var(--bg,#fff);z-index:5}
 .mapselbar[hidden]{display:none}
+.gleg{display:inline-flex;align-items:center;gap:5px;margin:2px 10px 2px 0;font-size:13.5px}.gleg i{width:13px;height:13px;border-radius:50%;display:inline-block}
 .mapselbar #mapSelGo{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:14px;background:#7c3aed;color:#fff;font:inherit;font-weight:800;font-size:15px;padding:12px 14px;text-align:left}
 .mapselbar #mapSelGo small{display:block;font-weight:600;opacity:.85;font-size:12px}
 .mapselbar #mapSelX{width:50px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:18px}.pinmark .pn{background:#fef3c7;color:#92400e;border:1.5px solid #fcd34d}
@@ -799,6 +800,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
     <button class="big alt" id="goCopy">Copiar</button>
     <a class="big" id="goWa" href="#" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">WhatsApp</a>
   </div>
+  <button class="big alt" id="goMap" style="margin-top:8px">🗺️ Ver en el mapa a quién le pasé cada uno</button>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1610,7 +1612,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -2678,6 +2680,7 @@ $("#giveGo").onclick=()=>{
   toast(`${list.length} pasado${list.length>1?"s":""} a ${to} (#${compressNums(list.map(x=>x.n))})`, ()=>{ prev.forEach(p=>Object.assign(r.stops[p.i],{status:p.status,at:p.at,to:p.to})); persist(cur); render(); });
 };
 let lastGive="", giveFromMap=false;
+$("#goMap").onclick=()=>{ closeAll(); ui.filter="given"; render(); openMapReal(); };
 $("#mapSelGo").onclick=()=>{ const L=mapSelList(), r=routes[cur]; if(!L.length) return; giveFromMap=true; openGive(L.map(i=>r.stops[i].n).join(", ")); };
 $("#mapSelX").onclick=()=>{ mapSel=new Set(); try{ tmDraw(); }catch(e){} mapSelBar(); $("#mapInfo").innerHTML=""; };
 $("#btnGive").onclick=()=>{ splitReturn=null; giveFromMap=false; openGive(""); };
@@ -2903,17 +2906,21 @@ function openMapReal(keepView){
   const r=routes[cur]; if(!r) return; setGeoFor(r); TM.kind="pend";
   $("#mapAllDays").style.display="block";
   const allMode=ui.filter==="all";   // en "Todas": todos los clientes del día, también los visitados y los pasados
-  $("#mapTitle").textContent=allMode?"Mapa de todos los clientes del día":"Mapa de pendientes";
+  const givenMode=ui.filter==="given"; // en "Pasadas": solo los pasados, con un color por compañero
+  $("#mapTitle").textContent=givenMode?"Mapa de clientes pasados":allMode?"Mapa de todos los clientes del día":"Mapa de pendientes";
   const ord=orderedIdx(r), pos={}; let k=0; ord.forEach(i=>{ if(r.stops[i].status==="pend") pos[i]=++k; });
   const where=s=>whereAny(s);
-  const want=s=>allMode||s.status==="pend"||s.status==="closed"||s.status==="notfound";
+  const want=s=>givenMode?s.status==="given":(allMode||s.status==="pend"||s.status==="closed"||s.status==="notfound");
+  const GCOL=["#2563eb","#ea580c","#9333ea","#0891b2","#db2777","#65a30d","#b45309"], gNames=[...new Set(r.stops.filter(x=>x.status==="given").map(x=>(x.to||"Sin nombre").trim()))], gCol=t=>GCOL[Math.max(0,gNames.indexOf((t||"Sin nombre").trim()))%GCOL.length];
   const items=r.stops.map((s,i)=>({s,i,ll:want(s)?where(s):null})).filter(x=>x.ll);
   const miss=r.stops.filter(want).length-items.length;
   const nov=st=>st==="closed"||st==="notfound";
-  TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?"#2563eb":(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?"👥":(r.order==="route"?pos[x.i]:x.s.n)}));
-  { const RL=routeLine(r); TM.line=RL.line; TM.lineI=RL.ids; TM.me=RL.me; } TM.road=null;
+  TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?gCol(x.s.to):(pos[x.i]===1?"#dc2626":(x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?(givenMode?x.s.n:"👥"):(r.order==="route"?pos[x.i]:x.s.n)}));
+  { const RL=routeLine(r); TM.line=givenMode?[]:RL.line; TM.lineI=givenMode?[]:RL.ids; TM.me=RL.me; } TM.road=null;
   const nxd=items.filter(x=>x.s.xdow!=null).length;
   $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
+  if(givenMode){ const cnt=t=>items.filter(x=>(x.s.to||"Sin nombre").trim()===t).length;
+    $("#mapSub").innerHTML=(gNames.length?gNames.map(t=>`<span class="gleg"><i style="background:${gCol(t)}"></i>${esc(t)}: <b>${cnt(t)}</b></span>`).join(""):"Todavía no ha pasado clientes hoy.")+(miss?` · ${miss} sin ubicar`:"")+`<br><small>El número es el del cliente. Toque uno para ver a quién se lo pasó.</small>`; }
   TM.planAt=TM.me?{lat:TM.me.lat,lng:TM.me.lng}:null;
   if(keepView){ tmDraw(); roadTrace(); return; }
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none";
@@ -3178,7 +3185,7 @@ function mapSelBar(){ const b=$("#mapSelBar"); if(!b) return; const L=mapSelList
   if(L.length) $("#mapSelT").innerHTML=`👥 Pasar ${L.length} cliente${L.length>1?"s":""} <small>#${compressNums(L.map(i=>r.stops[i].n))}</small>`; }
 function showPin(i){
   const r=routes[cur], s=r.stops[i];
-  const st=(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
+  const st=s.status==="given"?"👥 Pasado a "+(s.to||"compañero"):(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">📋 Caja ${esc(s.qr)}</span>`:""}<span class="chip cphint">Toque para copiar</span></div></div></div>
     ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
     ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pp${mapSelHas(i)?" on":""}" id="pinPass" data-i="${i}">${mapSelHas(i)?"✓ Escogido":"👥 Pasar"}</button><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
