@@ -1606,7 +1606,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -3045,7 +3045,7 @@ function openForms(st){
 }
 $("#btnForms").onclick=()=>openForms(null);
 /* 🔋 expulsar batería: abre el link de expulsar/liberar baterías (se guarda en 🔗 Links) con los datos del cliente copiados */
-function expLink(){ return formsGet().find(([n])=>/expuls|liberar|sacar bater/i.test(n)); }
+function expLink(){ return formsGet().find(([n])=>/expuls|liberar|sacar bater/i.test(n))||formsGet().find(([n])=>/formulario/i.test(n)); }
 function expAbrir(s){
   const L=expLink(), d=[s.name,s.address,s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
   if(!L){ openForms(s); $("#fmTxt").value=formsGet().map(([n,u])=>n+" | "+u).join("\n")+"\n🔋 Expulsar batería | "; $("#fmEd").hidden=false; $("#fmSub").innerHTML="Falta el link para <b>expulsar batería</b>: péguelo al final del último renglón (después de la rayita) y toque Guardar. Los datos del cliente ya quedaron copiados."; setTimeout(()=>{ const t=$("#fmTxt"); t.focus(); t.setSelectionRange(t.value.length,t.value.length); },200); return; }
