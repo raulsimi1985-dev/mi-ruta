@@ -448,7 +448,11 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .repbox[hidden]{display:none}
 .repbox .rbi{font-size:26px}.repbox .rbt{flex:1;display:flex;flex-direction:column}.repbox .rbt b{font-size:15.5px}.repbox .rbt small{font-size:12px;opacity:.9}
 .repbox .rbg{background:#fff;color:#166534;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
-.rcbtn{border:0;background:#e0e7ff;color:#3730a3;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
+.rcbar{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:45;display:flex;gap:6px;filter:drop-shadow(0 6px 14px #0005)}
+.rcbar[hidden]{display:none}
+.rcbar #rcGo{flex:1;border:0;border-radius:14px;background:#4338ca;color:#fff;font:inherit;font-size:15px;font-weight:700;padding:13px 12px;text-align:left}
+.rcbar #rcGo small{opacity:.8;font-weight:600;margin-left:4px}
+.rcbar #rcX{width:48px;border:0;border-radius:14px;background:#fff;font-size:18px}
 .repbtn{border:0;background:#dcfce7;color:#166534;border-radius:8px;padding:4px 9px;font:inherit;font-size:12.5px;font-weight:800}
 .repimg{width:100%;max-height:34vh;object-fit:contain;border-radius:12px;background:#111;margin:6px 0}
 .repfr{display:flex;flex-direction:column;gap:6px}
@@ -876,6 +880,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 <button id="repQBtn" class="repqbtn" hidden></button>
+<div id="rcBar" class="rcbar" hidden><button id="rcGo"></button><button id="rcX" aria-label="Cerrar">✕</button></div>
 <input type="file" id="stkFile" accept="image/*" capture="environment" hidden>
 <div class="veil" id="vStk"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🏷️ Stickers</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1597,7 +1602,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v13dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v13dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2044,10 +2049,10 @@ function render(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -2056,12 +2061,12 @@ function render(){
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("go w6 vfull","done","✓ Visitada")}`;
-      more=`<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
-      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${s.qr?`<button class="rcbtn" data-a="rcalle" data-i="${i}" title="Copiar la caja y abrir Ruta en Calle">🔁 Ruta en Calle</button>`:""}<button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
+      <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button><button class="cartaico" data-a="carta" data-i="${i}" title="Carta de retiro" aria-label="Carta de retiro">✉️${(window.cartaHecha&&cartaHecha(s.qr))?`<i>✓</i>`:""}</button>${chips.join("")}</div>
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
@@ -2096,6 +2101,7 @@ function onAct(e){
     setTimeout(()=>{ render(); showNext(); },50);
     toast(ST[a]+(n?" · Siguiente: #"+n.n+" "+n.name:""), ()=>{ s.status=prev.status; s.at=prev.at; persist(cur); render(); });
     decirMarca(s,a);
+    if(a==="done"&&s.qr) rcBarShow(s);
   }
   else if(a==="undo"){ s.status="pend"; s.at=null; delete s.to; persist(cur); render(); }
   else if(a==="note"){ openNote(i); }
@@ -3038,6 +3044,11 @@ $("#fmSave").onclick=()=>{ const F=[]; $("#fmTxt").value.split("\n").forEach(l=>
 /* 🔁 puente a la app del jefe: copia el número de la caja y abre Ruta en Calle para buscarla y marcarla */
 const RC_URL="https://claude.ai/artifact/9ikA6KUNLMzCPN5JdBVqwR";
 function rcAbrir(s){ const q=String(s.qr||"").trim(); copy(q).then(ok=>toast(ok?`Caja ${q} copiada · péguela en «Buscar caja»`:"Abra Ruta en Calle y busque la caja "+q)); setTimeout(()=>{ window.open(RC_URL,"_blank"); },350); }
+/* después de marcar Visitada: barra aparte (lejos de 📋 Caja) para pasarlo a Ruta en Calle */
+let rcLast=null, rcT=null;
+function rcBarShow(s){ rcLast={qr:s.qr,n:s.n,name:s.name}; $("#rcGo").innerHTML=`🔁 Marcar <b>#${esc(String(s.n||""))}</b> en Ruta en Calle <small>caja ${esc(String(s.qr))}</small>`; $("#rcBar").hidden=false; clearTimeout(rcT); rcT=setTimeout(()=>{ $("#rcBar").hidden=true; },90000); }
+$("#rcGo").onclick=()=>{ if(rcLast) rcAbrir(rcLast); $("#rcBar").hidden=true; };
+$("#rcX").onclick=()=>{ $("#rcBar").hidden=true; };
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
@@ -3323,7 +3334,7 @@ async function repShare(img,text,name){
   const a=document.createElement("a"); a.href=img; a.download=name; document.body.appendChild(a); a.click(); a.remove();
   toast("Texto copiado y foto guardada: péguelos en WhatsApp"); return true;
 }
-function repMarkVisit(s){ if(s.status==="pend"){ s.status="done"; s.at=Date.now(); try{ decirMarca(s,"done"); }catch(e){} } s.repAt=Date.now(); persist(repK); render(); try{ showNext(); }catch(e){} }
+function repMarkVisit(s){ if(s.status==="pend"){ s.status="done"; s.at=Date.now(); try{ decirMarca(s,"done"); }catch(e){} } if(s.qr) setTimeout(()=>rcBarShow(s),1500); s.repAt=Date.now(); persist(repK); render(); try{ showNext(); }catch(e){} }
 async function repSave(sendNow){
   if(repEditId){ const id=repEditId, text=$("#repTxt").value.trim(); const q=repQ(), it=q.find(x=>x.id===id); repEditId=null; repModo(false); if(!it){ closeAll(); return; }
     it.text=text; if(repImgData) await idbPut(id,{img:repImgData}).catch(()=>{}); repQSave(q); closeAll();
