@@ -439,6 +439,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .acts>.vfull{grid-column:span 2!important;height:54px!important;font-size:15.5px!important;color:#fff!important}
 /* 📸 reporte con foto */
 .tb{grid-template-columns:repeat(6,1fr)!important;gap:5px!important}
+.fmwith{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
+.fmwith select{flex:1;font:inherit;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:inherit}
 .fmrow{display:flex;align-items:center;gap:10px;padding:14px 12px;margin:6px 0;border:1px solid var(--line);border-radius:14px;background:#fff;text-decoration:none;color:inherit;font-weight:700;font-size:15px}
 .fmrow span{flex:1}.fmrow b{color:#1d4ed8;font-size:14px;white-space:nowrap}
 #btnRep{position:relative}
@@ -694,6 +696,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 <div class="veil" id="vForms"><div class="sheet" style="max-height:94vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔗 Links para llenar</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="fmSub"></p>
+  <div class="fmwith"><span>Abrir con:</span><select id="fmApp"><option value="edge">Microsoft Edge (lee en voz alta)</option><option value="brave">Brave</option><option value="chrome">Chrome</option><option value="">El navegador de siempre</option></select></div>
   <div id="fmList"></div>
   <button class="big alt" id="fmEdit" style="margin-top:10px">✏️ Agregar o cambiar links</button>
   <div id="fmEd" hidden style="margin-top:8px">
@@ -1602,7 +1605,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v13dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -3034,10 +3037,17 @@ function openForms(st){
   const F=formsGet();
   if(st){ copy([st.name,st.address,st.qr?"Código QR "+st.qr:""].filter(Boolean).join("\n")); $("#fmSub").innerHTML=`Ya copié los datos de <b>${esc(st.name||"")}</b>${st.qr?" (caja "+esc(st.qr)+")":""}: abra el formulario y péguelos.`; }
   else $("#fmSub").textContent="Toque el que necesite llenar. Si lo abre desde un cliente (Más → Formularios), le copio sus datos de una.";
-  $("#fmList").innerHTML=F.map(([n,u])=>`<a class="fmrow" href="${esc(u)}" target="_blank" rel="noopener"><span>${esc(n)}</span><b>Abrir ›</b></a>`).join("");
+  $("#fmApp").value=fmApp();
+  $("#fmList").innerHTML=F.map(([n,u])=>`<a class="fmrow" href="${esc(fmHref(u))}"${fmHref(u).startsWith("intent:")?"":' target="_blank"'} rel="noopener"><span>${esc(n)}</span><b>Abrir ›</b></a>`).join("");
   $("#fmEd").hidden=true; closeAll(); open("#vForms");
 }
 $("#btnForms").onclick=()=>openForms(null);
+// abrir el formulario en una app escogida (Android): si no la tiene instalada, se abre en el navegador normal
+const FM_PKG={edge:"com.microsoft.emmx",brave:"com.brave.browser",chrome:"com.android.chrome"};
+function fmApp(){ try{ const v=localStorage.getItem("mrd_fmapp"); return v===null?"edge":v; }catch(e){ return "edge"; } }
+function fmHref(u){ const k=fmApp(), pkg=FM_PKG[k]; if(!pkg||!/android/i.test(navigator.userAgent)) return u;
+  const m=u.match(/^https?:\/\/(.*)$/); if(!m) return u; return `intent://${m[1]}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(u)};end`; }
+$("#fmApp").addEventListener("change",()=>{ try{ localStorage.setItem("mrd_fmapp",$("#fmApp").value); }catch(e){} const F=formsGet(); $("#fmList").innerHTML=F.map(([n,u])=>`<a class="fmrow" href="${esc(fmHref(u))}"${fmHref(u).startsWith("intent:")?"":' target="_blank"'} rel="noopener"><span>${esc(n)}</span><b>Abrir ›</b></a>`).join(""); });
 $("#fmEdit").onclick=()=>{ $("#fmTxt").value=formsGet().map(([n,u])=>n+" | "+u).join("\n"); $("#fmEd").hidden=false; };
 $("#fmSave").onclick=()=>{ const F=[]; $("#fmTxt").value.split("\n").forEach(l=>{ const m=l.match(/https?:\/\/\S+/); if(!m) return; let n=l.replace(m[0],"").replace(/[|:]+\s*$/,"").replace(/\|/g,"").trim(); F.push([n||"Formulario",m[0]]); });
   try{ if(F.length) localStorage.setItem("mrd_forms",JSON.stringify(F)); else localStorage.removeItem("mrd_forms"); }catch(e){} toast("💾 Links guardados"); openForms(null); };
