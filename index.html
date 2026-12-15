@@ -415,6 +415,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .card.xdcard::before{background:#c026d3!important}
 .card.xdcard{background:#fdf8ff}
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
+.xdz{display:inline-block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 7px;background:#f1f5f9;color:#475569}.xdz.hoy{background:#dcfce7;color:#166534}.xdz.fz{background:#fef3c7;color:#92400e}
 .xdrow{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line)}
 .xdrow:last-child{border-bottom:0}
 .xdrow input{width:20px;height:20px;margin-top:2px;accent-color:#c026d3;flex-shrink:0}
@@ -678,6 +679,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div id="xdHave"></div>
   <div id="xdPick" style="display:none">
     <div class="btnrow" style="margin:4px 0 6px"><input class="search" id="xdNums" placeholder="Números, ej: 40 en adelante" style="margin:0"><button class="big alt" id="xdAll" style="padding:9px;flex:0 0 auto;width:auto">Todos</button></div>
+    <button class="big" id="xdZona" style="display:none;margin:0 0 8px;background:#16a34a;padding:11px"></button>
     <div id="xdList" class="xdlist"></div>
   </div>
   <button class="big" id="xdGo" style="background:#c026d3;display:none">Agregar a la ruta de hoy</button>
@@ -1617,7 +1619,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-d";
 }
 
 /* ---------- dup detection ---------- */
@@ -3915,6 +3917,22 @@ function xdSource(d){
   if(!t) t=Object.values(tpls).filter(x=>x.dow===d&&(x.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
   return t?t.stops.filter(x=>x.xdow==null):[];
 }
+/* 📍 de qué día es la zona de cada cliente (para la lista "fuera de zona", que viene revuelta):
+   se mira qué clientes de lunes a viernes le quedan más cerca */
+let xdZC=null;
+function xdRefs(){
+  if(xdZC&&xdZC.k===cur+"|"+Object.keys(routes).length) return xdZC.v;
+  try{ setGeoFor(routes[cur]); }catch(e){}
+  const refs=[];
+  [1,2,3,4,5].forEach(d=>{ const st=d===dowOf(cur)?routes[cur].stops.filter(x=>x.xdow==null):xdSource(d); st.forEach(x=>{ const L=llOf(x); if(L) refs.push({d,qr:String(x.qr||""),L}); }); });
+  xdZC={k:cur+"|"+Object.keys(routes).length,v:refs}; return refs;
+}
+function zonaDe(s){
+  const L=llOf(s); if(!L) return null; const q=String(s.qr||"");
+  const near=xdRefs().filter(r=>!q||r.qr!==q).map(r=>({d:r.d,m:hav(L.lat,L.lng,r.L.lat,r.L.lng)})).sort((a,b)=>a.m-b.m).slice(0,5).filter(x=>x.m<=1200);
+  if(!near.length) return null;
+  const v={}; near.forEach((x,i)=>v[x.d]=(v[x.d]||0)+(5-i)); return +Object.keys(v).sort((a,b)=>v[b]-v[a])[0];
+}
 function openXd(){
   const r=routes[cur]; if(!r){ toast("Primero abra la ruta de hoy"); return; }
   xdDay=null; xdSel.clear(); $("#xdNums").value=""; closeAll(); open("#vXd"); renderXd();
@@ -3928,10 +3946,15 @@ function renderXd(){
   $("#xdHave").innerHTML=Object.keys(by).length?`<div class="xdhave"><b>Ya tiene mezclados hoy:</b> `+Object.keys(by).map(d=>`<span>${DOW_FULL[d]} (${by[d].length}) <button data-xdrm="${d}">Quitar</button></span>`).join(" ")+`</div>`:"";
   if(xdDay==null){ $("#xdPick").style.display="none"; $("#xdGo").style.display="none"; return; }
   const inHoy=new Set(r.stops.map(s=>s.qr).filter(Boolean));
-  const list=xdSource(xdDay).slice().sort((a,b)=>a.n-b.n);
+  const dHoyZ=dowOf(cur), zon={}; xdSource(xdDay).forEach(s=>{ zon[s.qr||("n"+s.n)]=zonaDe(s); });
+  const list=xdSource(xdDay).slice().sort((a,b)=>((zon[b.qr||("n"+b.n)]===dHoyZ)-(zon[a.qr||("n"+a.n)]===dHoyZ))||a.n-b.n);
+  const deHoy=list.filter(s=>zon[s.qr||("n"+s.n)]===dHoyZ&&!(s.qr&&inHoy.has(s.qr)));
+  $("#xdZona").style.display=deHoy.length?"block":"none";
+  $("#xdZona").textContent=`✅ Escoger los ${deHoy.length} que quedan en la zona de hoy (${DOW_FULL[dHoyZ]})`;
+  $("#xdZona").onclick=()=>{ deHoy.forEach(s=>xdSel.add(s.qr||("n"+s.n))); renderXd(); };
   $("#xdPick").style.display="block";
   $("#xdList").innerHTML=list.map(s=>{ const ya=s.qr&&inHoy.has(s.qr); const k=s.qr||("n"+s.n);
-    return `<label class="xdrow${ya?" ya":""}"><input type="checkbox" data-xk="${esc(k)}"${ya?" disabled":""}${xdSel.has(k)?" checked":""}><span><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${ya?" · ya está en la ruta de hoy":""}</small></span></label>`; }).join("");
+    return `<label class="xdrow${ya?" ya":""}"><input type="checkbox" data-xk="${esc(k)}"${ya?" disabled":""}${xdSel.has(k)?" checked":""}><span><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${ya?" · ya está en la ruta de hoy":""}</small>${(z=>z==null?`<i class="xdz fz">🌐 fuera de zona</i>`:`<i class="xdz${z===dHoyZ?" hoy":""}">📍 zona del ${DOW_FULL[z]}</i>`)(zon[k])}</span></label>`; }).join("");
   const n=xdSel.size; $("#xdGo").style.display="block"; $("#xdGo").textContent=n?`Agregar ${n} cliente${n>1?"s":""} del ${DOW_FULL[xdDay]} a hoy`:"Escoja los clientes";
   $("#xdGo").disabled=!n;
 }
