@@ -78,6 +78,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .scanbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .scanbox .name{font-size:18px}
 .scanraw{font:13px ui-monospace,monospace;background:#f4f6f5;border-radius:9px;padding:8px;word-break:break-all;margin-top:8px}
+.finwarn{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:14px;padding:12px;font-size:16px;margin-top:8px}
 .rvreset{border:2px solid #fca5a5;background:#fff5f5;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .rvrb{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .rvrb button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-weight:800;font-size:14.5px}
@@ -739,6 +740,15 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div id="fzList"></div>
   <button class="big" id="fzMix" style="display:none;margin-top:10px;background:#0e7490"></button>
   <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
+</div></div>
+<div class="veil" id="vFin"><div class="sheet" style="text-align:center">
+  <div style="font-size:54px;line-height:1">🏁</div>
+  <h2 style="margin:6px 0">¡Terminó la ruta!</h2>
+  <p class="sub" id="finSub" style="font-size:15px"></p>
+  <div class="finwarn">⚠️ No olvide enviar el <b>reporte final</b></div>
+  <button class="big" id="finRep" style="margin-top:10px;background:#16a34a">📤 Enviar reporte final</button>
+  <button class="big" id="finQ" style="display:none;margin-top:8px;background:#0e7490"></button>
+  <button class="big alt" id="finLater" style="margin-top:8px">Recordarme en 20 minutos</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1641,7 +1651,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-g";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-h";
 }
 
 /* ---------- dup detection ---------- */
@@ -1936,7 +1946,8 @@ function navUrl(s){
     : "https://waze.com/ul?q="+mapsQ(s)+"&navigate=yes";
 }
 const ST={done:"✓ Visitada", closed:"⚠️ Reportado con novedad", notfound:"⚠️ Reportado con novedad"};
-function render(){
+function render(){ try{ setTimeout(finCheck,0); }catch(e){} return render0(); }
+function render0(){
   pickCurrent(); saveUI();
   const r=cur?routes[cur]:null; setGeoFor(r);
   const list=$("#list");
@@ -1980,7 +1991,7 @@ function render(){
     list.innerHTML = ui.filter==="pend" && !q && done===mine
       ? `<div class="empty"><h2>🎉 ¡Ruta terminada!</h2><p>Visitaste tus ${mine} paradas${given?` (${given} se pasaron a compañeros)`:""}.</p><button class="big" id="emptyRep">📤 Mandar resumen</button></div>`
       : `<div class="empty"><p>${ui.filter==="notas"&&!q?"Ningún cliente de esta ruta tiene nota fija.":(q?"Hoy no hay ningún cliente así.":"No hay paradas aquí.")}</p></div>`+(q?otrosHtml(q,r):"");
-    const er=$("#emptyRep"); if(er) er.onclick=openReport;
+    const er=$("#emptyRep"); if(er) er.onclick=()=>{ finSent(); openReport(); };
     return;
   }
   // en Ruta corta: cuánto hay desde el punto anterior (para ver dónde cree la app que queda cada cliente)
@@ -2651,7 +2662,7 @@ function updReport(){ const t=buildReport(), n=jefeNum().replace(/\D/g,""), num=
 $("#repJefe").value=jefeNum();
 $("#repJefe").oninput=e=>{ try{ localStorage.setItem("mrd_jefe",e.target.value.trim()); }catch(x){} updReport(); };
 function openReport(){ updReport(); open("#vReport"); }
-$("#btnReport").onclick=openReport;
+$("#btnReport").onclick=()=>{ finSent(); openReport(); };
 $("#repDone").onchange=updReport; $("#repPend").onchange=updReport;
 $("#repCopy").onclick=()=>copy($("#repText").textContent).then(ok=>toast(ok?"Resumen copiado":"No se pudo copiar"));
 
@@ -3126,6 +3137,27 @@ let rcLast=null, rcT=null;
 function rcBarShow(s){ rcLast={qr:s.qr,n:s.n,name:s.name}; $("#rcGo").innerHTML=`🔁 Marcar <b>#${esc(String(s.n||""))}</b> en Ruta en Calle <small>caja ${esc(String(s.qr))}</small>`; $("#rcBar").hidden=false; clearTimeout(rcT); rcT=setTimeout(()=>{ $("#rcBar").hidden=true; },90000); }
 $("#rcGo").onclick=()=>{ if(rcLast) rcAbrir(rcLast); $("#rcBar").hidden=true; };
 $("#rcX").onclick=()=>{ $("#rcBar").hidden=true; };
+/* 🏁 al terminar la ruta: aviso para enviar el reporte final (y los reportes con foto que falten) */
+let finT=null;
+function finKey(k){ return "mrd_fin_"+k; }
+function finSent(){ try{ localStorage.setItem(finKey(cur),"sent"); }catch(e){} clearTimeout(finT); }
+function finCheck(){
+  try{ const k=cur, r=routes[k]; if(!r||k!==todayKey()||!r.stops.length) return;
+    const pend=r.stops.filter(s=>s.status==="pend").length, mine=r.stops.filter(s=>s.status!=="given").length; if(pend||!mine) return;
+    const st=localStorage.getItem(finKey(k)); if(st==="sent"||st==="shown") return;
+    localStorage.setItem(finKey(k),"shown"); setTimeout(finShow,900);
+  }catch(e){}
+}
+function finShow(){
+  const r=routes[cur]; if(!r) return; const done=r.stops.filter(s=>s.status==="done").length, nov=r.stops.filter(s=>s.status==="closed"||s.status==="notfound").length, given=r.stops.filter(s=>s.status==="given").length;
+  $("#finSub").innerHTML=`${done} visitada${done!==1?"s":""}${nov?` · ${nov} con novedad`:""}${given?` · ${given} pasada${given!==1?"s":""} a compañeros`:""}.`;
+  const nq=repQ().filter(x=>!x.sent).length; $("#finQ").style.display=nq?"block":"none"; $("#finQ").textContent=`📸 También tiene ${nq} reporte${nq!==1?"s":""} con foto por enviar`;
+  closeAll(); open("#vFin"); try{ navigator.vibrate&&navigator.vibrate([200,100,200,100,400]); }catch(e){}
+  try{ if(document.hidden&&window.Notification&&Notification.permission==="granted") new Notification("🏁 ¡Terminó la ruta!",{body:"No olvide enviar el reporte final",tag:"mrd-fin"}); }catch(e){}
+}
+$("#finRep").onclick=()=>{ finSent(); closeAll(); openReport(); };
+$("#finQ").onclick=()=>{ openRepQ(); };
+$("#finLater").onclick=()=>{ closeAll(); toast("⏰ Le recuerdo en 20 minutos"); clearTimeout(finT); finT=setTimeout(()=>{ try{ if(localStorage.getItem(finKey(cur))!=="sent") finShow(); }catch(e){} },20*60000); };
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
