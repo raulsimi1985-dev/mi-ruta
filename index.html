@@ -683,7 +683,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📅 Clientes de otro día</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="xdSub"></p>
   <button class="big" id="xdFz" style="display:none;margin:0 0 8px;background:#0e7490;padding:11px"></button>
-  <button class="big" id="xdFzS" style="display:none;margin:0 0 8px;background:#b45309;padding:11px"></button>
   <div class="alldays" id="xdDays"></div>
   <div id="xdHave"></div>
   <div id="xdPick" style="display:none">
@@ -739,7 +738,6 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="alldays" id="fzTabs"></div>
   <div id="fzList"></div>
   <button class="big" id="fzMix" style="display:none;margin-top:10px;background:#0e7490"></button>
-  <button class="big" id="fzRuta" style="display:none;margin-top:8px;background:#b45309"></button>
   <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
@@ -1643,7 +1641,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-e";
 }
 
 /* ---------- dup detection ---------- */
@@ -3972,8 +3970,6 @@ function renderFz(){
   const rows=S.map((s,i)=>({s,i,e:eff[i]})).filter(x=>fzTab==="all"||String(x.e)===fzTab);
   $("#fzList").innerHTML=rows.map(({s,i,e})=>`<div class="fzrow"><div class="fzt"><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${s.qr?" · Caja "+esc(s.qr):""}</small></div><div class="fzd">${FZ_D.map(d=>`<button data-fzi="${i}" data-fzd="${d}" class="${e===d?(s.fzd!=null?"on":"sug"):""}">${FZ_LBL[d].replace("🌐 ","")}</button>`).join("")}</div></div>`).join("")||`<div class="empty"><p>No hay clientes aquí.</p></div>`;
   const nHoy=hoy>=1&&hoy<=5?fzParaHoy().length:0;
-  const nSolo=fzSolo().length;
-  $("#fzRuta").style.display=nSolo?"block":"none"; $("#fzRuta").textContent=routes[todayKey()]?(nSolo===1?`🧭 Meter a hoy el que es solo de fuera de zona`:`🧭 Meter a hoy los ${nSolo} que son solo de fuera de zona`):`🧭 Armar la ruta de hoy con los ${nSolo} de fuera de zona`;
   $("#fzMix").style.display=nHoy?"block":"none"; $("#fzMix").textContent=`➕ Meter a hoy los ${nHoy} de fuera de zona del ${DOW_FULL[hoy]||""}`;
 }
 $("#fzTabs").addEventListener("click",e=>{ const b=e.target.closest("[data-fzt]"); if(!b) return; fzTab=b.dataset.fzt; renderFz(); });
@@ -3983,15 +3979,6 @@ function fzParaHoy(){ const r=routes[cur]; if(!r) return []; const d=dowOf(cur),
 function fzMezclar(){ const r=routes[cur]; const L=fzParaHoy(); if(!r||!L.length) return;
   r.stops=r.stops.concat(L.map(s=>Object.assign(freshStop(s),{xdow:7}))); ordCache={k:null,v:null}; if(r.order!=="route") r.order="route"; persist(cur);
   closeAll(); render(); try{ showNext(); }catch(e){} toast(`🌐 Se metieron ${L.length} de fuera de zona del ${DOW_FULL[dowOf(cur)]} · quedan en la ruta corta`); }
-// los que son de fuera de zona de verdad (sin día): se hacen como ruta propia
-function fzSolo(){ const r=routes[todayKey()], inHoy=new Set(r?r.stops.map(s=>String(s.qr||"")).filter(Boolean):[]);
-  return (fz.stops||[]).filter(s=>fzEff(s)===0&&!(s.qr&&inHoy.has(String(s.qr)))); }
-function fzRuta(){ const L=fzSolo(); if(!L.length) return; const k=todayKey(), r=routes[k];
-  if(r){ r.stops=r.stops.concat(L.map(s=>Object.assign(freshStop(s),{xdow:7}))); if(r.order!=="route") r.order="route"; }
-  else routes[k]={date:k,zone:"Fuera de zona",stops:L.map(freshStop),order:"route",updated:Date.now()};
-  cur=k; ui.filter="pend"; ordCache={k:null,v:null}; persist(k); closeAll(); render(); try{ showNext(); }catch(e){}
-  toast(`🧭 ${r?"Se metieron":"Ruta de hoy armada con"} ${L.length} de fuera de zona`); }
-$("#fzRuta").onclick=fzRuta; $("#xdFzS").onclick=fzRuta;
 $("#fzMix").onclick=fzMezclar; $("#xdFz").onclick=fzMezclar;
 $("#histFz").onclick=openFz;
 $("#impFz").addEventListener("change",()=>{ const on=$("#impFz").checked; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; });
@@ -4029,8 +4016,7 @@ function openXd(){
 }
 function renderXd(){
   const r=routes[cur], dHoy=dowOf(cur);
-  { const n=dHoy>=1&&dHoy<=5?fzParaHoy().length:0; $("#xdFz").style.display=n?"block":"none"; $("#xdFz").textContent=`🌐 Meter los ${n} de fuera de zona del ${DOW_FULL[dHoy]}`;
-    const ns=cur===todayKey()?fzSolo().length:0; $("#xdFzS").style.display=ns?"block":"none"; $("#xdFzS").textContent=(ns===1?`🧭 Meter el que es solo de fuera de zona`:`🧭 Meter los ${ns} que son solo de fuera de zona`); }
+  { const n=dHoy>=1&&dHoy<=5?fzParaHoy().length:0; $("#xdFz").style.display=n?"block":"none"; $("#xdFz").textContent=`🌐 Meter los ${n} de fuera de zona del ${DOW_FULL[dHoy]}`; }
   $("#xdSub").textContent=`Escoja el día y los clientes que va a hacer hoy (${DOW_FULL[dHoy]}). Le salen en la lista y en la ruta corta, marcados con el día al que pertenecen.`;
   const days=[1,2,3,4,5,6,0].filter(d=>d!==dHoy).map(d=>({d,n:xdSource(d).length})).filter(x=>x.n);
   $("#xdDays").innerHTML=days.length?days.map(x=>`<button data-xd="${x.d}" class="${xdDay===x.d?"on":""}" style="--dc:#c026d3">${DOW_FULL[x.d].replace(/^./,c=>c.toUpperCase())}${xdRoute(x.d)?` <small>${dateLabel(xdRoute(x.d).date).replace(/^\S+\s/,"").replace(/\s\d{4}$/,"")}</small>`:""} <b>${x.n}</b></button>`).join(""):`<p class="sub">No hay listas guardadas de otros días. Pegue primero la lista de ese día.</p>`;
