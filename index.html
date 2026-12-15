@@ -415,6 +415,11 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .card.xdcard::before{background:#c026d3!important}
 .card.xdcard{background:#fdf8ff}
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
+.fzchk{background:#ecfeff;border:1px solid #a5f3fc;border-radius:12px;padding:9px 10px}
+.fzrow{display:flex;flex-direction:column;gap:6px;padding:9px 0;border-bottom:1px solid var(--line)}
+.fzt{display:flex;flex-direction:column}.fzt small{color:var(--muted);font-size:12.5px}
+.fzd{display:flex;gap:5px}.fzd button{flex:1;height:36px;border-radius:9px;border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;font-weight:800;color:#475569;padding:0}
+.fzd button.on{background:#0e7490;border-color:#0e7490;color:#fff}.fzd button.sug{background:#ecfeff;border:1.5px dashed #0e7490;color:#0e7490}
 .xdz{display:inline-block;margin-top:3px;font-style:normal;font-size:11.5px;font-weight:800;border-radius:7px;padding:2px 7px;background:#f1f5f9;color:#475569}.xdz.hoy{background:#dcfce7;color:#166534}.xdz.fz{background:#fef3c7;color:#92400e}
 .xdrow{display:flex;gap:10px;align-items:flex-start;padding:8px 2px;border-bottom:1px solid var(--line)}
 .xdrow:last-child{border-bottom:0}
@@ -609,7 +614,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="openAdd" style="margin:4px 0 10px;padding:11px">✍️ Agregar o corregir un cliente a mano</button>
   <p class="sub">En "Ruta en calle" toca <b>Seleccionar todo → Copiar</b> y pégalo aquí tal cual, sin arreglar nada: se ignoran encabezados, botones y mensajes, y se toma solo el nombre, la dirección y la caja de cada cliente (más horarios y baterías). También sirve la lista simple con "código QR".</p>
   <textarea id="impText" placeholder="9/11/26&#10;Donde Beto el original, Carrera 58, 130-16, código QR 95768&#10;…"></textarea>
-  <label for="impDate">Fecha de la ruta</label>
+  <label class="chk fzchk"><input type="checkbox" id="impFz"><span>🌐 Es la lista de <b>Fuera de zona</b> (no es de un día)</span></label>
+  <label for="impDate" id="impDateL">Fecha de la ruta</label>
   <input type="date" id="impDate">
   <div class="preview" id="impPrev"></div>
   <div class="btnrow">
@@ -663,6 +669,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
   <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
   <button class="big" id="histXd" style="background:#c026d3">📅 Mezclar clientes de otro día</button>
+  <button class="big alt" id="histFz" style="margin-top:8px">🌐 Lista de fuera de zona (separar por día)</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
   <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
@@ -675,6 +682,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 <div class="veil" id="vXd"><div class="sheet" style="max-height:94vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📅 Clientes de otro día</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="xdSub"></p>
+  <button class="big" id="xdFz" style="display:none;margin:0 0 8px;background:#0e7490;padding:11px"></button>
   <div class="alldays" id="xdDays"></div>
   <div id="xdHave"></div>
   <div id="xdPick" style="display:none">
@@ -717,6 +725,20 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
     <textarea id="fmTxt" rows="7" style="width:100%;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px"></textarea>
     <button class="big" id="fmSave" style="margin-top:6px">💾 Guardar links</button>
   </div>
+</div></div>
+<div class="veil" id="vFzRev"><div class="sheet" style="max-height:94vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🌐 Revisar fuera de zona</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="fzrSub"></p>
+  <div id="fzrBody"></div>
+  <div class="btnrow" style="margin-top:10px"><button class="big alt" data-close>Cancelar</button><button class="big" id="fzrGo" style="background:#0e7490">Guardar</button></div>
+</div></div>
+<div class="veil" id="vFz"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🌐 Fuera de zona</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="fzSub"></p>
+  <div class="alldays" id="fzTabs"></div>
+  <div id="fzList"></div>
+  <button class="big" id="fzMix" style="display:none;margin-top:10px;background:#0e7490"></button>
+  <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1619,7 +1641,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-d";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-e";
 }
 
 /* ---------- dup detection ---------- */
@@ -2359,6 +2381,7 @@ let imp=null;
 $("#impGo").onclick=()=>{
   const p=parseList($("#impText").value); const date=$("#impDate").value||p.date||todayKey();
   if(!p.stops.length){ toast("No encontré clientes en el texto. Revisa que copiaste la lista completa."); return; }
+  if($("#impFz").checked){ fzImport(p); return; }
   const key=tplKeyFor(p.zone,date), old=tpls[key], route=routes[date];
   // con qué comparar: la ruta de ese día, la ruta guardada de esa zona, o la de ese mismo día de la semana: la que más se parezca
   const resetMode=!!(window.__rvReset&&route&&route.stops.length); window.__rvReset=false;
@@ -3003,7 +3026,7 @@ $("#zOut").onclick=()=>{ mapZ=Math.max(1,mapZ-0.5); applyZoom(); };
 function bakData(noTrk){
   // también: recorridos del GPS (últimas 3 semanas), puntos en la calle de cada cliente y el celular del jefe
   const trk={}; try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); if(!noTrk) Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ try{ trk[k.slice(8)]=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){} }); }catch(e){}
-  return JSON.stringify({app:"mi-ruta-del-dia",v:2,at:Date.now(),routes,tpls,fixed,roadpt:ROADPT,trk,jefe:jefeNum()});
+  return JSON.stringify({app:"mi-ruta-del-dia",v:2,at:Date.now(),routes,tpls,fixed,roadpt:ROADPT,trk,jefe:jefeNum(),fz:(typeof fz!=="undefined"?fz:null)});
 }
 /* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
 const ALL_ORD=[1,2,3,4,5,6,0], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#15803d","#475569"];
@@ -3186,6 +3209,7 @@ $("#bakIn").onclick=()=>{
   let n=0;
   Object.entries(d.routes||{}).forEach(([k,v])=>{ if(!routes[k]||(v.updated||0)>(routes[k].updated||0)||!routes[k].stops.length){ routes[k]=v; n++; } });
   Object.entries(d.tpls||{}).forEach(([k,v])=>{ if(!tpls[k]||(v.updated||0)>(tpls[k].updated||0)){ tpls[k]=v; n++; } });
+  if(d.fz&&d.fz.stops&&d.fz.stops.length&&(!fz.stops.length||(d.fz.updated||0)>(fz.updated||0))){ fz=d.fz; fzSave(); }
   if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
   if(d.roadpt){ ROADPT=Object.assign({},d.roadpt,ROADPT); try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
   if(d.trk) Object.entries(d.trk).forEach(([day,a])=>{ try{ const k="mrd_trk_"+day, old=JSON.parse(localStorage.getItem(k)||"[]"); if(Array.isArray(a)&&a.length>old.length){ localStorage.setItem(k,JSON.stringify(a)); if(trkKey===k) trkMem=a.slice(); } }catch(e){} });
@@ -3905,6 +3929,59 @@ function peliEnd(){
   const pp=$("#pePop"); pp.innerHTML=`🏁 <b>${vis} visitados</b>${cer?` · ${cer} con novedad`:""} · ${(D.km/1000).toFixed(1)} km · ${Math.floor(mins/60)} h ${mins%60} min<br><small>de ${hhmmS(pts[0].t)} a ${hhmmS(pts[pts.length-1].t)}</small>`;
   pp.classList.remove("show"); void pp.offsetWidth; pp.classList.add("show","fin");
 }
+/* ================= 🌐 FUERA DE ZONA (lista aparte, cada cliente señalado con su día) ================= */
+DOW_FULL[7]="fuera de zona";
+const FZ_KEY="mrd_fz_v1";
+let fz=(()=>{ try{ return JSON.parse(localStorage.getItem(FZ_KEY)||"null")||{stops:[]}; }catch(e){ return {stops:[]}; } })();
+function fzSave(){ fz.updated=Date.now(); try{ localStorage.setItem(FZ_KEY,JSON.stringify(fz)); }catch(e){} }
+const FZ_D=[1,2,3,4,5,0], FZ_LBL={1:"Lun",2:"Mar",3:"Mié",4:"Jue",5:"Vie",0:"🌐 FZ"};
+function fzEff(s){ if(s.fzd!=null) return s.fzd; const z=(()=>{ try{ return zonaDe(s); }catch(e){ return null; } })(); return (z>=1&&z<=5)?z:0; }
+let fzImp=null;
+function fzImport(p){
+  const base=fz.stops||[];
+  if(!base.length){ fz.stops=p.stops.map(s=>Object.assign(pickInfo(s),{})); fzSave(); closeAll(); toast(`🌐 Guardados ${fz.stops.length} clientes de fuera de zona`); openFz(); return; }
+  const {m}=matchLists(base,p.stops), d=diffLists(base,p.stops);
+  fzImp={p,m,d};
+  $("#fzrSub").innerHTML=`${p.stops.length} clientes en la lista pegada · tenía ${base.length}. Escoja qué hago:`;
+  const H=[];
+  if(d.added.length) H.push(`<div class="chg"><b>🆕 Nuevos (${d.added.length})</b>`+d.added.map((s,k)=>`<label class="chk"><input type="checkbox" data-fa="${k}" checked><span>#${s.n} ${esc(s.name)} – ${esc(s.address||"")}</span></label>`).join("")+`</div>`);
+  if(d.removed.length) H.push(`<div class="chg"><b>❌ Ya no vienen (${d.removed.length})</b> — marcados se borran de fuera de zona`+d.removed.map((o,k)=>`<label class="chk"><input type="checkbox" data-fr="${k}" checked><span>#${o.n} ${esc(o.name)} – ${esc(o.address||"")}</span></label>`).join("")+`</div>`);
+  const ch=[...d.renamed.map(x=>`#${x.s.n}: ${esc(x.old)} → <b>${esc(x.s.name)}</b>`),...d.addr.map(x=>`#${x.s.n} ${esc(x.s.name)}: ${esc(x.old||"-")} → <b>${esc(x.s.address)}</b>`),...d.renum.map(x=>`${esc(x.s.name)}: #${x.old} → <b>#${x.s.n}</b>`)];
+  if(ch.length) H.push(`<div class="chg"><b>✏️ Cambiados (${ch.length})</b> — se actualizan<br>`+ch.join("<br>")+`</div>`);
+  if(!H.length) H.push(`<div class="chg">✓ Sin cambios: la lista de fuera de zona está igual.</div>`);
+  $("#fzrBody").innerHTML=H.join(""); closeAll(); open("#vFzRev");
+}
+$("#fzrGo").onclick=()=>{
+  if(!fzImp) return; const {p,m,d}=fzImp;
+  const noAdd=new Set(d.added.filter((s,k)=>!$(`[data-fa="${k}"]`).checked));
+  const keep=d.removed.filter((o,k)=>!$(`[data-fr="${k}"]`).checked);
+  const out=[];
+  p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=pickInfo(s); if(o&&o.fzd!=null) x.fzd=o.fzd; out.push(x); });
+  keep.forEach(o=>out.push(o));
+  out.sort((a,b)=>(a.n||0)-(b.n||0)); fz.stops=out; fzSave(); fzImp=null; closeAll();
+  toast(`🌐 Fuera de zona guardada: ${out.length} clientes`); openFz();
+};
+let fzTab="all";
+function openFz(){ closeAll(); open("#vFz"); renderFz(); }
+function renderFz(){
+  const S=fz.stops||[], eff=S.map(fzEff), cnt=d=>eff.filter(x=>x===d).length, hoy=cur?dowOf(cur):null;
+  $("#fzSub").innerHTML=S.length?`${S.length} clientes. Toque el día de cada uno para señalarlo; los que no ha tocado salen con el día sugerido por cercanía (borde punteado).`:`Todavía no tiene la lista. Toque <b>＋ Lista</b>, pegue la de fuera de zona y marque <b>🌐 Es la lista de Fuera de zona</b>.`;
+  $("#fzTabs").innerHTML=[["all","Todos",S.length],...FZ_D.map(d=>[String(d),FZ_LBL[d],cnt(d)])].map(([k,l,n])=>`<button data-fzt="${k}" class="${fzTab===k?"on":""}" style="--dc:#0e7490">${l} <b>${n}</b></button>`).join("");
+  const rows=S.map((s,i)=>({s,i,e:eff[i]})).filter(x=>fzTab==="all"||String(x.e)===fzTab);
+  $("#fzList").innerHTML=rows.map(({s,i,e})=>`<div class="fzrow"><div class="fzt"><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${s.qr?" · Caja "+esc(s.qr):""}</small></div><div class="fzd">${FZ_D.map(d=>`<button data-fzi="${i}" data-fzd="${d}" class="${e===d?(s.fzd!=null?"on":"sug"):""}">${FZ_LBL[d].replace("🌐 ","")}</button>`).join("")}</div></div>`).join("")||`<div class="empty"><p>No hay clientes aquí.</p></div>`;
+  const nHoy=hoy>=1&&hoy<=5?fzParaHoy().length:0;
+  $("#fzMix").style.display=nHoy?"block":"none"; $("#fzMix").textContent=`➕ Meter a hoy los ${nHoy} de fuera de zona del ${DOW_FULL[hoy]||""}`;
+}
+$("#fzTabs").addEventListener("click",e=>{ const b=e.target.closest("[data-fzt]"); if(!b) return; fzTab=b.dataset.fzt; renderFz(); });
+$("#fzList").addEventListener("click",e=>{ const b=e.target.closest("[data-fzd]"); if(!b) return; const s=fz.stops[+b.dataset.fzi]; if(!s) return; s.fzd=+b.dataset.fzd; fzSave(); renderFz(); });
+function fzParaHoy(){ const r=routes[cur]; if(!r) return []; const d=dowOf(cur), inHoy=new Set(r.stops.map(s=>String(s.qr||"")).filter(Boolean));
+  return (fz.stops||[]).filter(s=>fzEff(s)===d&&!(s.qr&&inHoy.has(String(s.qr)))); }
+function fzMezclar(){ const r=routes[cur]; const L=fzParaHoy(); if(!r||!L.length) return;
+  r.stops=r.stops.concat(L.map(s=>Object.assign(freshStop(s),{xdow:7}))); ordCache={k:null,v:null}; if(r.order!=="route") r.order="route"; persist(cur);
+  closeAll(); render(); try{ showNext(); }catch(e){} toast(`🌐 Se metieron ${L.length} de fuera de zona del ${DOW_FULL[dowOf(cur)]} · quedan en la ruta corta`); }
+$("#fzMix").onclick=fzMezclar; $("#xdFz").onclick=fzMezclar;
+$("#histFz").onclick=openFz;
+$("#impFz").addEventListener("change",()=>{ const on=$("#impFz").checked; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; });
 /* ================= 📅 MEZCLAR CLIENTES DE OTRO DÍA ================= */
 let xdDay=null, xdSel=new Set();
 function xdRoute(d){
@@ -3939,6 +4016,7 @@ function openXd(){
 }
 function renderXd(){
   const r=routes[cur], dHoy=dowOf(cur);
+  { const n=dHoy>=1&&dHoy<=5?fzParaHoy().length:0; $("#xdFz").style.display=n?"block":"none"; $("#xdFz").textContent=`🌐 Meter los ${n} de fuera de zona del ${DOW_FULL[dHoy]}`; }
   $("#xdSub").textContent=`Escoja el día y los clientes que va a hacer hoy (${DOW_FULL[dHoy]}). Le salen en la lista y en la ruta corta, marcados con el día al que pertenecen.`;
   const days=[1,2,3,4,5,6,0].filter(d=>d!==dHoy).map(d=>({d,n:xdSource(d).length})).filter(x=>x.n);
   $("#xdDays").innerHTML=days.length?days.map(x=>`<button data-xd="${x.d}" class="${xdDay===x.d?"on":""}" style="--dc:#c026d3">${DOW_FULL[x.d].replace(/^./,c=>c.toUpperCase())}${xdRoute(x.d)?` <small>${dateLabel(xdRoute(x.d).date).replace(/^\S+\s/,"").replace(/\s\d{4}$/,"")}</small>`:""} <b>${x.n}</b></button>`).join(""):`<p class="sub">No hay listas guardadas de otros días. Pegue primero la lista de ese día.</p>`;
