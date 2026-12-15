@@ -1641,7 +1641,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-g";
 }
 
 /* ---------- dup detection ---------- */
@@ -3979,7 +3979,13 @@ function fzParaHoy(){ const r=routes[cur]; if(!r) return []; const d=dowOf(cur),
 function fzMezclar(){ const r=routes[cur]; const L=fzParaHoy(); if(!r||!L.length) return;
   r.stops=r.stops.concat(L.map(s=>Object.assign(freshStop(s),{xdow:7}))); ordCache={k:null,v:null}; if(r.order!=="route") r.order="route"; persist(cur);
   closeAll(); render(); try{ showNext(); }catch(e){} toast(`🌐 Se metieron ${L.length} de fuera de zona del ${DOW_FULL[dowOf(cur)]} · quedan en la ruta corta`); }
-$("#fzMix").onclick=fzMezclar; $("#xdFz").onclick=fzMezclar;
+$("#fzMix").onclick=fzMezclar;
+// limpieza (una sola vez): quitar de la ruta de hoy los "solo fuera de zona" que se metieron con el botón que se quitó
+setTimeout(()=>{ try{ if(!localStorage.getItem("mrd_fzfix1")){ xdZC=null; const k=todayKey(), r=routes[k];
+  if(r){ const solo=new Set((fz.stops||[]).filter(s=>fzEff(s)===0).map(s=>String(s.qr||"")).filter(Boolean)); const n0=r.stops.length;
+    r.stops=r.stops.filter(s=>!(s.xdow===7&&s.status==="pend"&&s.qr&&solo.has(String(s.qr))));
+    if(r.stops.length!==n0){ ordCache={k:null,v:null}; persist(k); (()=>{ try{ render(); toast(`Se quitaron de hoy ${n0-r.stops.length} de fuera de zona que no son del ${DOW_FULL[dowOf(k)]}`); }catch(e){} })(); } }
+  localStorage.setItem("mrd_fzfix1","1"); } }catch(e){} },1800); $("#xdFz").onclick=fzMezclar;
 $("#histFz").onclick=openFz;
 $("#impFz").addEventListener("change",()=>{ const on=$("#impFz").checked; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; });
 /* ================= 📅 MEZCLAR CLIENTES DE OTRO DÍA ================= */
