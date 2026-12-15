@@ -78,6 +78,11 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .scanbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .scanbox .name{font-size:18px}
 .scanraw{font:13px ui-monospace,monospace;background:#f4f6f5;border-radius:9px;padding:8px;word-break:break-all;margin-top:8px}
+.rvreset{border:2px solid #fca5a5;background:#fff5f5;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px}
+.rvrb{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.rvrb button{text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;font:inherit;font-weight:800;font-size:14.5px}
+.rvrb button small{display:block;font-weight:600;color:var(--muted);font-size:12px}
+.rvrb button.on{border-color:#0f6b4f;background:#ecfdf5}.rvrb button[data-rs="1"].on{border-color:#dc2626;background:#fee2e2}
 .chg{border:1px solid var(--line);border-radius:11px;padding:10px;margin-top:8px;font-size:14px;line-height:1.45}
 .chg s{color:var(--muted)}
 .bulk{display:flex;align-items:center;gap:6px;margin-top:10px}
@@ -1612,7 +1617,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v14dic-f";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2410,7 +2415,9 @@ $("#impGo").onclick=()=>{
   } else if(!d && !probs.length){
     H.push(`<div class="chg">✓ Todo bien: ${p.stops.length} clientes, del #${Math.min(...p.stops.map(s=>s.n))} al #${Math.max(...p.stops.map(s=>s.n))}.</div>`);
   }
+  if(route&&route.stops.length) H.unshift(`<div class="rvreset"><b>⚠️ El ${dateLabel(date)} ya tiene ruta montada (${route.stops.length} clientes).</b> ¿Qué hago con esta lista?<div class="rvrb"><button class="on" data-rs="0">🔄 Actualizar sobre esa<small>conserva lo que marcó</small></button><button data-rs="1">🗑️ Borrar lo anterior y montar esta<small>si quedó mal montada</small></button></div></div>`);
   $("#rvBody").innerHTML=H.join("");
+  imp.reset=false;
   imp.keep=probs.filter(x=>{ const q=p.stops[x.k].qr; return q&&baseQ[q]&&!p.stops.some((y,j)=>j!==x.k&&y.qr===q&&!probs.some(z=>z.k===j)); }).length;
   $("#rvGo").textContent="Cargar";
   closeAll(); open("#vReview");
@@ -2422,6 +2429,13 @@ function setChange(ix,v){
 }
 $("#rvBody").addEventListener("click",e=>{
   if(!imp) return;
+  const rb=e.target.closest("[data-rs]");
+  if(rb){ imp.reset=rb.dataset.rs==="1"; $("#rvBody").querySelectorAll("[data-rs]").forEach(x=>x.classList.toggle("on",x===rb));
+    $("#rvBody").querySelectorAll(".chg:not(.bad),.bulk").forEach(x=>x.style.display=imp.reset?"none":"");
+    $("#rvGo").textContent=imp.reset?"🗑️ Borrar lo anterior y montar":"Cargar";
+    $("#rvGo").style.background=imp.reset?"#dc2626":"";
+    if(imp.sub==null) imp.sub=$("#rvSub").innerHTML;
+    $("#rvSub").innerHTML=imp.reset?`${dateLabel(imp.date)} · ${imp.p.stops.length} clientes en la lista pegada. <b>Se borra la ruta que tenía montada ese día y queda esta lista tal cual.</b>`:imp.sub; return; }
   const all=e.target.closest("[data-all]"); if(all){ imp.changes.forEach((_,ix)=>setChange(ix,all.dataset.all==="1")); return; }
   const b=e.target.closest(".yn button"); if(!b) return;
   setChange(+b.closest(".chrow").dataset.c, b.dataset.v==="1");
@@ -2432,6 +2446,19 @@ $("#rvGo").onclick=()=>{
   const {p,date,key}=imp;
   const include=new Set([...$("#rvBody").querySelectorAll("input[data-k]:checked")].map(x=>+x.dataset.k));
   const bad=new Set(imp.probs.map(x=>x.k).filter(k=>!include.has(k)));
+  $("#rvGo").style.background="";
+  if(imp.reset){ // borrar la ruta anterior de ese día y montar la lista pegada tal cual
+    const stops=p.stops.filter((s,k)=>!bad.has(k)).sort((a,b)=>(a.n||0)-(b.n||0));
+    if(!stops.length){ toast("No quedó ningún cliente para cargar"); return; }
+    const prev=routes[date];
+    tpls[key]={key, zone:p.zone||"", dow:dowOf(date), stops:stops.map(pickInfo), from:date, updated:Date.now(), before:(tpls[key]&&tpls[key].before)||[]};
+    persist(key);
+    routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:(prev&&prev.order)||"list",updated:Date.now(),fromTpl:key};
+    cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
+    setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
+    toast(`🗑️ Ruta anterior borrada · ✓ montados ${stops.length} clientes`+(bad.size?` · ${bad.size} con problemas no se cargaron`:""), prev?()=>{ routes[date]=prev; persist(date); render(); }:undefined);
+    return;
+  }
   // aplicar las respuestas a cada cambio
   const skipAdd=new Set(), keepOld=[];
   let nCh=0, nNo=0;
