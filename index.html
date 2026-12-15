@@ -1617,7 +1617,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -3905,9 +3905,13 @@ function peliEnd(){
 }
 /* ================= 📅 MEZCLAR CLIENTES DE OTRO DÍA ================= */
 let xdDay=null, xdSel=new Set();
+function xdRoute(d){
+  const today=todayKey(), rs=Object.values(routes).filter(r=>r.date!==cur&&r.stops&&r.stops.length&&dowOf(r.date)===d);
+  // primero la lista ya montada de ese día que viene (ej. la del domingo 20), si no la última que pasó
+  return rs.filter(r=>r.date>today).sort((a,b)=>a.date<b.date?-1:1)[0] || rs.filter(r=>r.date<=today).sort((a,b)=>a.date<b.date?1:-1)[0] || null;
+}
 function xdSource(d){
-  const today=todayKey();
-  let t=Object.values(routes).filter(r=>r.date!==cur&&r.stops&&r.stops.length&&dowOf(r.date)===d&&r.date<=today).sort((a,b)=>a.date<b.date?1:-1)[0];
+  let t=xdRoute(d);
   if(!t) t=Object.values(tpls).filter(x=>x.dow===d&&(x.stops||[]).length).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
   return t?t.stops.filter(x=>x.xdow==null):[];
 }
@@ -3919,7 +3923,7 @@ function renderXd(){
   const r=routes[cur], dHoy=dowOf(cur);
   $("#xdSub").textContent=`Escoja el día y los clientes que va a hacer hoy (${DOW_FULL[dHoy]}). Le salen en la lista y en la ruta corta, marcados con el día al que pertenecen.`;
   const days=[1,2,3,4,5,6,0].filter(d=>d!==dHoy).map(d=>({d,n:xdSource(d).length})).filter(x=>x.n);
-  $("#xdDays").innerHTML=days.length?days.map(x=>`<button data-xd="${x.d}" class="${xdDay===x.d?"on":""}" style="--dc:#c026d3">${DOW_FULL[x.d].replace(/^./,c=>c.toUpperCase())} <b>${x.n}</b></button>`).join(""):`<p class="sub">No hay listas guardadas de otros días. Pegue primero la lista de ese día.</p>`;
+  $("#xdDays").innerHTML=days.length?days.map(x=>`<button data-xd="${x.d}" class="${xdDay===x.d?"on":""}" style="--dc:#c026d3">${DOW_FULL[x.d].replace(/^./,c=>c.toUpperCase())}${xdRoute(x.d)?` <small>${dateLabel(xdRoute(x.d).date).replace(/^\S+\s/,"").replace(/\s\d{4}$/,"")}</small>`:""} <b>${x.n}</b></button>`).join(""):`<p class="sub">No hay listas guardadas de otros días. Pegue primero la lista de ese día.</p>`;
   const have=r.stops.filter(s=>s.xdow!=null), by={}; have.forEach(s=>(by[s.xdow]=by[s.xdow]||[]).push(s));
   $("#xdHave").innerHTML=Object.keys(by).length?`<div class="xdhave"><b>Ya tiene mezclados hoy:</b> `+Object.keys(by).map(d=>`<span>${DOW_FULL[d]} (${by[d].length}) <button data-xdrm="${d}">Quitar</button></span>`).join(" ")+`</div>`:"";
   if(xdDay==null){ $("#xdPick").style.display="none"; $("#xdGo").style.display="none"; return; }
