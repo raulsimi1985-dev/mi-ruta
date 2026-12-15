@@ -1617,7 +1617,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2359,8 +2359,15 @@ $("#impGo").onclick=()=>{
   if(!p.stops.length){ toast("No encontré clientes en el texto. Revisa que copiaste la lista completa."); return; }
   const key=tplKeyFor(p.zone,date), old=tpls[key], route=routes[date];
   // con qué comparar: la ruta de ese día, la ruta guardada de esa zona, o la de ese mismo día de la semana: la que más se parezca
-  const cands=[]; if(route&&route.stops.length) cands.push(route.stops.filter(s=>s.xdow==null)); if(old) cands.push(old.stops);
+  const resetMode=!!(window.__rvReset&&route&&route.stops.length); window.__rvReset=false;
+  const cands=[];
+  if(resetMode){ // la ruta de ese día quedó mal: se compara con las rutas de ese mismo día de semanas anteriores
+    Object.keys(routes).filter(k=>k<date&&dowOf(k)===dowOf(date)).sort().reverse().slice(0,3).forEach(k=>cands.push(routes[k].stops.filter(s=>s.xdow==null)));
+    Object.values(tpls).forEach(t=>{ if(t.dow===dowOf(date)&&t.from!==date) cands.push(t.stops); });
+  } else {
+  if(route&&route.stops.length) cands.push(route.stops.filter(s=>s.xdow==null)); if(old) cands.push(old.stops);
   Object.values(tpls).forEach(t=>{ if(t!==old && t.dow===dowOf(date)) cands.push(t.stops); });
+  }
   let base=null, bestM=-1; cands.forEach(c=>{ const k=matchLists(c,p.stops).m.size; if(k>bestM){ bestM=k; base=c; } });
   const d=base?diffLists(base,p.stops):null;
   const probs=findProblems(p.stops);
@@ -2382,12 +2389,13 @@ $("#impGo").onclick=()=>{
     add.forEach(s=>changes.push({t:"add",s}));
     rem.forEach(o=>changes.push({t:"rem",old:o}));
   }
+  if(resetMode&&!d) p.stops.forEach(s=>{ if(!isProb(s)) changes.push({t:"add",s}); });   // sin con qué comparar: se pregunta cliente por cliente
   changes.forEach(c=>c.ok=true);
-  imp={p,date,key,old,d,probs,baseQ,changes,route:!!route};
+  imp={p,date,key,old,d,probs,baseQ,changes,route:!!route,reset:resetMode};
   const lbl=p.zone||("Ruta de los "+DOW_FULL[dowOf(date)]);
   $("#rvTitle").textContent="Revisa antes de cargar";
   $("#rvSub").innerHTML=`<b>${esc(lbl)}</b> · ${dateLabel(date)} · ${p.stops.length} clientes en la lista pegada.`+
-    (route?` Ya tienes ruta ese día: <b>se conserva lo que marcaste</b>.`:(base?" Se compara con tu ruta guardada de este día.":" Es la primera vez: quedará guardada para este día de la semana."))+
+    (resetMode?` <b>Se borra la ruta que tenía montada ese día</b> y se compara con la del ${DOW_FULL[dowOf(date)]} anterior.`:route?` Ya tienes ruta ese día: <b>se conserva lo que marcaste</b>.`:(base?" Se compara con tu ruta guardada de este día.":" Es la primera vez: quedará guardada para este día de la semana."))+
     (changes.length?` <b>Dime cuáles cambios hago:</b>`:"");
   const it=s=>`#${s.n} ${esc(s.name||"(sin nombre)")}`;
   const H=[];
@@ -2415,11 +2423,10 @@ $("#impGo").onclick=()=>{
   } else if(!d && !probs.length){
     H.push(`<div class="chg">✓ Todo bien: ${p.stops.length} clientes, del #${Math.min(...p.stops.map(s=>s.n))} al #${Math.max(...p.stops.map(s=>s.n))}.</div>`);
   }
-  if(route&&route.stops.length) H.unshift(`<div class="rvreset"><b>⚠️ El ${dateLabel(date)} ya tiene ruta montada (${route.stops.length} clientes).</b> ¿Qué hago con esta lista?<div class="rvrb"><button class="on" data-rs="0">🔄 Actualizar sobre esa<small>conserva lo que marcó</small></button><button data-rs="1">🗑️ Borrar lo anterior y montar esta<small>si quedó mal montada</small></button></div></div>`);
+  if(route&&route.stops.length) H.unshift(`<div class="rvreset"><b>⚠️ El ${dateLabel(date)} ya tiene ruta montada (${route.stops.length} clientes).</b> ¿Qué hago con esta lista?<div class="rvrb"><button class="${resetMode?"":"on"}" data-rs="0">🔄 Actualizar sobre esa<small>conserva lo que marcó</small></button><button class="${resetMode?"on":""}" data-rs="1">🗑️ Borrar lo anterior y montar esta<small>si quedó mal montada: igual le pregunto qué poner, quitar o cambiar</small></button></div></div>`);
   $("#rvBody").innerHTML=H.join("");
-  imp.reset=false;
   imp.keep=probs.filter(x=>{ const q=p.stops[x.k].qr; return q&&baseQ[q]&&!p.stops.some((y,j)=>j!==x.k&&y.qr===q&&!probs.some(z=>z.k===j)); }).length;
-  $("#rvGo").textContent="Cargar";
+  $("#rvGo").textContent=resetMode?"🗑️ Borrar lo anterior y montar":"Cargar"; $("#rvGo").style.background=resetMode?"#dc2626":"";
   closeAll(); open("#vReview");
 };
 function setChange(ix,v){
@@ -2430,12 +2437,7 @@ function setChange(ix,v){
 $("#rvBody").addEventListener("click",e=>{
   if(!imp) return;
   const rb=e.target.closest("[data-rs]");
-  if(rb){ imp.reset=rb.dataset.rs==="1"; $("#rvBody").querySelectorAll("[data-rs]").forEach(x=>x.classList.toggle("on",x===rb));
-    $("#rvBody").querySelectorAll(".chg:not(.bad),.bulk").forEach(x=>x.style.display=imp.reset?"none":"");
-    $("#rvGo").textContent=imp.reset?"🗑️ Borrar lo anterior y montar":"Cargar";
-    $("#rvGo").style.background=imp.reset?"#dc2626":"";
-    if(imp.sub==null) imp.sub=$("#rvSub").innerHTML;
-    $("#rvSub").innerHTML=imp.reset?`${dateLabel(imp.date)} · ${imp.p.stops.length} clientes en la lista pegada. <b>Se borra la ruta que tenía montada ese día y queda esta lista tal cual.</b>`:imp.sub; return; }
+  if(rb){ const want=rb.dataset.rs==="1"; if(want===!!imp.reset) return; window.__rvReset=want; $("#impGo").onclick(); return; }
   const all=e.target.closest("[data-all]"); if(all){ imp.changes.forEach((_,ix)=>setChange(ix,all.dataset.all==="1")); return; }
   const b=e.target.closest(".yn button"); if(!b) return;
   setChange(+b.closest(".chrow").dataset.c, b.dataset.v==="1");
@@ -2447,18 +2449,7 @@ $("#rvGo").onclick=()=>{
   const include=new Set([...$("#rvBody").querySelectorAll("input[data-k]:checked")].map(x=>+x.dataset.k));
   const bad=new Set(imp.probs.map(x=>x.k).filter(k=>!include.has(k)));
   $("#rvGo").style.background="";
-  if(imp.reset){ // borrar la ruta anterior de ese día y montar la lista pegada tal cual
-    const stops=p.stops.filter((s,k)=>!bad.has(k)).sort((a,b)=>(a.n||0)-(b.n||0));
-    if(!stops.length){ toast("No quedó ningún cliente para cargar"); return; }
-    const prev=routes[date];
-    tpls[key]={key, zone:p.zone||"", dow:dowOf(date), stops:stops.map(pickInfo), from:date, updated:Date.now(), before:(tpls[key]&&tpls[key].before)||[]};
-    persist(key);
-    routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:(prev&&prev.order)||"list",updated:Date.now(),fromTpl:key};
-    cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
-    setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
-    toast(`🗑️ Ruta anterior borrada · ✓ montados ${stops.length} clientes`+(bad.size?` · ${bad.size} con problemas no se cargaron`:""), prev?()=>{ routes[date]=prev; persist(date); render(); }:undefined);
-    return;
-  }
+
   // aplicar las respuestas a cada cambio
   const skipAdd=new Set(), keepOld=[];
   let nCh=0, nNo=0;
@@ -2489,12 +2480,14 @@ $("#rvGo").onclick=()=>{
   if(!stops.length){ toast("No quedó ningún cliente para cargar"); return; }
   tpls[key]={key, zone:p.zone||"", dow:dowOf(date), stops:stops.map(pickInfo), from:date, updated:Date.now(), before:(tpls[key]&&tpls[key].before)||[]};
   persist(key);
-  const existed=!!routes[date];
+  const reset=imp.reset, prev=routes[date];
+  const existed=!!routes[date]&&!reset;
   if(existed) applyToRoute(routes[date],stops,p.zone);
+  else if(reset) routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:(prev&&prev.order)||"list",updated:Date.now(),fromTpl:key};
   else routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:"list",updated:Date.now(),fromTpl:key};
   cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
   setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
-  toast(`✓ Cargados ${stops.length} clientes`+(nCh||nNo?` · ${nCh} cambio${nCh!==1?"s":""} hecho${nCh!==1?"s":""}, ${nNo} sin hacer`:"")+(bad.size?` · ${bad.size} con problemas no se cargaron`:""));
+  toast((reset?"🗑️ Ruta anterior borrada · ":"")+`✓ Cargados ${stops.length} clientes`+(nCh||nNo?` · ${nCh} cambio${nCh!==1?"s":""} hecho${nCh!==1?"s":""}, ${nNo} sin hacer`:"")+(bad.size?` · ${bad.size} con problemas no se cargaron`:""), reset&&prev?()=>{ routes[date]=prev; persist(date); render(); }:undefined);
 };
 
 /* note */
