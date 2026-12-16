@@ -712,7 +712,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big" id="allRec" style="display:none;margin-top:12px;background:#ea580c"></button>
   <button class="big" id="allMap" style="margin-top:12px;background:#1d4ed8">🗺️ Ver estos clientes en el mapa</button>
   <button class="big alt" id="allVia" style="margin-top:8px">🛣️ Clientes sobre una vía (para un recorrido)</button>
-  <div class="btnrow" style="margin-top:8px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
+  <div class="btnrow" style="margin-top:8px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">📊 Excel</button></div>
   <button class="big alt" data-close>Cerrar</button>
 </div></div>
 
@@ -1660,7 +1660,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v16dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v16dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -3249,8 +3249,8 @@ $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No 
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
   if(!rows.length){ toast("No hay clientes para descargar"); return; }
-  const csv=[["Día","Número","Nombre","Dirección","Caja","Todos sus días"].map(q).join(",")].concat(rows.map(r=>[dowName(r.gd),r.gn,r.name,r.address,r.qr,r.days.map(z=>dowName(z.d)).join(" / ")].map(q).join(","))).join("\r\n");
-  dl("todos-los-clientes.csv","\ufeff"+csv); };
+  const T=[["Día","Número","Nombre","Dirección","Caja","Todos sus días"]].concat(rows.map(r=>[dowName(r.gd),r.gn==null?"":+r.gn,r.name,r.address,r.qr&&/^\d+$/.test(r.qr)?+r.qr:(r.qr||""),r.days.map(z=>dowName(z.d)).join(" / ")]));
+  xlsxShare("todos-los-clientes.xlsx",T,"Clientes"); };
 $("#histBak").onclick=()=>{ bakInfo(); closeAll(); $("#bakText").value=""; $("#bakFile").value=""; open("#vBak"); };
 $("#bakCopy").onclick=()=>copy(bakData(true)).then(ok=>toast(ok?"✓ Datos copiados. Ahora péguelos en la app nueva.":"No se pudo copiar. Use Descargar archivo."));
 $("#bakDl").onclick=()=>{ dl("mi-ruta-respaldo-"+todayKey()+".json", bakData()); bakMark(); };
@@ -3596,6 +3596,40 @@ $("#btnStk").onclick=()=>{ $("#stkOn").checked=!!ui.stk; const d=cur||todayKey()
 $("#stkOn").onchange=()=>{ ui.stk=$("#stkOn").checked; saveUI(); render(); toast(ui.stk?"Botones de sticker activados":"Botones de sticker ocultos"); };
 ["stkFrom","stkTo"].forEach(id=>$("#"+id).addEventListener("change",()=>{ if($("#stkTo").value<$("#stkFrom").value) $("#stkTo").value=$("#stkFrom").value; renderStk(); }));
 $("#stkCopy").onclick=()=>copy(stkText(stkItems())).then(ok=>toast(ok?"Resumen copiado":"No se pudo copiar"));
+/* 📊 Excel de verdad (.xlsx) armado aquí mismo, sin programas ni internet: se comparte directo (WhatsApp, Drive…) */
+const XCRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function xcrc(b){ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=XCRC[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function xzip(files){ // zip sin comprimir
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
+  files.forEach(([name,str])=>{ const nb=enc.encode(name), db=enc.encode(str), crc=xcrc(db);
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint32(14,crc,true); h.setUint32(18,db.length,true); h.setUint32(22,db.length,true); h.setUint16(26,nb.length,true);
+    parts.push(new Uint8Array(h.buffer),nb,db);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint32(16,crc,true); c.setUint32(20,db.length,true); c.setUint32(24,db.length,true); c.setUint16(28,nb.length,true); c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nb); off+=30+nb.length+db.length; });
+  const cl=cen.reduce((a,b)=>a+b.length,0), e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cl,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function xlsxBlob(rows,sheet){
+  const x=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"");
+  const col=i=>{ let s=""; i++; while(i){ const m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; };
+  const w=(rows[0]||[]).map((_,j)=>Math.min(60,Math.max(8,...rows.map(r=>String(r[j]??"").length+2))));
+  const data=rows.map((r,i)=>`<row r="${i+1}">`+r.map((v,j)=>{ const ref=col(j)+(i+1), st=i===0?' s="1"':"";
+    return (typeof v==="number"&&isFinite(v))?`<c r="${ref}"${st}><v>${v}</v></c>`:`<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(v)}</t></is></c>`; }).join("")+`</row>`).join("");
+  return xzip([
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x((sheet||"Hoja1").slice(0,31))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/_rels/workbook.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5A3F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ["xl/worksheets/sheet1.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((v,j)=>`<col min="${j+1}" max="${j+1}" width="${v}" customWidth="1"/>`).join("")}</cols><sheetData>${data}</sheetData></worksheet>`]
+  ]);
+}
+async function xlsxShare(filename,rows,sheet){
+  const blob=xlsxBlob(rows,sheet), file=new File([blob],filename,{type:blob.type});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:filename}); return; }catch(e){ if(e&&e.name==="AbortError") return; } }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),30000); toast("📊 Excel descargado: "+filename);
+}
+window.__xlsxBlob=xlsxBlob;
 async function dl(filename,data){
   const d=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
   if(!d){
