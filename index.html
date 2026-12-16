@@ -709,6 +709,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="alldays" id="allDays"></div>
   <div class="allsort"><span>Orden:</span><button data-s="dia" class="on">Por día</button><button data-s="az">A–Z</button></div>
   <div id="allList"></div>
+  <button class="big" id="allRec" style="display:none;margin-top:12px;background:#ea580c"></button>
   <button class="big" id="allMap" style="margin-top:12px;background:#1d4ed8">🗺️ Ver estos clientes en el mapa</button>
   <button class="big alt" id="allVia" style="margin-top:8px">🛣️ Clientes sobre una vía (para un recorrido)</button>
   <div class="btnrow" style="margin-top:8px"><button class="big alt" id="allCopy" style="padding:11px">📋 Copiar lista</button><button class="big alt" id="allCsv" style="padding:11px">⬇️ Descargar Excel</button></div>
@@ -749,6 +750,14 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big" id="finRep" style="margin-top:10px;background:#16a34a">📤 Enviar reporte final</button>
   <button class="big" id="finQ" style="display:none;margin-top:8px;background:#0e7490"></button>
   <button class="big alt" id="finLater" style="margin-top:8px">Recordarme en 20 minutos</button>
+</div></div>
+<div class="veil" id="vRec"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🧭 Recorrido</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="recSub"></p>
+  <button class="big" id="recMap" style="background:#1d4ed8">🗺️ Ver el recorrido en el mapa</button>
+  <div id="recList" style="margin-top:8px"></div>
+  <div class="btnrow" style="margin-top:10px"><button class="big alt" id="recCopy" style="padding:11px">📋 Copiar lista</button><button class="big" id="recSend" style="padding:11px;background:#16a34a">📤 Enviar</button></div>
+  <button class="big alt" id="recBack" style="margin-top:8px">← Volver a todos los clientes</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1651,7 +1660,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v15dic-h";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v16dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -3085,7 +3094,7 @@ function allFiltered(){
   // día con el que se agrupa: el filtrado, o el primero que tenga
   return rows.map(r=>{ const z=allSt.day!=="all"?r.days.find(z=>z.d===+allSt.day):r.days[0]; return Object.assign({},r,{gd:z.d,gn:z.n}); });
 }
-function renderAll(){
+function renderAll(){ setTimeout(()=>{ try{ allRecBtn(); }catch(e){} },0);
   const all=allData();
   const cnt={}; all.forEach(r=>r.days.forEach(z=>cnt[z.d]=(cnt[z.d]||0)+1));
   const nSin=all.filter(r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); }).length;
@@ -3158,6 +3167,31 @@ function finShow(){
 $("#finRep").onclick=()=>{ finSent(); closeAll(); openReport(); };
 $("#finQ").onclick=()=>{ openRepQ(); };
 $("#finLater").onclick=()=>{ closeAll(); toast("⏰ Le recuerdo en 20 minutos"); clearTimeout(finT); finT=setTimeout(()=>{ try{ if(localStorage.getItem(finKey(cur))!=="sent") finShow(); }catch(e){} },20*60000); };
+/* 🧭 recorrido solo con los clientes buscados (ej. "OXXO"): en orden corto, con lista y mapa */
+let recRows=null;
+function recOrder(rows){
+  const pts=rows.map(r=>({r,ll:whereAny({qr:r.qr,c:r.c,k:r.k},false)})), ok=pts.filter(x=>x.ll), miss=pts.filter(x=>!x.ll);
+  const me=(gps&&Date.now()-gps.at<600000)?{lat:gps.lat,lng:gps.lng}:null, D=(a,b)=>hav(a.lat,a.lng,b.lat,b.lng);
+  const rest=ok.slice(), path=[]; let cur0=me;
+  if(!cur0&&rest.length){ rest.sort((a,b)=>b.ll.lat-a.ll.lat); path.push(rest.shift()); cur0=path[0].ll; } // sin GPS: arranca por el del norte
+  while(rest.length){ let bi=0,bd=Infinity; rest.forEach((x,i)=>{ const d=D(cur0,x.ll); if(d<bd){bd=d;bi=i;} }); const x=rest.splice(bi,1)[0]; path.push(x); cur0=x.ll; }
+  for(let it=0,mejoro=true;mejoro&&it<30;it++){ mejoro=false; // 2-opt: destrabar cruces
+    for(let i=0;i<path.length-2;i++) for(let j=i+2;j<path.length;j++){ const a=i?path[i-1].ll:(me||null); if(!a&&i===0) continue;
+      const A=i?path[i-1].ll:me, B=path[i].ll, C=path[j].ll, E=path[j+1]?path[j+1].ll:null;
+      const antes=D(A,B)+(E?D(C,E):0), despues=D(A,C)+(E?D(B,E):0); if(despues+1<antes){ path.splice(i,j-i+1,...path.slice(i,j+1).reverse()); mejoro=true; } } }
+  let tot=0; path.forEach((x,k)=>{ const prev=k?path[k-1].ll:me; x.m=prev?D(prev,x.ll):0; tot+=x.m; });
+  return {path,miss,tot,me:!!me};
+}
+function allRecBtn(){ const q=$("#allQ").value.trim(), n=q.length>=2?allFiltered().length:0; const b=$("#allRec"); b.style.display=n>=2&&n<=120?"block":"none"; b.textContent=`🧭 Recorrido solo con estos ${n} (“${q}”)`; }
+$("#allQ").addEventListener("input",()=>setTimeout(allRecBtn,0));
+$("#allRec").onclick=()=>{
+  const q=$("#allQ").value.trim(), R=recOrder(allFiltered()); recRows=R.path; recRows.q=q; recRows.miss=R.miss;
+  $("#recSub").innerHTML=`${R.path.length} puntos de “${esc(q)}” en orden corto${R.me?", empezando desde donde está usted":""} · ≈ ${(R.tot/1000).toFixed(1)} km en línea recta`+(R.miss.length?` · ${R.miss.length} sin ubicación (al final)`:"");
+  $("#recList").innerHTML=R.path.map((x,k)=>`<div class="viar"><b class="vn" style="background:#ea580c">${k+1}</b><div class="vt"><b>${esc(x.r.name)}</b><small>${esc(x.r.address)}${x.r.qr?" · Caja "+esc(x.r.qr):""}${k||R.me?` · ${x.m<1000?Math.round(x.m)+" m":(x.m/1000).toFixed(1)+" km"}`:""}</small></div><div class="allnav"><a href="${esc(gmapsUrl(x.r))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(x.r))}" target="_blank" rel="noopener">🚗<small>Waze</small></a></div></div>`).join("")
+    +R.miss.map(x=>`<div class="viar"><b class="vn" style="background:#94a3b8">?</b><div class="vt"><b>${esc(x.r.name)}</b><small>${esc(x.r.address)} · sin ubicación</small></div></div>`).join("");
+  closeAll(); open("#vRec");
+};
+function recText(){ if(!recRows) return ""; return `*Recorrido ${recRows.q} (${recRows.length})*\n\n`+recRows.map((x,k)=>`${k+1}. ${x.r.name}\n${x.r.address}${x.r.qr?"\nCódigo QR "+x.r.qr:""}`).join("\n\n"); }
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
@@ -3176,6 +3210,10 @@ function viaRender(){
   $("#viaList").innerHTML=V.rows.length?V.rows.map((x,i)=>`<div class="viar"><b class="vn">${i+1}</b><div class="vt"><b>${esc(x.r.name)}</b><small>${esc(x.r.address)}${x.r.qr?" · Caja "+esc(x.r.qr):""}</small></div><span class="vl${x.off<0.7?" on":""}">${viaLado(x.off)}</span></div>`).join(""):`<div class="empty"><p>No hay clientes en ese tramo. Revise el día escogido arriba o amplíe las cuadras.</p></div>`;
 }
 function viaText(){ const V=viaRows(); return "*"+viaTitle(V)+"*\n\n"+V.rows.map((x,i)=>`${i+1}. ${x.r.name}\n${x.r.address}${x.r.qr?"\nCódigo QR "+x.r.qr:""}`).join("\n\n"); }
+$("#recMap").onclick=()=>openAllMap(false);
+$("#recCopy").onclick=()=>copy(recText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
+$("#recSend").onclick=async()=>{ const t=recText(); if(navigator.share){ try{ await navigator.share({text:t}); return; }catch(e){ if(e&&e.name==="AbortError") return; } } window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank"); };
+$("#recBack").onclick=()=>{ recRows=null; closeAll(); open("#vAll"); renderAll(); };
 $("#allVia").onclick=()=>{ $("#viaD").innerHTML=`<option value="all">Todos los días</option>`+ALL_ORD.map(d=>`<option value="${d}">${dowName(d)}</option>`).join(""); $("#viaD").value=String(allSt.day); closeAll(); open("#vVia"); viaRender(); };
 $("#viaD").addEventListener("change",()=>{ const v=$("#viaD").value; allSt.day=v; viaRender(); });
 ["#viaT","#viaN","#viaA","#viaB","#viaW"].forEach(q=>$(q).addEventListener("input",viaRender));
@@ -3206,7 +3244,7 @@ $("#allList").addEventListener("click",e=>{ if(e.target.closest(".allnav")) retu
     else if(a==="rep") repStartObj(st);
     return; }
   const el=e.target.closest(".allrow"); if(!el) return; allOpenK=allOpenK===el.dataset.k?null:el.dataset.k; renderAll(); });
-$("#allMap").onclick=()=>openAllMap(false);
+$("#allMap").onclick=()=>{ recRows=null; openAllMap(false); };
 $("#allCopy").onclick=()=>copy(allText()).then(ok=>toast(ok?"Lista copiada":"No se pudo copiar"));
 $("#allCsv").onclick=()=>{ const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
   const rows=allFiltered().slice().sort((a,b)=>ALL_ORD.indexOf(a.gd)-ALL_ORD.indexOf(b.gd)||(a.gn||0)-(b.gn||0));
@@ -3736,7 +3774,7 @@ function whereAny(s,useGeo=true){
 function openAllMap(fromMap){
   if(fromMap){ allSt.day="all"; $("#allQ").value=""; }
   // la ÚLTIMA lista de cada día (lunes, martes, …) juntas en un solo mapa
-  const rows=allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
+  const recM=!!recRows&&!fromMap, rows=recM?recRows.map(x=>x.r):allFiltered(); if(!rows.length){ toast("No hay clientes para mostrar"); return; }
   TM.after=null; peliStop(); mapBackSplit=null;
   const items=[]; let miss=0;
   rows.forEach(r=>{ const ll=whereAny({qr:r.qr,c:r.c,k:r.k},false); if(!ll){ miss++; return; } items.push({i:items.length, ll, ap:!!ll.ap, col:ALL_COL[ALL_ORD.indexOf(r.gd)], lab:r.gn!=null?r.gn:"•", r}); });
@@ -3751,7 +3789,10 @@ function openAllMap(fromMap){
   $("#mapSub").innerHTML=days.map(d=>`<span class="mlg"><i style="background:${ALL_COL[ALL_ORD.indexOf(d)]}"></i>${dowName(d)}</span>`).join("")+`<br>${items.length} clientes en el mapa`+(miss?` · ${miss} sin poder ubicar`:"")+(items.some(x=>x.ap)?" · borde punteado = aproximado por la dirección":"")+". Toque uno para ver sus datos.";
   $(".mapzoom").style.display="none"; $(".maplegend").style.display="none"; $("#mapInfo").innerHTML="";
   $("#mapAllDays").style.display="none";
-  if(fromMap){ mapBackFn=()=>{ $("#mapBack").style.display="none"; openMapReal(); }; $("#mapBack").textContent="← Volver al mapa de hoy"; }
+  if(recM){ items.forEach((x,k)=>{ x.lab=k+1; x.col="#ea580c"; x.r=Object.assign({},x.r,{gn:k+1}); }); TM.line=(TM.me?[TM.me]:[]).concat(items.map(x=>x.ll));
+    $("#mapTitle").textContent="🧭 Recorrido · "+items.length+" puntos"; $("#mapSub").innerHTML=`Los números son el orden del recorrido${TM.me?", desde donde está usted":""}.`+(miss?` · ${miss} sin poder ubicar`:""); }
+  if(recM){ mapBackFn=()=>{ $("#mapBack").style.display="none"; closeAll(); open("#vRec"); }; $("#mapBack").textContent="← Volver a la lista del recorrido"; }
+  else if(fromMap){ mapBackFn=()=>{ $("#mapBack").style.display="none"; openMapReal(); }; $("#mapBack").textContent="← Volver al mapa de hoy"; }
   else { mapBackFn=()=>{ $("#mapBack").style.display="none"; closeAll(); open("#vAll"); renderAll(); }; $("#mapBack").textContent="← Volver a todos los clientes"; }
   $("#mapBack").style.display="block";
   closeAll(); open("#vMap");
