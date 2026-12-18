@@ -1677,7 +1677,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -3211,13 +3211,16 @@ $("#allRec").onclick=()=>{
 function recText(){ if(!recRows) return ""; return `*Recorrido ${recRows.q} (${recRows.length})*\n\n`+recRows.map((x,k)=>`${k+1}. ${x.r.name}\n${x.r.address}${x.r.qr?"\nCódigo QR "+x.r.qr:""}`).join("\n\n"); }
 /* 🔋 alerta de cajas con 0 o 1 batería, de TODOS los clientes (la lista más reciente de cada caja) */
 let batC=null;
+const BAT_NO=/\bwe\s*t?\s*work\b/i;   // WeWork no es de la empresa: no se avisa
+function batSkip(){ try{ return new Set(JSON.parse(localStorage.getItem("mrd_batskip")||"[]")); }catch(e){ return new Set(); } }
 function batLow(){
   const key=Object.values(routes).map(r=>r.date+":"+(r.updated||0)).join("|")+"|"+((typeof fz!=="undefined"&&fz.updated)||0);
   if(batC&&batC.k===key) return batC.v;
   const best={}, lim=todayKey();
   Object.values(routes).forEach(r=>{ (r.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr), o=best[q];
     if(!o||r.date>o.date) best[q]={s,date:r.date}; }); });
-  const L=Object.values(best).filter(x=>x.s.bat<=1).map(x=>{ const hoy=routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr)); return {s:x.s,date:x.date,hoy}; })
+  const skip=batSkip();
+  const L=Object.values(best).filter(x=>x.s.bat<=1&&!BAT_NO.test(deacc(String(x.s.name||"")))&&!skip.has(String(x.s.qr))).map(x=>{ const hoy=routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr)); return {s:x.s,date:x.date,hoy}; })
     .sort((a,b)=>a.s.bat-b.s.bat||(b.date>a.date?1:-1));
   batC={k:key,v:L}; return L;
 }
@@ -3227,9 +3230,10 @@ function batBox(){ const b=$("#batBox"); if(!b) return; const L=batLow(), n0=L.f
   b.classList.toggle("cero",!!n0); }
 function openBat(){ const L=batLow();
   $("#batSub").textContent=`${L.length} caja${L.length!==1?"s":""} con 0 o 1 batería, según la última lista donde aparecen.`;
-  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${s.bat===0?" cero":""}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):"📅 "+esc(dateLabel(x.date))+" · #"+s.n}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a></div></div>`; }).join("")||`<div class="empty"><p>Ninguna caja con 0 o 1 batería. 👍</p></div>`;
+  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${s.bat===0?" cero":""}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):"📅 "+esc(dateLabel(x.date))+" · #"+s.n}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a><button class="odcp" data-bskip="${esc(String(s.qr))}">🔕<small>No avisar</small></button></div></div>`; }).join("")||`<div class="empty"><p>Ninguna caja con 0 o 1 batería. 👍</p></div>`;
   closeAll(); open("#vBat"); }
 $("#batBox").onclick=openBat;
+$("#batList").addEventListener("click",e=>{ const b=e.target.closest("[data-bskip]"); if(!b) return; const S=batSkip(); S.add(b.dataset.bskip); try{ localStorage.setItem("mrd_batskip",JSON.stringify([...S])); }catch(x){} batC=null; batBox(); openBat(); toast("🔕 Esa caja ya no sale en la alerta"); });
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
