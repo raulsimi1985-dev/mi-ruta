@@ -78,6 +78,16 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .scanbox{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:6px}
 .scanbox .name{font-size:18px}
 .scanraw{font:13px ui-monospace,monospace;background:#f4f6f5;border-radius:9px;padding:8px;word-break:break-all;margin-top:8px}
+.batbox{display:flex;align-items:center;gap:10px;width:100%;margin:8px 0 4px;border:0;border-radius:16px;background:#f97316;color:#fff;padding:14px;font:inherit;text-align:left;box-shadow:0 4px 14px #f9731655}
+.batbox.cero{background:#dc2626;box-shadow:0 4px 16px #dc262688;animation:batPulse 1.6s ease-in-out infinite}
+@keyframes batPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
+.batbox[hidden]{display:none}.batbox .bbi{font-size:32px}.batbox .bbt{flex:1;display:flex;flex-direction:column}.batbox .bbt b{font-size:17px;line-height:1.2}.batbox .bbt small{font-size:12px;opacity:.9}
+.batbox .bbg{background:#fff;color:#b91c1c;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
+.batrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.batrow .bn{width:46px;height:46px;border-radius:12px;background:#fed7aa;color:#9a3412;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1;flex-shrink:0}.batrow .bn small{font-size:9.5px}
+.batrow.cero .bn{background:#dc2626;color:#fff}
+.batrow .vt{flex:1;min-width:0;display:flex;flex-direction:column}.batrow .vt small{color:var(--muted);font-size:12px}.batrow .bd{color:#1d4ed8!important;font-weight:700}
+.chip.batlow{background:#fee2e2!important;color:#b91c1c!important;font-weight:800}
 .finwarn{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:14px;padding:12px;font-size:16px;margin-top:8px}
 .rvreset{border:2px solid #fca5a5;background:#fff5f5;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .rvrb{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -598,6 +608,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
       </div>
   </div>
   <div class="sync" id="sync">Cargando…</div>
+  <button id="batBox" class="batbox" hidden></button>
   <button id="repBox" class="repbox" hidden></button>
   <div class="list" id="list"></div>
 </div>
@@ -758,6 +769,12 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div id="recList" style="margin-top:8px"></div>
   <div class="btnrow" style="margin-top:10px"><button class="big alt" id="recCopy" style="padding:11px">📋 Copiar lista</button><button class="big" id="recSend" style="padding:11px;background:#16a34a">📤 Enviar</button></div>
   <button class="big alt" id="recBack" style="margin-top:8px">← Volver a todos los clientes</button>
+</div></div>
+<div class="veil" id="vBat"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔋 Cajas casi sin baterías</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="batSub"></p>
+  <div id="batList"></div>
+  <button class="big alt" data-close style="margin-top:10px">Cerrar</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1660,7 +1677,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v16dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -1955,7 +1972,7 @@ function navUrl(s){
     : "https://waze.com/ul?q="+mapsQ(s)+"&navigate=yes";
 }
 const ST={done:"✓ Visitada", closed:"⚠️ Reportado con novedad", notfound:"⚠️ Reportado con novedad"};
-function render(){ try{ setTimeout(finCheck,0); }catch(e){} return render0(); }
+function render(){ try{ setTimeout(finCheck,0); setTimeout(batBox,0); }catch(e){} return render0(); }
 function render0(){
   pickCurrent(); saveUI();
   const r=cur?routes[cur]:null; setGeoFor(r);
@@ -2085,7 +2102,7 @@ function render0(){
     const chips=[];
     if(s.opens!=null) chips.push(`<span class="chip ${isLater(s)&&!isDone?"open":""}">🕑 Abre ${hrLabel(s.opens)}</span>`);
     if(s.power) chips.push(`<span class="chip bad">${esc(s.power)}</span>`);
-    if(s.bat!=null) chips.push(`<span class="chip">🔋 ${s.bat} bat.</span>`);
+    if(s.bat!=null) chips.push(s.bat<=1?`<span class="chip batlow">🪫 ${s.bat} bat.</span>`:`<span class="chip">🔋 ${s.bat} bat.</span>`);
     (s.tasks||[]).forEach(t=>chips.push(`<span class="chip task">🔧 ${esc(t)}</span>`));
     if(s.hood) chips.push(`<span class="chip">${esc(s.hood)}</span>`);
     if(s.c!=null && s.c<0) chips.push(`<span class="chip sur">⬇️ Sur</span>`);
@@ -3192,6 +3209,27 @@ $("#allRec").onclick=()=>{
   closeAll(); open("#vRec");
 };
 function recText(){ if(!recRows) return ""; return `*Recorrido ${recRows.q} (${recRows.length})*\n\n`+recRows.map((x,k)=>`${k+1}. ${x.r.name}\n${x.r.address}${x.r.qr?"\nCódigo QR "+x.r.qr:""}`).join("\n\n"); }
+/* 🔋 alerta de cajas con 0 o 1 batería, de TODOS los clientes (la lista más reciente de cada caja) */
+let batC=null;
+function batLow(){
+  const key=Object.values(routes).map(r=>r.date+":"+(r.updated||0)).join("|")+"|"+((typeof fz!=="undefined"&&fz.updated)||0);
+  if(batC&&batC.k===key) return batC.v;
+  const best={}, lim=todayKey();
+  Object.values(routes).forEach(r=>{ (r.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr), o=best[q];
+    if(!o||r.date>o.date) best[q]={s,date:r.date}; }); });
+  const L=Object.values(best).filter(x=>x.s.bat<=1).map(x=>{ const hoy=routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr)); return {s:x.s,date:x.date,hoy}; })
+    .sort((a,b)=>a.s.bat-b.s.bat||(b.date>a.date?1:-1));
+  batC={k:key,v:L}; return L;
+}
+function batBox(){ const b=$("#batBox"); if(!b) return; const L=batLow(), n0=L.filter(x=>x.s.bat===0).length, n1=L.length-n0;
+  b.hidden=!L.length; if(!L.length) return;
+  b.innerHTML=`<span class="bbi">🪫</span><span class="bbt"><b>${n0?`${n0} caja${n0!==1?"s":""} con 0 baterías`:""}${n0&&n1?" · ":""}${n1?`${n1} con 1 batería`:""}</b><small>De todos sus clientes · toque para verlas</small></span><span class="bbg">Ver ›</span>`;
+  b.classList.toggle("cero",!!n0); }
+function openBat(){ const L=batLow();
+  $("#batSub").textContent=`${L.length} caja${L.length!==1?"s":""} con 0 o 1 batería, según la última lista donde aparecen.`;
+  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${s.bat===0?" cero":""}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):"📅 "+esc(dateLabel(x.date))+" · #"+s.n}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a></div></div>`; }).join("")||`<div class="empty"><p>Ninguna caja con 0 o 1 batería. 👍</p></div>`;
+  closeAll(); open("#vBat"); }
+$("#batBox").onclick=openBat;
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
