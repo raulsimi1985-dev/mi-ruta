@@ -85,7 +85,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .batbox .bbg{background:#fff;color:#b91c1c;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
 .batrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .batrow .bn{width:46px;height:46px;border-radius:12px;background:#fed7aa;color:#9a3412;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;line-height:1;flex-shrink:0}.batrow .bn small{font-size:9.5px}
-.batrow.cero .bn{background:#dc2626;color:#fff}
+.batrow.cero .bn{background:#dc2626;color:#fff}.batrow.dos .bn{background:#fef3c7;color:#92400e}
 .batrow .vt{flex:1;min-width:0;display:flex;flex-direction:column}.batrow .vt small{color:var(--muted);font-size:12px}.batrow .bd{color:#1d4ed8!important;font-weight:700}
 .chip.batlow{background:#fee2e2!important;color:#b91c1c!important;font-weight:800}
 .finwarn{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:14px;padding:12px;font-size:16px;margin-top:8px}
@@ -771,7 +771,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="recBack" style="margin-top:8px">← Volver a todos los clientes</button>
 </div></div>
 <div class="veil" id="vBat"><div class="sheet" style="max-height:96vh">
-  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔋 Cajas casi sin baterías</h2><button class="iconbtn" data-close>✕</button></div>
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🪫 Cajas con 2 baterías o menos</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="batSub"></p>
   <div id="batList"></div>
   <button class="big alt" data-close style="margin-top:10px">Cerrar</button>
@@ -1677,7 +1677,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -2102,7 +2102,7 @@ function render0(){
     const chips=[];
     if(s.opens!=null) chips.push(`<span class="chip ${isLater(s)&&!isDone?"open":""}">🕑 Abre ${hrLabel(s.opens)}</span>`);
     if(s.power) chips.push(`<span class="chip bad">${esc(s.power)}</span>`);
-    if(s.bat!=null) chips.push(s.bat<=1?`<span class="chip batlow">🪫 ${s.bat} bat.</span>`:`<span class="chip">🔋 ${s.bat} bat.</span>`);
+    if(s.bat!=null) chips.push(s.bat<=2?`<span class="chip batlow">🪫 ${s.bat} bat.</span>`:`<span class="chip">🔋 ${s.bat} bat.</span>`);
     (s.tasks||[]).forEach(t=>chips.push(`<span class="chip task">🔧 ${esc(t)}</span>`));
     if(s.hood) chips.push(`<span class="chip">${esc(s.hood)}</span>`);
     if(s.c!=null && s.c<0) chips.push(`<span class="chip sur">⬇️ Sur</span>`);
@@ -3220,17 +3220,17 @@ function batLow(){
   Object.values(routes).forEach(r=>{ (r.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr), o=best[q];
     if(!o||r.date>o.date) best[q]={s,date:r.date}; }); });
   const skip=batSkip();
-  const L=Object.values(best).filter(x=>x.s.bat<=1&&!BAT_NO.test(deacc(String(x.s.name||"")))&&!skip.has(String(x.s.qr))).map(x=>{ const hoy=routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr)); return {s:x.s,date:x.date,hoy}; })
+  const L=Object.values(best).filter(x=>x.s.bat<=2&&!BAT_NO.test(deacc(String(x.s.name||"")))&&!skip.has(String(x.s.qr))).map(x=>{ const hoy=routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr)); return {s:x.s,date:x.date,hoy}; })
     .sort((a,b)=>a.s.bat-b.s.bat||(b.date>a.date?1:-1));
   batC={k:key,v:L}; return L;
 }
-function batBox(){ const b=$("#batBox"); if(!b) return; const L=batLow(), n0=L.filter(x=>x.s.bat===0).length, n1=L.length-n0;
+function batBox(){ const b=$("#batBox"); if(!b) return; const L=batLow(), n0=L.filter(x=>x.s.bat===0).length, n1=L.filter(x=>x.s.bat===1).length, n2=L.filter(x=>x.s.bat===2).length;
   b.hidden=!L.length; if(!L.length) return;
-  b.innerHTML=`<span class="bbi">🪫</span><span class="bbt"><b>${n0?`${n0} caja${n0!==1?"s":""} con 0 baterías`:""}${n0&&n1?" · ":""}${n1?`${n1} con 1 batería`:""}</b><small>De todos sus clientes · toque para verlas</small></span><span class="bbg">Ver ›</span>`;
+  b.innerHTML=`<span class="bbi">🪫</span><span class="bbt"><b>${[n0?`${n0} con 0 baterías`:"",n1?`${n1} con 1`:"",n2?`${n2} con 2`:""].filter(Boolean).join(" · ")}</b><small>De todos sus clientes · toque para verlas</small></span><span class="bbg">Ver ›</span>`;
   b.classList.toggle("cero",!!n0); }
 function openBat(){ const L=batLow();
-  $("#batSub").textContent=`${L.length} caja${L.length!==1?"s":""} con 0 o 1 batería, según la última lista donde aparecen.`;
-  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${s.bat===0?" cero":""}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):"📅 "+esc(dateLabel(x.date))+" · #"+s.n}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a><button class="odcp" data-bskip="${esc(String(s.qr))}">🔕<small>No avisar</small></button></div></div>`; }).join("")||`<div class="empty"><p>Ninguna caja con 0 o 1 batería. 👍</p></div>`;
+  $("#batSub").textContent=`${L.length} caja${L.length!==1?"s":""} con 0, 1 o 2 baterías, según la última lista donde aparecen.`;
+  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${s.bat===0?" cero":(s.bat===2?" dos":"")}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):"📅 "+esc(dateLabel(x.date))+" · #"+s.n}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a><button class="odcp" data-bskip="${esc(String(s.qr))}">🔕<small>No avisar</small></button></div></div>`; }).join("")||`<div class="empty"><p>Ninguna caja con 2 baterías o menos. 👍</p></div>`;
   closeAll(); open("#vBat"); }
 $("#batBox").onclick=openBat;
 $("#batList").addEventListener("click",e=>{ const b=e.target.closest("[data-bskip]"); if(!b) return; const S=batSkip(); S.add(b.dataset.bskip); try{ localStorage.setItem("mrd_batskip",JSON.stringify([...S])); }catch(x){} batC=null; batBox(); openBat(); toast("🔕 Esa caja ya no sale en la alerta"); });
