@@ -91,6 +91,10 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .batrow.cero .bn{background:#dc2626;color:#fff}.batrow.sob .bn{background:#7f1d1d;color:#fff}.batrow.dos .bn{background:#fef3c7;color:#92400e}
 .batrow .vt{flex:1;min-width:0;display:flex;flex-direction:column}.batrow .vt small{color:var(--muted);font-size:12px}.batrow .bd{color:#1d4ed8!important;font-weight:700}
 .chip.batlow{background:#fee2e2!important;color:#b91c1c!important;font-weight:800}
+.hcrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.hcrow .hci{width:34px;height:34px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.hcrow.ok .hci{background:#dcfce7;color:#166534}.hcrow.giv .hci{background:#dbeafe}.hcrow.nov .hci{background:#fef3c7}.hcrow.no .hci{background:#fee2e2;color:#b91c1c}
+.hcrow .vt{flex:1;min-width:0;display:flex;flex-direction:column}.hcrow .vt small{color:var(--muted);font-size:13px}.hcrow .hcn{color:var(--muted);font-size:13px}
 .finwarn{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:14px;padding:12px;font-size:16px;margin-top:8px}
 .rvreset{border:2px solid #fca5a5;background:#fff5f5;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:14px}
 .rvrb{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -787,6 +791,12 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <p class="sub" id="updSub"></p>
   <div id="updBody"></div>
   <div class="btnrow" style="margin-top:10px"><button class="big alt" data-close>Cancelar</button><button class="big" id="updGo" style="background:#0f6b4f">Guardar</button></div>
+</div></div>
+<div class="veil" id="vHistC"><div class="sheet" style="max-height:94vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="hcTitle">📜 Historial</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="hcSub"></p>
+  <div id="hcList"></div>
+  <button class="big alt" data-close style="margin-top:10px">Cerrar</button>
 </div></div>
 <div class="veil" id="vVia"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🛣️ Clientes sobre una vía</h2><button class="iconbtn" data-close>✕</button></div>
@@ -1689,7 +1699,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v18dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v21dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2137,10 +2147,10 @@ function render0(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -2149,7 +2159,7 @@ function render0(){
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("go w6 vfull","done","✓ Visitada")}`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">📅 ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
@@ -2186,6 +2196,7 @@ function onAct(e){
   if(a==="rep"){ repStart(i); return; }
   if(a==="forms"){ openForms(s); return; }
   if(a==="rcalle"){ rcAbrir(s); return; }
+  if(a==="histc"){ openHistC(s); return; }
   if(a==="copy"){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
@@ -3135,7 +3146,7 @@ function renderAll(){ setTimeout(()=>{ try{ allRecBtn(); }catch(e){} },0);
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
   const sinLoc=r=>{ const L=r.qr&&fixed.locs&&fixed.locs[r.qr]; return !(L&&(L.lat!=null||L.url)); };
-  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="carta" class="c">✉️ Carta${(window.cartaHecha&&cartaHecha(r.qr))?" ✓":""}</button></div>`:""}`;
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="hist">📜 Historial</button><button data-aa="carta" class="c">✉️ Carta${(window.cartaHecha&&cartaHecha(r.qr))?" ✓":""}</button></div>`:""}`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
@@ -3325,6 +3336,25 @@ $("#updGo").onclick=()=>{
 };
 $("#impUpd").addEventListener("change",()=>{ const on=$("#impUpd").checked; if(on) $("#impFz").checked=false; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; });
 $("#impFz").addEventListener("change",()=>{ if($("#impFz").checked) $("#impUpd").checked=false; });
+/* 📜 historial de un cliente: qué pasó cada día (lo visitó usted, se lo pasó a quién, novedad, quedó sin hacer) */
+function hhmmTxt(t){ try{ return new Date(t).toLocaleTimeString("es-CO",{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } }
+function openHistC(st){
+  const q=String(st.qr||""), nm=deacc(String(st.name||"").toLowerCase()), hoy=todayKey();
+  const E=[];
+  Object.values(routes).forEach(r=>(r.stops||[]).forEach(s=>{ const same=q?String(s.qr||"")===q:deacc(String(s.name||"").toLowerCase())===nm; if(same) E.push({date:r.date,s,r}); }));
+  E.sort((a,b)=>a.date<b.date?1:-1);
+  const rq=(()=>{ try{ return repQ().filter(x=>q&&String(x.qr)===q); }catch(e){ return []; } })();
+  $("#hcTitle").textContent="📜 "+(st.name||"Cliente");
+  $("#hcSub").textContent=(st.address||"")+(q?" · Caja "+q:"")+` · ${E.length} día${E.length!==1?"s":""} en sus rutas`;
+  $("#hcList").innerHTML=E.map(({date,s})=>{ let ic,tx,cl="";
+      if(s.status==="done"){ ic="✓"; tx="Lo visitó usted"+(s.at?" · "+hhmmTxt(s.at):""); cl="ok"; }
+      else if(s.status==="given"){ ic="👥"; tx="Se lo pasó a <b>"+esc(s.to||"un compañero")+"</b>"+(s.at?" · "+hhmmTxt(s.at):""); cl="giv"; }
+      else if(s.status==="closed"||s.status==="notfound"){ ic="⚠️"; tx="Lo visitó usted · reportado con novedad"+(s.at?" · "+hhmmTxt(s.at):""); cl="nov"; }
+      else { ic=date>=hoy?"⏳":"✕"; tx=date>=hoy?"Pendiente":"Quedó sin hacer"; cl=date>=hoy?"":"no"; }
+      const rep=rq.filter(x=>x.date===date).length;
+      return `<div class="hcrow ${cl}"><b class="hci">${ic}</b><div class="vt"><b>${esc(dateLabel(date))}</b><small>${tx}${s.xdow!=null?" · mezclado ("+esc(DOW_FULL[s.xdow]||"otro día")+")":""}${rep?" · 📸 reporte con foto":""}${s.note?" · 📝 "+esc(s.note):""}</small></div><b class="hcn">#${s.n||""}</b></div>`; }).join("")||`<div class="empty"><p>Este cliente todavía no aparece en ninguna ruta guardada.</p></div>`;
+  closeAll(); open("#vHistC");
+}
 function viaNum(v){ const m=String(v||"").replace(",",".").match(/\d+(\.\d+)?/); return m?+m[0]:null; }
 function viaRows(){
   const t=$("#viaT").value, n=viaNum($("#viaN").value), A=viaNum($("#viaA").value), B=viaNum($("#viaB").value), W=viaNum($("#viaW").value);
@@ -3375,6 +3405,7 @@ $("#allList").addEventListener("click",e=>{ if(e.target.closest(".allnav")) retu
     if(a==="copy") copy([r.name,r.address,r.qr?"Código QR "+r.qr:""].filter(Boolean).join("\n")).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
     else if(a==="carta"){ if(window.abrirCarta) abrirCarta(st); else toast("Cargando la carta… intente otra vez"); }
     else if(a==="rep") repStartObj(st);
+    else if(a==="hist") openHistC(st);
     return; }
   const el=e.target.closest(".allrow"); if(!el) return; allOpenK=allOpenK===el.dataset.k?null:el.dataset.k; renderAll(); });
 $("#allMap").onclick=()=>{ recRows=null; openAllMap(false); };
