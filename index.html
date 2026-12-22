@@ -95,6 +95,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + 
 .hcrow .hci{width:34px;height:34px;border-radius:50%;background:#e5e7eb;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
 .hcrow.ok .hci{background:#dcfce7;color:#166534}.hcrow.giv .hci{background:#dbeafe}.hcrow.nov .hci{background:#fef3c7}.hcrow.no .hci{background:#fee2e2;color:#b91c1c}
 .hcrow .vt{flex:1;min-width:0;display:flex;flex-direction:column}.hcrow .vt small{color:var(--muted);font-size:13px}.hcrow .hcn{color:var(--muted);font-size:13px}
+.fixnote button{display:inline-block;margin-left:8px;border:1px solid #0002;background:#fff;color:#6b7280;border-radius:8px;padding:4px 8px;font:inherit;font-size:12px;font-weight:700}
 .locantes{background:#fff7ed;border:1.5px solid #fdba74;border-radius:12px;padding:10px;font-size:14px;margin-bottom:10px}
 .locantes button{display:block;width:100%;margin-top:8px;border:1px solid #fdba74;background:#fff;border-radius:10px;padding:10px;font:inherit;font-weight:700;color:#9a3412}
 .finwarn{background:#fef3c7;border:2px solid #f59e0b;color:#92400e;border-radius:14px;padding:12px;font-size:16px;margin-top:8px}
@@ -666,6 +667,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div class="mic">🎤 <b>Para dictar:</b> toca la casilla y luego el <b>micrófono</b> de tu teclado. Hablas y se escribe solo.</div>
   <label for="fixText">📌 Nota fija <span style="font-weight:500">(sale todas las semanas con este cliente)</span></label>
   <textarea id="fixText" rows="3" placeholder="Ej: el encargado llega a las 10, la caja está detrás del mostrador"></textarea>
+  <div id="notaAntes" class="locantes" style="display:none;margin-top:8px"><span id="notaAntesT"></span><button id="notaDejar">Es de este cliente: volverla a poner</button></div>
   <label for="noteText">📝 Nota de hoy <span style="font-weight:500">(solo para esta visita)</span></label>
   <div class="quick" id="noteQuick" style="margin-bottom:8px">
     <button>No estaba el encargado</button><button>Cambié baterías</button><button>Retiré baterías</button><button>Volver en la tarde</button><button>No encontré la dirección</button><button>QR dañado</button>
@@ -1731,7 +1733,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v22dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v22dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -1761,6 +1763,33 @@ function locOf(s){ if(s&&s._ll) return s._ll; const L=locRaw(s); if(!L||!L.nm||!
   const k=s.qr+"|"+L.nm+"|"+L.ad+"|"+s.name+"|"+s.address; let v=locMemo.get(k);
   if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=otroSitio(L.nm,L.ad,s.name,s.address); locMemo.set(k,v); }
   return v?null:L; }
+/* 📌 las notas fijas también son del CLIENTE: si la caja pasó a otro punto, la nota del anterior no sale */
+function notaVieja(s){ const t=s&&s.qr&&fixed.notes[s.qr]; if(!t) return null; const o=fixed.nown&&fixed.nown[s.qr]; if(!o||!o.nm||!s.name) return null;
+  const k="n"+s.qr+"|"+o.nm+"|"+o.ad+"|"+s.name+"|"+s.address; let v=locMemo.get(k);
+  if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=otroSitio(o.nm,o.ad,s.name,s.address); locMemo.set(k,v); }
+  return v?{t,nm:o.nm,ad:o.ad}:null; }
+function notaOf(s){ return s&&s.qr&&fixed.notes[s.qr]&&!notaVieja(s)?fixed.notes[s.qr]:""; }
+function notaPon(s,t){ fixed.nown=fixed.nown||{}; if(t){ fixed.notes[s.qr]=t; fixed.nown[s.qr]={nm:s.name||"",ad:s.address||""}; } else { delete fixed.notes[s.qr]; delete fixed.nown[s.qr]; } persist(FIX); }
+function notaHtml(s){ const t=notaOf(s); return t?`<div class="fixnote">📌 ${esc(t)}<button data-nq="${esc(String(s.qr))}">Ya no aplica ✕</button></div>`:""; }
+// por qué clientes ha pasado una caja, del más viejo al más nuevo (rutas, listas guardadas y fuera de zona)
+function cajaHist(qr){ const q=String(qr), E=[]; const pon=(d,x)=>{ if(x&&x.name) E.push({d,nm:x.name,ad:x.address||""}); };
+  Object.values(routes).forEach(r=>(r.stops||[]).forEach(x=>{ if(String(x.qr||"")===q) pon(r.date,x); }));
+  Object.values(tpls).forEach(t=>(t.stops||[]).forEach(x=>{ if(String(x.qr||"")===q) pon(t.from||"0",x); }));
+  const L=fixed.locs&&fixed.locs[q]; if(L&&L.nm) pon(L.at?todayKeyOf(L.at):"0",{name:L.nm,address:L.ad});
+  const m=fz.mem&&fz.mem["q"+qrKey(q)]; if(m&&m.nm) pon("0",{name:m.nm,address:m.ad});
+  const f=(fz.stops||[]).find(x=>String(x.qr||"")===q); if(f) pon(fz.updated?todayKeyOf(fz.updated)+"~":"~",f);
+  return E.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0); }
+// notas de antes (sin dueño anotado): si la caja ya cambió de cliente, la nota es del anterior; si no, del actual
+function notaDuenos(){ fixed.nown=fixed.nown||{}; let n=0; Object.keys(fixed.notes).forEach(q=>{ if(fixed.nown[q]) return; const E=cajaHist(q); if(!E.length) return;
+    const u=E[E.length-1]; let o=u; for(let i=E.length-2;i>=0;i--) if(otroSitio(E[i].nm,E[i].ad,u.nm,u.ad)){ o=E[i]; break; }
+    fixed.nown[q]={nm:o.nm,ad:o.ad}; n++; }); if(n) persist(FIX); }
+// el mismo cliente con caja nueva: se le pasan su nota y su ubicación
+function cajaCambio(viejo,nuevo,s){ if(!viejo||!nuevo||viejo===nuevo) return; const S={qr:nuevo,name:s.name,address:s.address}; fixed.nown=fixed.nown||{};
+  if(fixed.notes[viejo]!=null&&(fixed.notes[nuevo]==null||notaVieja(S))){ fixed.notes[nuevo]=fixed.notes[viejo]; if(fixed.nown[viejo]) fixed.nown[nuevo]=fixed.nown[viejo]; else delete fixed.nown[nuevo]; delete fixed.notes[viejo]; delete fixed.nown[viejo]; }
+  if(fixed.locs[viejo]!=null&&(fixed.locs[nuevo]==null||locVieja(S))){ fixed.locs[nuevo]=fixed.locs[viejo]; delete fixed.locs[viejo]; } persist(FIX); }
+// la carta de retiro que se hizo con el cliente anterior tampoco cuenta para el nuevo
+function cartaOk(s){ const t=window.cartaHecha&&s.qr&&cartaHecha(s.qr); if(!t) return 0; const d=todayKeyOf(t), E=cajaHist(s.qr).filter(x=>x.d<=d+"~"), o=E[E.length-1]; return o&&otroSitio(o.nm,o.ad,s.name,s.address)?0:t; }
+window.mrdOtroSitio=(nm,ad,name,address)=>otroSitio(nm,ad,name,address); window.mrdCartaOk=cartaOk;
 function locVieja(s){ const L=locRaw(s); return L&&!locOf(s)?L:null; }   // la que quedó del cliente anterior de esa caja
 // a cada ubicación guardada se le anota de qué cliente es (las de antes: el que tenía la caja el día que se guardó)
 function locDuenos(){ let n=0; const H={};
@@ -1774,7 +1803,8 @@ function locDuenos(){ let n=0; const H={};
 // las distancias por calles guardadas de una caja trasladada tampoco sirven
 function roadSoltar(stops){ (stops||[]).forEach(s=>{ if(s.qr&&locVieja(s)){ if(ROAD.idx) delete ROAD.idx[s.qr]; if(ROADST.d) delete ROADST.d[s.qr]; } }); ordCache={k:null,v:null}; }
 // si solo le corrigieron el nombre o la dirección (mismo sitio), la ubicación sigue y se anota el dato nuevo
-function locAlDia(stops){ let n=0; (stops||[]).forEach(s=>{ const L=s.qr&&s.name&&s.address&&locOf(s); if(L&&(L.nm!==s.name||L.ad!==s.address)){ L.nm=s.name; L.ad=s.address; n++; } }); if(n) persist(FIX); }
+function locAlDia(stops){ let n=0; (stops||[]).forEach(s=>{ const L=s.qr&&s.name&&s.address&&locOf(s); if(L&&(L.nm!==s.name||L.ad!==s.address)){ L.nm=s.name; L.ad=s.address; n++; }
+    const o=s.qr&&s.name&&s.address&&notaOf(s)&&fixed.nown&&fixed.nown[s.qr]; if(o&&(o.nm!==s.name||o.ad!==s.address)){ o.nm=s.name; o.ad=s.address; n++; } }); if(n) persist(FIX); }
 function wazeUrl(s){ const L=locOf(s); return L&&L.lat!=null ? `https://waze.com/ul?ll=${L.lat},${L.lng}&navigate=yes` : `https://waze.com/ul?q=${mapsQ(s)}&navigate=yes`; }
 function gmapsUrl(s){ const L=locOf(s); if(L&&L.lat==null&&L.url) return L.url; return `https://www.google.com/maps/dir/?api=1&destination=${mapsQ(s)}&travelmode=driving`; }
 function mapsQ(s){
@@ -2081,7 +2111,7 @@ function render0(){
   $("#barFill").style.width=(mine?done/mine*100:0)+"%";
   { const c=2*Math.PI*19, f=mine?done/mine:0; const rf=$("#ringFill"); rf.style.strokeDasharray=c; rf.style.strokeDashoffset=c*(1-f); }
   document.querySelectorAll("#segFilter button").forEach(b=>b.classList.toggle("on",b.dataset.f===ui.filter));
-  { const nn=r.stops.filter(x=>x.qr&&fixed.notes[x.qr]).length; $("#notasN").textContent=nn; }
+  { const nn=r.stops.filter(x=>notaOf(x)).length; $("#notasN").textContent=nn; }
   document.querySelectorAll("#segOrder button").forEach(b=>b.classList.toggle("on",b.dataset.o===(r.order||"list")));
   const q=deacc($("#q").value.trim().toLowerCase());
   const dups=dupMap(r.stops);
@@ -2091,8 +2121,8 @@ function render0(){
     if(ui.filter==="pend" && (s.status==="done"||s.status==="given")) return false;
     if(ui.filter==="given" && s.status!=="given") return false;
     if(ui.filter==="done" && s.status!=="done") return false;
-    if(ui.filter==="notas" && !(s.qr&&fixed.notes[s.qr])) return false;
-    if(q && !deacc(("#"+s.n+" "+s.name+" "+s.address+" "+s.qr+" "+s.hood+" "+(fixed.notes[s.qr]||"")+(s.qr&&!locOf(s)?" falta ubicacion":"")).toLowerCase()).includes(q)) return false;
+    if(ui.filter==="notas" && !notaOf(s)) return false;
+    if(q && !deacc(("#"+s.n+" "+s.name+" "+s.address+" "+s.qr+" "+s.hood+" "+notaOf(s)+(s.qr&&!locOf(s)?" falta ubicacion":"")).toLowerCase()).includes(q)) return false;
     return true;
   });
   if(ui.filter==="done") idx.sort((a,b)=>(r.stops[b].at||0)-(r.stops[a].at||0));
@@ -2210,10 +2240,10 @@ function render0(){
     const locBtn=s.qr?`<button data-a="loc" data-i="${i}">📍 ${locOf(s)?"Cambiar ubicación":"Guardar ubicación"}</button>`:"";
     if(s.status==="given"){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Recuperar</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${cartaOk(s)?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else if(isDone){
       acts=`<button data-a="note" data-i="${i}">📝 Nota</button><button data-a="undo" data-i="${i}">↩︎ Deshacer</button><button data-a="more" data-i="${i}">${openMore.has(i)?"✕ Cerrar":"⋯ Más"}</button>`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${cartaOk(s)?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="edit" data-i="${i}">✏️ Editar</button>${locBtn}`;
     } else {
       const n=nextAfter(r,i), nx=n!==undefined?r.stops[n]:null;
       const goBtn=(cls,a,label)=>`<button class="${cls}" data-a="${a}" data-i="${i}"${nx?` data-n="${n}"`:""}>${label}</button>`;
@@ -2222,13 +2252,13 @@ function render0(){
          <a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze" title="Waze" class="ic">🚗<small>Waze</small></a>
          <button data-a="more" data-i="${i}" class="ic">${openMore.has(i)?"✕":"⋯"}<small>${openMore.has(i)?"Cerrar":"Más"}</small></button>
          ${goBtn("go w6 vfull","done","✓ Visitada")}`;
-      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${(window.cartaHecha&&cartaHecha(s.qr))?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
+      more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${cartaOk(s)?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${s.xdow===7?"fzcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">${s.xdow===7?"🌐":"📅"} ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
       <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${chips.join("")}</div>
-      ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
+      ${notaHtml(s)}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
       ${s.status==="pend"&&fzDe(s)?`<div class="fzcrow"><button data-a="fzed" data-i="${i}">✏️ Dirección y ubicación</button>${esFzK(cur)?`<span>¿Es de un día?</span><div class="fzd">${[1,2,3,4,5].map(d=>`<button data-a="fzdia" data-i="${i}" data-d="${d}">${FZ_LBL[d]}</button>`).join("")}</div>`:""}</div>`:""}
@@ -2401,7 +2431,7 @@ function applyToRoute(r,newStops,zone){
   const out=[];
   newStops.forEach(s=>{
     const o=m.get(s);
-    if(o){ Object.assign(o,pickInfo(s)); out.push(o); }
+    if(o){ if(o.note&&o.status==="pend"&&otroSitio(o.name,o.address,s.name,s.address)) o.note=""; Object.assign(o,pickInfo(s)); out.push(o); }
     else out.push(freshStop(s));
   });
   // los que ya no están: se quitan si estaban pendientes; si ya los marcaste (o los agregaste a mano, sin Caja) se conservan
@@ -2455,7 +2485,7 @@ $("#adGo").onclick=()=>{
   const upd=(arr,fresh)=>{
     const ex=arr.find(s=>s.n===n) || (qr&&arr.find(s=>s.qr===qr));
     if(ex){ const oldQr=ex.qr; Object.assign(ex,{n,name:info.name,address:info.address,hood:info.hood,c:info.c,k:info.k,qr:qr||ex.qr,id:qr||ex.id});
-      if(qr&&oldQr&&qr!==oldQr) ["notes","locs"].forEach(f=>{ if(fixed[f]&&fixed[f][oldQr]!=null&&fixed[f][qr]==null){ fixed[f][qr]=fixed[f][oldQr]; delete fixed[f][oldQr]; } });
+      if(qr&&oldQr&&qr!==oldQr) cajaCambio(oldQr,qr,ex);
       return "upd"; }
     arr.push(fresh?freshStop(info):pickInfo(info)); arr.sort((a,b)=>(a.n||0)-(b.n||0)); return "new";
   };
@@ -2611,7 +2641,7 @@ $("#rvGo").onclick=()=>{
     if(c.ok){ nCh++;
       if(c.t==="qr"){
         const rs=routes[date]&&routes[date].stops.find(x=>x.qr===c.old.qr); if(rs){ rs.qr=c.s.qr; rs.id=c.s.qr; }
-        ["notes","locs"].forEach(f=>{ if(fixed[f]&&fixed[f][c.old.qr]!=null&&(fixed[f][c.s.qr]==null||(f==="locs"&&locVieja(c.s)))){ fixed[f][c.s.qr]=fixed[f][c.old.qr]; delete fixed[f][c.old.qr]; } });
+        cajaCambio(c.old.qr,c.s.qr,c.s);
         persist(FIX);
       }
       return; }
@@ -2651,14 +2681,18 @@ function openNote(i){
   noteI=i; const s=routes[cur].stops[i];
   $("#noteTitle").textContent="#"+s.n+" "+s.name; $("#noteText").value=s.note||"";
   $("#noteSub").textContent=s.address||"";
-  $("#fixText").value=(s.qr&&fixed.notes[s.qr])||""; $("#fixText").disabled=!s.qr;
+  $("#fixText").value=notaOf(s);
+  { const V=notaVieja(s); $("#notaAntes").style.display=V?"block":"none"; if(V) $("#notaAntesT").innerHTML=`🔁 La caja traía esta nota de <b>${esc(V.nm)}</b>: “${esc(V.t)}”. A este cliente no le sale.`; } $("#fixText").disabled=!s.qr;
   open("#vNote");
 }
 $("#noteQuick").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const t=$("#noteText"); t.value=t.value.trim()?t.value.trim()+". "+b.textContent:b.textContent; });
+$("#notaDejar").onclick=()=>{ const s=routes[cur].stops[noteI], V=notaVieja(s); if(V){ $("#fixText").value=V.t; $("#notaAntes").style.display="none"; toast("Toque Guardar para dejarla"); } };
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-nq]"); if(!b) return; const q=b.dataset.nq, t=fixed.notes[q], o=fixed.nown&&fixed.nown[q]; if(t==null) return;
+  notaPon({qr:q},""); render(); { const n=b.closest(".fixnote"); if(n&&n.isConnected) n.remove(); } toast("📌 Nota quitada",()=>{ fixed.notes[q]=t; if(o) fixed.nown[q]=o; persist(FIX); render(); }); });
 $("#noteSave").onclick=()=>{
   const s=routes[cur].stops[noteI]; const nt=$("#noteText").value.trim();
   if(nt!==(s.note||"")){ s.note=nt; persist(cur); }
-  if(s.qr){ const fx=$("#fixText").value.trim(); if(fx!==(fixed.notes[s.qr]||"")){ if(fx) fixed.notes[s.qr]=fx; else delete fixed.notes[s.qr]; persist(FIX); } }
+  if(s.qr){ const fx=$("#fixText").value.trim(); if(fx!==notaOf(s)) notaPon(s,fx); }
   closeAll(); render(); toast("Nota guardada");
 };
 
@@ -2682,7 +2716,10 @@ function sameStop(a,b){ return a.qr? a.qr===b.qr : (a.id===b.id); }
 function editEverywhere(s,fn){
   const t=routes[cur]&&routes[cur].fromTpl&&tpls[routes[cur].fromTpl] || Object.values(tpls).find(t=>t.zone&&t.zone===routes[cur].zone);
   const ts=t?t.stops.find(x=>sameStop(x,s)):null;
-  const ff=fzDe(s); fn(s); if(ts){ fn(ts); persist(t.key); }
+  const nt=notaOf(s), L0=locOf(s), q0=s.qr;
+  const ff=fzDe(s); fn(s);
+  if(s.qr&&s.qr===q0){ if(nt&&!notaOf(s)) notaPon(s,nt); if(L0&&!locOf(s)&&locRaw(s)===L0){ L0.nm=s.name||""; L0.ad=s.address||""; persist(FIX); } }   // corrección a mano: sigue siendo el mismo cliente
+  if(ts){ fn(ts); persist(t.key); }
   if(ff){ fzCambia(ff,{name:s.name,address:s.address,qr:s.qr,n:s.n}); fzSave(); fzSync(); }
 }
 function openEdit(i){
@@ -2702,7 +2739,7 @@ $("#edSave").onclick=()=>{
   if(!wantSur && hasSur) addr=addr.replace(/\s*\bsur\b/ig,"").trim();
   const oldQr=s.qr;
   editEverywhere(s,x=>{ if(!isNaN(n)) x.n=n; x.name=name; if(addr!==x.address){ x.address=addr; const g=grid(addr); x.c=g.c; x.k=g.k; } if(qr&&qr!==x.qr){ x.qr=qr; x.id=qr; } });
-  if(qr && oldQr && qr!==oldQr){ ["notes","locs"].forEach(f=>{ if(fixed[f]&&fixed[f][oldQr]!=null && fixed[f][qr]==null){ fixed[f][qr]=fixed[f][oldQr]; delete fixed[f][oldQr]; } }); persist(FIX); }
+  if(qr && oldQr && qr!==oldQr) cajaCambio(oldQr,qr,s);
   persist(cur); closeAll(); render(); toast("Cliente corregido");
   if(addrReturn){ addrReturn=false; setTimeout(openAddr,60); }
 };
@@ -3216,7 +3253,7 @@ function renderAll(){ setTimeout(()=>{ try{ allRecBtn(); }catch(e){} },0);
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
   const sinLoc=r=>{ const L=r.qr&&locOf(r); return !(L&&(L.lat!=null||L.url)); };
-  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="hist">📜 Historial</button><button data-aa="carta" class="c">✉️ Carta${(window.cartaHecha&&cartaHecha(r.qr))?" ✓":""}</button></div>`:""}`;
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}"><div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="hist">📜 Historial</button><button data-aa="carta" class="c">✉️ Carta${cartaOk(r)?" ✓":""}</button></div>`:""}`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
@@ -3517,11 +3554,11 @@ $("#bakIn").onclick=()=>{
   Object.entries(d.routes||{}).forEach(([k,v])=>{ if(!routes[k]||(v.updated||0)>(routes[k].updated||0)||!routes[k].stops.length){ routes[k]=v; n++; } });
   Object.entries(d.tpls||{}).forEach(([k,v])=>{ if(!tpls[k]||(v.updated||0)>(tpls[k].updated||0)){ tpls[k]=v; n++; } });
   if(d.fz&&d.fz.stops&&d.fz.stops.length&&(!fz.stops.length||(d.fz.updated||0)>(fz.updated||0))){ fz=d.fz; fzSave(); }
-  if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
+  if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ fixed.nown=Object.assign(fixed.nown||{},d.fixed.nown||{}); Object.keys(d.fixed.notes||{}).forEach(q=>{ if(!(d.fixed.nown||{})[q]) delete fixed.nown[q]; }); Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
   if(d.roadpt){ ROADPT=Object.assign({},d.roadpt,ROADPT); try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
   if(d.trk) Object.entries(d.trk).forEach(([day,a])=>{ try{ const k="mrd_trk_"+day, old=JSON.parse(localStorage.getItem(k)||"[]"); if(Array.isArray(a)&&a.length>old.length){ localStorage.setItem(k,JSON.stringify(a)); if(trkKey===k) trkMem=a.slice(); } }catch(e){} });
   if(d.jefe&&!jefeNum()){ try{ localStorage.setItem("mrd_jefe",d.jefe); $("#repJefe").value=d.jefe; }catch(e){} }
-  migrate(); try{ locDuenos(); }catch(e){} saveLocal(); [...Object.keys(routes),...Object.keys(tpls),FIX].forEach(k=>persist(k));
+  migrate(); try{ locDuenos(); notaDuenos(); }catch(e){} saveLocal(); [...Object.keys(routes),...Object.keys(tpls),FIX].forEach(k=>persist(k));
   cur = routes[todayKey()]&&routes[todayKey()].stops.length ? todayKey() : cur;
   closeAll(); render(); toast("✓ Datos cargados: "+Object.keys(d.routes||{}).length+" días, "+Object.keys((d.fixed||{}).locs||{}).length+" ubicaciones");
 };
@@ -3540,7 +3577,7 @@ function showPin(i){
   const r=routes[cur], s=r.stops[i];
   const st=s.status==="given"?"👥 Pasado a "+(s.to||"compañero"):(s.status==="closed"||s.status==="notfound")?"⚠️ Reportado con novedad":(s.status==="done"?"✓ Visitada (tu última)":(isLater(s)?"🕑 Abre "+hrLabel(s.opens):"Abierta ya"));
   $("#mapInfo").innerHTML=`<div class="card"><div class="row1 pincopy" data-a="copy" data-i="${i}" title="Toque para copiar nombre, dirección y caja"><div class="num">${s.n}</div><div class="main"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div><div class="chips"><span class="chip">${st}</span>${s.qr?`<span class="chip">📋 Caja ${esc(s.qr)}</span>`:""}<span class="chip cphint">Toque para copiar</span></div></div></div>
-    ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
+    ${notaHtml(s)}
     ${pinEtaHtml(r,i)}${TM.kind==="pend"&&s.status==="pend"?`<div class="pinmark"><button class="pp${mapSelHas(i)?" on":""}"${s.xdow!=null?" hidden":""} id="pinPass" data-i="${i}">${mapSelHas(i)?"✓ Escogido":"👥 Pasar"}</button><button class="pv" data-a="done" data-i="${i}">✓ Visitada</button></div>`:""}
     <div class="acts"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener" data-nav="maps">📍 Maps</a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener" data-nav="waze">🚗 Waze</a><button id="mapGoList" data-i="${i}">📋 Ver</button><button id="mapShare">📤 Compartir</button></div><button class="big alt" id="mapHere" style="padding:10px;margin-top:8px">📍 Estoy aquí (arrancar desde este)</button></div>`;
   $("#mapShare").onclick=()=>shareLoc(s);
@@ -4293,7 +4330,7 @@ function fzSync(){
     const esF=esFzK(r.date), mio=s=>(esF||s.xdow===7)&&s.status==="pend";   // en la ruta de fuera de zona van los señalados FZ
     r.stops=r.stops.filter(s=>{ if(!mio(s)) return true; const f=by.get(fzK(s)); return !!f&&(esF?f.fzd===0:(f.fzd==null||f.fzd===d)); });
     if(r.stops.length!==n0) mv=true;
-    r.stops.forEach(s=>{ if(!mio(s)) return; const f=by.get(fzK(s)); if(f&&["n","name","address","bat","power"].some(k=>(s[k]??"")!==(f[k]??""))){ Object.assign(s,pickInfo(f)); mv=true; } });
+    r.stops.forEach(s=>{ if(!mio(s)) return; const f=by.get(fzK(s)); if(f&&["n","name","address","bat","power"].some(k=>(s[k]??"")!==(f[k]??""))){ if(s.note&&otroSitio(s.name,s.address,f.name,f.address)) s.note=""; Object.assign(s,pickInfo(f)); mv=true; } });
     const hay=new Set(r.stops.map(fzK)), no=new Set(r.fzno||[]);
     if(esF||(d>=1&&d<=5)) (fz.stops||[]).forEach(f=>{ const k=fzK(f); if(f.fzd!==(esF?0:d)||hay.has(k)||no.has(k)) return; r.stops.push(Object.assign(freshStop(f),esF?{}:{xdow:7})); hay.add(k); mv=true; });
     if(mv){ ch++; ordCache={k:null,v:null}; persist(r.date); } });
@@ -4301,12 +4338,13 @@ function fzSync(){
 /* ✏️ direcciones que usted corrige: quedan guardadas y se vuelven a poner aunque el jefe mande la mala (hasta que él la cambie) */
 const fzFixK=(s)=>fzK({qr:s.qr,name:s.nm0||s.name,address:s.ad0||s.address});
 function fzCambia(f,v){
-  const L=locRaw(f), buena=L&&locOf(f), n0=f.nm0||f.name||"", a0=f.ad0||f.address||"", mk=fz.mem&&fz.mem[fzK(f)];
+  const L=locRaw(f), buena=L&&locOf(f), nt=notaOf(f), n0=f.nm0||f.name||"", a0=f.ad0||f.address||"", mk=fz.mem&&fz.mem[fzK(f)];
   fz.fix=fz.fix||{}; delete fz.fix[fzFixK(f)]; if(mk) delete fz.mem[fzK(f)];
   if(v.qr) f.qr=f.id=v.qr; if(v.n) f.n=v.n; f.name=v.name; if(v.address!==f.address){ f.address=v.address; const g=grid(v.address); f.c=g.c; f.k=g.k; }
   if(f.name!==n0||f.address!==a0){ f.nm0=n0; f.ad0=a0; fz.fix[fzFixK(f)]={nm0:n0,ad0:a0,nm:f.name,ad:f.address}; } else { delete f.nm0; delete f.ad0; }
   if(f.fzd!=null) fzPon(f,f.fzd);
   if(buena){ L.nm=f.name; L.ad=f.address; persist(FIX); }
+  if(nt&&fixed.notes[f.qr]===nt) notaPon(f,nt);
 }
 function fzArregla(stops){ const F=fz.fix||{}; (stops||[]).forEach(s=>{ const x=F[fzK(s)]; if(!x||!sameTxt(s.address,x.ad0)||!sameTxt(s.name,x.nm0)) return;
   s.nm0=s.name; s.ad0=s.address; s.name=x.nm; s.address=x.ad; const g=grid(s.address); s.c=g.c; s.k=g.k; }); }
@@ -4625,7 +4663,7 @@ $("#scanFile").addEventListener("change",async()=>{
   const sig=nx?" y siguiente":"";
   $("#scanTitle").textContent="✓ Caja "+s.qr;
   $("#scanSub").textContent=s.status==="done"?"Esta parada ya estaba marcada como visitada ("+hhmm(s.at)+").":"Es la parada #"+s.n+" de tu ruta.";
-  $("#scanBody").innerHTML=`<div class="scanbox"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div>${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
+  $("#scanBody").innerHTML=`<div class="scanbox"><div class="name">${esc(s.name)}</div><div class="addr">${esc(s.address)}</div>${notaHtml(s)}
     <div class="acts">${goBtn("go w6 vfull","done","✓ Visitada"+sig)}${goBtn("nf w6","notfound","❓ No encontrada"+sig)}</div></div>`;
 });
 
@@ -4647,7 +4685,7 @@ async function cleanOld(manual){
   }catch(e){ if(manual) toast("No se pudo limpiar"); }
 }
 $("#histClean").onclick=()=>cleanOld(true);
-ensureToday(); try{ locDuenos(); fzSync(); }catch(e){} saveLocal();
+ensureToday(); try{ locDuenos(); notaDuenos(); fzSync(); }catch(e){} saveLocal();
 cur = routes[todayKey()] ? todayKey() : ((ui.cur && routes[ui.cur]) ? ui.cur : null);
 try{ if(cur) roadSoltar(routes[cur].stops); }catch(e){}
 setSync(); render(); gpsStart(); vozWake();
@@ -4669,7 +4707,7 @@ setSync(); render(); gpsStart(); vozWake();
     const toPush=[];
     Object.keys(remote).forEach(k=>{ const loc=getDoc(k); if(!loc || (remote[k].updated||0)>(loc.updated||0)){ if(k===FIX) fixed=remote[k]; else if(isTpl(k)) tpls[k]=remote[k]; else routes[k]=remote[k]; } });
     [...Object.keys(routes),...Object.keys(tpls),...(fixed.updated?[FIX]:[])].forEach(k=>{ const loc=getDoc(k); if(!remote[k] || (loc.updated||0)>(remote[k].updated||0)) toPush.push(k); });
-    migrate(); ensureToday(); try{ locDuenos(); fzSync(); }catch(e){} saveLocal();
+    migrate(); ensureToday(); try{ locDuenos(); notaDuenos(); fzSync(); }catch(e){} saveLocal();
     for(const k of toPush) await flush(k);
     setSync(); render();
   }catch(e){ cloudOK=false; setSync(); }

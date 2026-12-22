@@ -155,7 +155,7 @@ async function hacer(compartir){
   const d=datos();
   if(!d.nombre){msg("Escriba el nombre del negocio.",1);q("cNombre").focus();return}
   const k=cajaKey(d.caja);
-  if(k){const nits=leerJ(NIT_KEY); if(d.nit) nits[k]=d.nit; else delete nits[k]; grabarJ(NIT_KEY,nits);}
+  if(k){const nits=leerJ(NIT_KEY), own=leerJ("mrd_carta_own"); if(d.nit){ nits[k]=d.nit; own[k]={nm:d.nombre||"",ad:d.direccion||(q("cDir")&&q("cDir").value)||""}; } else { delete nits[k]; delete own[k]; } grabarJ(NIT_KEY,nits); grabarJ("mrd_carta_own",own);}
   let bytes; try{bytes=crearPDF(d)}catch(e){msg("No se pudo armar la carta.",1);return}
   const nom=nombreArchivo(d), blob=new Blob([bytes],{type:"application/pdf"});
   if(compartir){
@@ -184,7 +184,9 @@ window.abrirCarta=function(s){
   q("cCaja").value=s.qr||"";
   q("cCiudad").value="Bogotá D.C.";
   q("cFecha").value=hoy();
-  q("cNit").value=(k&&leerJ(NIT_KEY)[k])||"";
+  // el NIT guardado es del cliente que tenía la caja: si ahora es otro, va en blanco
+  const ow=k&&leerJ("mrd_carta_own")[k], otro=ow?(window.mrdOtroSitio&&mrdOtroSitio(ow.nm,ow.ad,s.name,s.address)):(k&&leerJ(HECHAS_KEY)[k]&&window.mrdCartaOk&&!mrdCartaOk(s));
+  q("cNit").value=(k&&!otro&&leerJ(NIT_KEY)[k])||"";
   msg(""); vista();
   q("vCarta").classList.add("show");
   q("vCarta").querySelector(".sheet").scrollTop=0;
