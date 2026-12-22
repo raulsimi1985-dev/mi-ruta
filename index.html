@@ -437,6 +437,10 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .card.xdcard{background:#fdf8ff}
 .card.fzcard{background:#ecfeff}.card.fzcard::before{background:#0e7490!important}.card.fzcard .tag-xd{background:#0e7490}.card.fzcard .hd .num.xd{background:#cffafe!important;color:#0e7490!important;outline-color:#22d3ee}
 .fzbox{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:1.5px solid #0e7490;border-radius:14px;background:#ecfeff;color:#155e75;padding:11px 12px;font:inherit;font-size:14.5px;text-align:left}
+.fzbar{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:0;border-radius:14px;background:#155e75;color:#fff;padding:12px;font:inherit;font-size:14.5px;text-align:left}
+.fzbar[hidden]{display:none}.fzbar span{margin-left:auto;font-weight:800;background:#fff;color:#155e75;border-radius:9px;padding:5px 9px;font-size:13px}
+.fzed{display:flex;gap:6px;margin-top:6px}.fzed button,.fzed a,.fzcrow>button{border:1px solid #a5f3fc;background:#ecfeff;color:#155e75;border-radius:9px;padding:7px 10px;font:inherit;font-size:13px;font-weight:700;text-decoration:none}
+.fzcrow{margin:6px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fzcrow span{font-size:12.5px;color:var(--muted);font-weight:700}.fzcrow .fzd{flex:1 0 100%}
 .fzbox[hidden]{display:none}.fzbox span{margin-left:auto;font-weight:800}
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
 .updchk{background:#f0fdf4!important;border-color:#86efac!important;margin-bottom:6px}
@@ -626,6 +630,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div id="batBox" class="batbox" hidden></div>
   <button id="repBox" class="repbox" hidden></button>
   <button id="fzBox" class="fzbox" hidden></button>
+  <button id="fzBar" class="fzbar" hidden></button>
   <div class="list" id="list"></div>
 </div>
 
@@ -698,6 +703,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
   <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
   <button class="big" id="histXd" style="background:#c026d3">📅 Mezclar clientes de otro día</button>
+  <button class="big" id="histFzR" style="background:#155e75">🌐 Abrir la ruta de fuera de zona</button>
   <button class="big alt" id="histFz" style="margin-top:8px">🌐 Fuera de zona (pegar y señalar el día)</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
@@ -765,11 +771,28 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 <div class="veil" id="vFz"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🌐 Fuera de zona</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="fzSub"></p>
+  <button class="big" id="fzRuta" style="display:none;background:#155e75;padding:12px;margin-bottom:8px"></button>
   <button class="big" id="fzPaste" style="background:#0e7490;padding:12px"></button>
   <div class="alldays" id="fzTabs"></div>
   <button class="big" id="fzOk" style="display:none;margin:4px 0 8px;background:#16a34a;padding:11px"></button>
   <div id="fzList"></div>
   <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
+</div></div>
+<div class="veil" id="vFzEd"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="feT"></h2><button class="iconbtn" data-close>✕</button></div>
+  <label for="feName">Nombre</label><input type="text" id="feName" autocomplete="off">
+  <label for="feAddr">Dirección</label><textarea id="feAddr" rows="2"></textarea>
+  <p class="sub" id="feOrig" style="margin:4px 0"></p>
+  <a class="nlmap" id="feMaps" target="_blank" rel="noopener" style="display:block">🗺️ Ver esa dirección en Google Maps</a>
+  <div id="feLocBox">
+    <label for="feLoc" style="margin-top:10px">📍 Ubicación exacta (números o enlace de Google Maps)</label>
+    <input type="text" id="feLoc" placeholder="Ej: 4.72345, -74.05678" autocomplete="off">
+    <div class="locprev" id="fePrev"></div>
+    <button class="big alt" id="feGps" style="padding:11px;margin-top:6px">🛰️ Estoy en la puerta: usar mi GPS</button>
+  </div>
+  <label style="margin-top:10px">📅 ¿De qué día es?</label>
+  <div class="fzd" id="feDia"></div>
+  <button class="big" id="feSave" style="margin-top:14px">Guardar</button>
 </div></div>
 <div class="veil" id="vFin"><div class="sheet" style="text-align:center">
   <div style="font-size:54px;line-height:1">🏁</div>
@@ -1668,7 +1691,7 @@ migrate();
 function todayKeyOf(ts){ const d=new Date(ts); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function todayKey(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 const DIAS=["dom","lun","mar","mié","jue","vie","sáb"], MESES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
-function dateLabel(k){ const [y,m,d]=k.split("-").map(Number); const dt=new Date(y,m-1,d); return DIAS[dt.getDay()]+" "+d+" "+MESES[m-1]+" "+y; }
+function dateLabel(k){ const [y,m,d]=k.split("-").map(Number); const dt=new Date(y,m-1,d); return DIAS[dt.getDay()]+" "+d+" "+MESES[m-1]+" "+y+(/-fz$/.test(k)?" · fuera de zona":""); }
 function shortDate(k){ const [y,m,d]=k.split("-"); return (+d)+"/"+(+m)+"/"+y.slice(2); }
 function hhmm(ts){ const d=new Date(ts); let h=d.getHours(), m=String(d.getMinutes()).padStart(2,"0"); const ap=h>=12?"p. m.":"a. m."; h=h%12||12; return h+":"+m+" "+ap; }
 function pickCurrent(){
@@ -1708,7 +1731,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v22dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v22dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2088,7 +2111,7 @@ function render0(){
     let prev=anchorPt(r);
     idx.forEach(i=>{ const s=r.stops[i]; if(s.status!=="pend") return; if(prev) leg[i]=dist(prev,s); prev=s; });
     // hora estimada de llegada a cada cliente: moto a ≈18 km/h en ciudad + el tiempo que se demora en cada cliente
-    if(cur===todayKey()){
+    if(esHoyK(cur)){
       const SPD=5, pc=paceMs(r), legs=Object.values(leg); const avgLeg=legs.length?legs.reduce((a,b)=>a+b,0)/legs.length/SPD*1000:0;
       const svc=pc.per?Math.max(2*60000,Math.min(30*60000,pc.per-avgLeg)):5*60000;
       let t=Math.max(Date.now(),pc.last||0), first=true;
@@ -2179,6 +2202,7 @@ function render0(){
     if(nDup[s.n]>1) warns.push(`⚠️ Número #${s.n} repetido`);
     if(!s.name||looksAddr) warns.push("⚠️ Sin nombre de cliente");
     if(!s.qr) warns.push("⚠️ Sin Caja");
+    if(esFzK(cur)&&s.status==="pend"){ const u=fzUltima(s); if(u) chips.push(`<span class="chip">✓ Ya lo visitó el ${dateLabel(u).split(" · ")[0].replace(/ \d{4}$/,"")}</span>`); }
     warns.forEach(w=>chips.push(`<span class="chip warn">${w}</span>`));
     if(dups[i]) chips.push(`<span class="chip dup">🔁 Repetido (también #${dups[i].map(j=>r.stops[j].n).join(", #")})</span>`);
     let acts;
@@ -2207,6 +2231,7 @@ function render0(){
       ${s.qr&&fixed.notes[s.qr]?`<div class="fixnote">📌 ${esc(fixed.notes[s.qr])}</div>`:""}
       ${s.note?`<div class="note">📝 ${esc(s.note)}</div>`:""}
       ${stkRow(s,i)}
+      ${s.status==="pend"&&fzDe(s)?`<div class="fzcrow"><button data-a="fzed" data-i="${i}">✏️ Dirección y ubicación</button>${esFzK(cur)?`<span>¿Es de un día?</span><div class="fzd">${[1,2,3,4,5].map(d=>`<button data-a="fzdia" data-i="${i}" data-d="${d}">${FZ_LBL[d]}</button>`).join("")}</div>`:""}</div>`:""}
       <div class="acts${!isDone&&s.status!=="given"?" c1":""}">${acts}</div>
       <div class="more${openMore.has(i)?" show":""}" data-m="${i}">${more}</div>
       ${warns.length?`<div class="fixbar"><span>¿Este cliente sobra o está mal?</span><button data-a="edit" data-i="${i}">✏️ Corregir</button><button class="del" data-a="del" data-i="${i}">🗑 Borrar</button></div>`:""}
@@ -2236,6 +2261,8 @@ function onAct(e){
   if(a==="forms"){ openForms(s); return; }
   if(a==="rcalle"){ rcAbrir(s); return; }
   if(a==="histc"){ openHistC(s); return; }
+  if(a==="fzed"){ const f=fzDe(s); if(f){ feVolver=false; openFzEd(f); } return; }
+  if(a==="fzdia"){ const f=fzDe(s), d=+b.dataset.d; if(!f) return; fzPon(f,d); fzSave(); fzSync(); openMore.clear(); render(); toast(`${f.name}: ahora le sale los ${DOW_FULL[d]}`,()=>{ fzPon(f,0); fzSave(); fzSync(); render(); }); return; }
   if(a==="copy"){
     const t=[s.name, s.address, s.qr?"Código QR "+s.qr:""].filter(Boolean).join("\n");
     copy(t).then(ok=>toast(ok?"Copiado: nombre, dirección y QR":"No se pudo copiar"));
@@ -2329,7 +2356,8 @@ $("#impText").addEventListener("input",updPrev);
 $("#btnAdd").onclick=openImport; $("#histNew").onclick=openImport;
 /* ---------- rutas por día de la semana ---------- */
 const DOW_FULL=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
-function dowOf(k){ const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getDay(); }
+const esFzK=k=>/-fz$/.test(String(k||"")), esHoyK=k=>String(k||"").slice(0,10)===todayKey();   // "2026-12-22-fz" = la ruta de fuera de zona hecha ese día
+function dowOf(k){ if(esFzK(k)) return 7; const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getDay(); }
 function slug(t){ return deacc(t.toLowerCase()).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"ruta"; }
 function tplKeyFor(zone,date){ return "tpl_"+(zone?slug(zone):"dia-"+dowOf(date)); }
 const INFO=["n","name","address","hood","c","k","opens","bat","power","tasks","qr","addrOk"];
@@ -2482,6 +2510,7 @@ $("#impGo").onclick=()=>{
   const p=parseList($("#impText").value); const date=$("#impDate").value||p.date||todayKey();
   if(!p.stops.length){ toast("No encontré clientes en el texto. Revisa que copiaste la lista completa."); return; }
   if($("#impFz").checked){ fzImport(p); return; }
+  fzArregla(p.stops);
   const key=tplKeyFor(p.zone,date), old=tpls[key], route=routes[date];
   // con qué comparar: la ruta de ese día, la ruta guardada de esa zona, o la de ese mismo día de la semana: la que más se parezca
   const resetMode=!!(window.__rvReset&&route&&route.stops.length); window.__rvReset=false;
@@ -2653,7 +2682,8 @@ function sameStop(a,b){ return a.qr? a.qr===b.qr : (a.id===b.id); }
 function editEverywhere(s,fn){
   const t=routes[cur]&&routes[cur].fromTpl&&tpls[routes[cur].fromTpl] || Object.values(tpls).find(t=>t.zone&&t.zone===routes[cur].zone);
   const ts=t?t.stops.find(x=>sameStop(x,s)):null;
-  fn(s); if(ts){ fn(ts); persist(t.key); }
+  const ff=fzDe(s); fn(s); if(ts){ fn(ts); persist(t.key); }
+  if(ff){ fzCambia(ff,{name:s.name,address:s.address,qr:s.qr,n:s.n}); fzSave(); fzSync(); }
 }
 function openEdit(i){
   noteI=i; const s=routes[cur].stops[i];
@@ -2691,7 +2721,7 @@ $("#histList").addEventListener("click",e=>{
   cur=k; ui.filter="pend"; closeAll(); render(); window.scrollTo(0,0);
 });
 $("#cfGo").onclick=()=>{
-  if(delStop){ const s=delStop; delStop=null; const r=routes[cur];
+  if(delStop){ const s=delStop; delStop=null; const r=routes[cur]; fzNoHoy(r,[s]);
     r.stops=r.stops.filter(x=>x!==s);
     const t=r.fromTpl&&tpls[r.fromTpl] || Object.values(tpls).find(t=>t.zone&&t.zone===r.zone);
     if(t){ t.stops=t.stops.filter(x=>!(sameStop(x,s)&&x.n===s.n&&x.name===s.name)); persist(t.key); }
@@ -2981,7 +3011,7 @@ function etaFor(r){
   const o=orderedIdx(r).filter(i=>r.stops[i].status==="pend"&&!isLater(r.stops[i]));
   const leg={}, eta={}; let prev=anchorPt(r);
   o.forEach(i=>{ if(prev) leg[i]=dist(prev,r.stops[i]); prev=r.stops[i]; });
-  if(cur===todayKey()){ const SPD=5, pc=paceMs(r), L=Object.values(leg), avg=L.length?L.reduce((a,b)=>a+b,0)/L.length/SPD*1000:0;
+  if(esHoyK(cur)){ const SPD=5, pc=paceMs(r), L=Object.values(leg), avg=L.length?L.reduce((a,b)=>a+b,0)/L.length/SPD*1000:0;
     const svc=pc.per?Math.max(2*60000,Math.min(30*60000,pc.per-avg)):5*60000; let t=Math.max(Date.now(),pc.last||0);
     o.forEach((i,k)=>{ t+=(leg[i]!=null?leg[i]/SPD*1000:0)+(k?svc:0); eta[i]=t; }); }
   return {o,eta,leg};
@@ -3232,7 +3262,7 @@ let finT=null;
 function finKey(k){ return "mrd_fin_"+k; }
 function finSent(){ try{ localStorage.setItem(finKey(cur),"sent"); }catch(e){} clearTimeout(finT); }
 function finCheck(){
-  try{ const k=cur, r=routes[k]; if(!r||k!==todayKey()||!r.stops.length) return;
+  try{ const k=cur, r=routes[k]; if(!r||!esHoyK(k)||!r.stops.length) return;
     const pend=r.stops.filter(s=>s.status==="pend").length, mine=r.stops.filter(s=>s.status!=="given").length; if(pend||!mine) return;
     const st=localStorage.getItem(finKey(k)); if(st==="sent"||st==="shown") return;
     localStorage.setItem(finKey(k),"shown"); setTimeout(finShow,900);
@@ -3335,7 +3365,7 @@ function updAll(text){
   secs.forEach(sc=>{ const p=parseList(sc.text); p.stops.forEach(s=>{ all.push(s); }); if(sc.d!=null) perDay[sc.d]=(perDay[sc.d]||[]).concat(p.stops); });
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
   // cambios de datos por caja
-  const byQr={}; all.forEach(s=>{ if(s.qr) byQr[String(s.qr)]=s; });
+  fzArregla(all); const byQr={}; all.forEach(s=>{ if(s.qr) byQr[String(s.qr)]=s; });
   const known=new Set(); const bump=[];
   const touch=(o,viejo)=>{ const n=o&&o.qr&&byQr[String(o.qr)]; if(!n) return; known.add(String(o.qr));
     const ch=[]; if(n.bat!=null&&n.bat!==o.bat) ch.push(["bat",n.bat]); if((n.power||"")!==(o.power||"")) ch.push(["power",n.power||""]);
@@ -3368,7 +3398,7 @@ $("#updGo").onclick=()=>{
   locAlDia(bump.filter(x=>x.ch.some(c=>c[0]==="name"||c[0]==="address")).map(x=>x.o));
   roadSoltar(bump.map(x=>x.o));
   adds.forEach((x,k)=>{ const ok=withDays?$(`[data-ua="${k}"]`).checked:x.d!=null; if(!ok||x.d==null) return; nA++;
-    if(x.d===7){ const nf=pickInfo(x.s), md=fzRecuerda(x.s); if(md!=null) nf.fzd=md; fz.stops.push(nf); return; }
+    if(x.d===7){ fz.stops.push(fzNuevo(x.s,fzRecuerda(x.s))); return; }
     const T=updTargets(x.d); T.routes.forEach(r=>{ r.stops.push(freshStop(x.s)); dirty.add(r.date); }); T.tpls.forEach(t=>t.stops.push(pickInfo(x.s))); });
   rems.forEach((x,k)=>{ if(!$(`[data-ur="${k}"]`).checked) return; nR++; const q=String(x.s.qr);
     if(x.d===7){ fz.stops=fz.stops.filter(s=>String(s.qr)!==q); return; }
@@ -4260,20 +4290,36 @@ function fzRecuerda(s){ const m=fz.mem&&fz.mem[fzK(s)]; return m&&!otroSitio(m.n
 function fzSync(){
   if(!fz.updated) return 0; const t=todayKey(), by=new Map((fz.stops||[]).map(s=>[fzK(s),s])); let ch=0;
   Object.values(routes).forEach(r=>{ if(r.date<t||!r.stops) return; const d=dowOf(r.date), n0=r.stops.length; let mv=false;
-    r.stops=r.stops.filter(s=>{ if(s.xdow!==7||s.status!=="pend") return true; const f=by.get(fzK(s)); return !!f&&(f.fzd==null||f.fzd===d); });
+    const esF=esFzK(r.date), mio=s=>(esF||s.xdow===7)&&s.status==="pend";   // en la ruta de fuera de zona van los señalados FZ
+    r.stops=r.stops.filter(s=>{ if(!mio(s)) return true; const f=by.get(fzK(s)); return !!f&&(esF?f.fzd===0:(f.fzd==null||f.fzd===d)); });
     if(r.stops.length!==n0) mv=true;
-    r.stops.forEach(s=>{ if(s.xdow!==7||s.status!=="pend") return; const f=by.get(fzK(s)); if(f&&["n","name","address","bat","power"].some(k=>(s[k]??"")!==(f[k]??""))){ Object.assign(s,pickInfo(f)); mv=true; } });
+    r.stops.forEach(s=>{ if(!mio(s)) return; const f=by.get(fzK(s)); if(f&&["n","name","address","bat","power"].some(k=>(s[k]??"")!==(f[k]??""))){ Object.assign(s,pickInfo(f)); mv=true; } });
     const hay=new Set(r.stops.map(fzK)), no=new Set(r.fzno||[]);
-    if(d>=1&&d<=5) (fz.stops||[]).forEach(f=>{ const k=fzK(f); if(f.fzd!==d||hay.has(k)||no.has(k)) return; r.stops.push(Object.assign(freshStop(f),{xdow:7})); hay.add(k); mv=true; });
+    if(esF||(d>=1&&d<=5)) (fz.stops||[]).forEach(f=>{ const k=fzK(f); if(f.fzd!==(esF?0:d)||hay.has(k)||no.has(k)) return; r.stops.push(Object.assign(freshStop(f),esF?{}:{xdow:7})); hay.add(k); mv=true; });
     if(mv){ ch++; ordCache={k:null,v:null}; persist(r.date); } });
   return ch; }
-function fzNoHoy(r,L){ const x=L.filter(s=>s.xdow===7).map(fzK); if(x.length) r.fzno=[...new Set((r.fzno||[]).concat(x))]; }   // lo quitó a mano de esta ruta: no se vuelve a meter solo
+/* ✏️ direcciones que usted corrige: quedan guardadas y se vuelven a poner aunque el jefe mande la mala (hasta que él la cambie) */
+const fzFixK=(s)=>fzK({qr:s.qr,name:s.nm0||s.name,address:s.ad0||s.address});
+function fzCambia(f,v){
+  const L=locRaw(f), buena=L&&locOf(f), n0=f.nm0||f.name||"", a0=f.ad0||f.address||"", mk=fz.mem&&fz.mem[fzK(f)];
+  fz.fix=fz.fix||{}; delete fz.fix[fzFixK(f)]; if(mk) delete fz.mem[fzK(f)];
+  if(v.qr) f.qr=f.id=v.qr; if(v.n) f.n=v.n; f.name=v.name; if(v.address!==f.address){ f.address=v.address; const g=grid(v.address); f.c=g.c; f.k=g.k; }
+  if(f.name!==n0||f.address!==a0){ f.nm0=n0; f.ad0=a0; fz.fix[fzFixK(f)]={nm0:n0,ad0:a0,nm:f.name,ad:f.address}; } else { delete f.nm0; delete f.ad0; }
+  if(f.fzd!=null) fzPon(f,f.fzd);
+  if(buena){ L.nm=f.name; L.ad=f.address; persist(FIX); }
+}
+function fzArregla(stops){ const F=fz.fix||{}; (stops||[]).forEach(s=>{ const x=F[fzK(s)]; if(!x||!sameTxt(s.address,x.ad0)||!sameTxt(s.name,x.nm0)) return;
+  s.nm0=s.name; s.ad0=s.address; s.name=x.nm; s.address=x.ad; const g=grid(s.address); s.c=g.c; s.k=g.k; }); }
+function fzNuevo(s,d){ const x=pickInfo(s); if(s.ad0!=null){ x.nm0=s.nm0; x.ad0=s.ad0; } if(d!=null) x.fzd=d; return x; }
+function fzDe(s,k){ return s&&(s.xdow===7||esFzK(k||cur))?(fz.stops||[]).find(f=>fzK(f)===fzK(s)):null; }
+function fzNoHoy(r,L){ const x=L.filter(s=>s.xdow===7||esFzK(r.date)).map(fzK); if(x.length) r.fzno=[...new Set((r.fzno||[]).concat(x))]; }   // lo quitó a mano de esta ruta: no se vuelve a meter solo
 const FZ_D=[1,2,3,4,5,0], FZ_LBL={1:"Lun",2:"Mar",3:"Mié",4:"Jue",5:"Vie",0:"🌐 FZ"};
 function fzEff(s){ if(s.fzd!=null) return s.fzd; const z=(()=>{ try{ return zonaDe(s); }catch(e){ return null; } })(); return (z>=1&&z<=5)?z:0; }
 let fzImp=null;
 function fzImport(p){
+  fzArregla(p.stops);
   const base=fz.stops||[];
-  if(!base.length){ fz.stops=p.stops.map(s=>{ const x=pickInfo(s), d=fzRecuerda(s); if(d!=null) x.fzd=d; return x; }); fzSave(); fzSync(); fzTab="pend"; closeAll(); render(); toast(`🌐 Guardados ${fz.stops.length} clientes de fuera de zona`); openFz(); return; }
+  if(!base.length){ fz.stops=p.stops.map(s=>fzNuevo(s,fzRecuerda(s))); fzSave(); fzSync(); fzTab="pend"; closeAll(); render(); toast(`🌐 Guardados ${fz.stops.length} clientes de fuera de zona`); openFz(); return; }
   const {m}=matchLists(base,p.stops), d=diffLists(base,p.stops);
   fzImp={p,m,d};
   $("#fzrSub").innerHTML=`${p.stops.length} clientes en la lista pegada · tenía ${base.length}. Escoja qué hago:`;
@@ -4290,7 +4336,7 @@ $("#fzrGo").onclick=()=>{
   const noAdd=new Set(d.added.filter((s,k)=>!$(`[data-fa="${k}"]`).checked));
   const keep=d.removed.filter((o,k)=>!$(`[data-fr="${k}"]`).checked);
   const out=[];
-  p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=pickInfo(s); if(o&&o.fzd!=null&&!otroSitio(o.name,o.address,s.name,s.address)) x.fzd=o.fzd; else { const md=fzRecuerda(s); if(md!=null) x.fzd=md; } out.push(x); });
+  p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=fzNuevo(s); if(o&&o.fzd!=null&&!otroSitio(o.name,o.address,s.name,s.address)) x.fzd=o.fzd; else { const md=fzRecuerda(s); if(md!=null) x.fzd=md; } out.push(x); });
   keep.forEach(o=>out.push(o));
   out.sort((a,b)=>(a.n||0)-(b.n||0)); fz.stops=out; fzSave(); fzSync(); fzImp=null; fzTab="pend"; closeAll(); render();
   toast(`🌐 Fuera de zona guardada: ${out.length} clientes`); openFz();
@@ -4304,18 +4350,56 @@ function renderFz(){
   $("#fzSub").innerHTML=S.length?(fzTab==="pend"?`Toque el día de cada uno. Desde ahí le sale solo en la ruta de ese día. El de borde punteado es el que le queda más cerca. <b>FZ</b> = sí es fuera de zona.`:`${S.length} clientes en la lista. Si le cambia el día a alguno, se pasa solo de ruta.`):`Todavía no tiene la lista. Copie los de fuera de zona en la app del jefe y péguelos con el botón de abajo.`;
   $("#fzPaste").textContent=S.length?"📋 Pegar la lista de hoy (mirar cuáles siguen)":"📋 Pegar la lista de fuera de zona";
   $("#fzTabs").innerHTML=(sin?[["pend","❓ Sin día",sin]]:[]).concat([["all","Todos",S.length],...FZ_D.map(d=>[String(d),d?FZ_LBL[d]:"🌐 Solo FZ",cnt(d)])]).filter(x=>x[2]||x[0]===fzTab).map(([k,l,n])=>`<button data-fzt="${k}" class="${fzTab===k?"on":""}" style="--dc:${k==="pend"?"#b45309":"#0e7490"}">${l} <b>${n}</b></button>`).join("");
+  { const n=fzSolo().length; $("#fzRuta").style.display=n?"block":"none"; $("#fzRuta").textContent=`🧭 Abrir la ruta de los ${n} fuera de zona`; }
   const rows=S.map((s,i)=>({s,i,e:s.fzd!=null?s.fzd:fzEff(s)})).filter(x=>fzTab==="all"||(fzTab==="pend"?x.s.fzd==null:x.s.fzd!=null&&String(x.s.fzd)===fzTab));
   const sug=fzTab==="pend"?rows.filter(x=>x.e>=1&&x.e<=5):[];
   $("#fzOk").style.display=sug.length?"block":"none"; $("#fzOk").textContent=sug.length===1?"✅ Aceptar el día sugerido":`✅ Aceptar los ${sug.length} días sugeridos`;
   $("#fzOk").onclick=()=>{ sug.forEach(x=>fzPon(x.s,x.e)); fzSave(); fzSync(); render(); renderFz(); toast(`✅ ${sug.length} señalado${sug.length!==1?"s":""}: ya salen en la ruta de su día`); };
-  $("#fzList").innerHTML=rows.map(({s,i,e})=>`<div class="fzrow"><div class="fzt"><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${s.qr?" · Caja "+esc(s.qr):""} · <a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">🗺️ Ver</a></small></div><div class="fzd">${FZ_D.map(d=>`<button data-fzi="${i}" data-fzd="${d}" class="${e===d?(s.fzd!=null?"on":(d?"sug":"")):""}">${FZ_LBL[d].replace("🌐 ","")}</button>`).join("")}</div></div>`).join("")||(S.length?`<div class="empty"><p>No hay clientes aquí.</p></div>`:"");
+  $("#fzList").innerHTML=rows.map(({s,i,e})=>`<div class="fzrow"><div class="fzt"><b>#${s.n} ${esc(s.name)}</b><small>${esc(s.address||"")}${s.qr?" · Caja "+esc(s.qr):""}${s.ad0&&s.ad0!==s.address?" · ✏️ corregida":""}${s.qr&&!locOf(s)?` · <span style="color:#b91c1c;font-weight:700">sin ubicación</span>`:""}</small><div class="fzed"><button data-fze="${i}">✏️ Dirección y ubicación</button><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">🗺️ Ver en Maps</a></div></div><div class="fzd">${FZ_D.map(d=>`<button data-fzi="${i}" data-fzd="${d}" class="${e===d?(s.fzd!=null?"on":(d?"sug":"")):""}">${FZ_LBL[d].replace("🌐 ","")}</button>`).join("")}</div></div>`).join("")||(S.length?`<div class="empty"><p>No hay clientes aquí.</p></div>`:"");
 }
 $("#fzTabs").addEventListener("click",e=>{ const b=e.target.closest("[data-fzt]"); if(!b) return; fzTab=b.dataset.fzt; renderFz(); });
-$("#fzList").addEventListener("click",e=>{ const b=e.target.closest("[data-fzd]"); if(!b) return; const s=fz.stops[+b.dataset.fzi], d=+b.dataset.fzd; if(!s) return;
+$("#fzList").addEventListener("click",e=>{ const eb=e.target.closest("[data-fze]"); if(eb){ const f=fz.stops[+eb.dataset.fze]; if(f){ feVolver=true; openFzEd(f); } return; } const b=e.target.closest("[data-fzd]"); if(!b) return; const s=fz.stops[+b.dataset.fzi], d=+b.dataset.fzd; if(!s) return;
   const antes=s.fzd, mAntes=fz.mem&&fz.mem[fzK(s)]; fzPon(s,d); fzSave(); fzSync(); render(); renderFz();
   toast(d?`${s.name}: le sale todos los ${DOW_FULL[d]}`:`${s.name}: queda como fuera de zona`,()=>{ if(antes==null) delete s.fzd; else s.fzd=antes; if(mAntes) fz.mem[fzK(s)]=mAntes; else delete fz.mem[fzK(s)]; fzSave(); fzSync(); render(); renderFz(); }); });
 $("#fzPaste").onclick=()=>{ openImport(); $("#impFz").checked=true; $("#impFz").dispatchEvent(new Event("change")); };
-function fzBox(){ const b=$("#fzBox"); if(!b) return; const n=fzSinDia().length; b.hidden=!n; if(n) b.innerHTML=`🌐 <b>${n} fuera de zona sin día</b> <span>Señalar ›</span>`; }
+/* 🧭 la ruta de los que sí son fuera de zona: aparte, como si fuera un día (lista, mapa, ruta corta, visitadas) */
+function fzSolo(){ return (fz.stops||[]).filter(s=>s.fzd===0); }
+function fzAbrir(){ const n=fzSolo().length, k=todayKey()+"-fz";
+  if(!n&&!routes[k]){ toast("Todavía no ha señalado ninguno como FZ"); openFz(); return; }
+  if(!routes[k]) routes[k]={date:k,zone:"",stops:[],order:"list",updated:Date.now()};
+  delete routes[k].fzno; fzSync(); persist(k); cur=k; ui.filter="pend"; $("#q").value=""; ordCache={k:null,v:null}; closeAll(); render(); window.scrollTo(0,0); }
+function fzVolver(){ ensureToday(); try{ fzSync(); }catch(e){} const t=todayKey(); if(routes[t]) cur=t; else { const L=Object.keys(routes).filter(k=>!esFzK(k)).sort(); cur=L.length?L[L.length-1]:null; }
+  ui.filter="pend"; $("#q").value=""; ordCache={k:null,v:null}; render(); window.scrollTo(0,0); }
+// última vez que visitó un fuera de zona (para no repetirlo)
+function fzUltima(s){ const k=fzK(s); let u=null; Object.keys(routes).forEach(d=>{ if(d===cur||!esFzK(d)) return; if((!u||d>u)&&routes[d].stops.some(x=>x.status==="done"&&fzK(x)===k)) u=d; }); return u; }
+let feF=null, feD=null;
+function openFzEd(f){ feF=f; feD=f.fzd; const L=locOf(f);
+  $("#feT").textContent="✏️ #"+f.n+" "+f.name; $("#feName").value=f.name||""; $("#feAddr").value=f.address||"";
+  $("#feOrig").textContent=f.ad0&&f.ad0!==f.address?"En la lista del jefe: "+f.ad0:"";
+  $("#feLoc").value=L?(L.lat!=null?L.lat+", "+L.lng:L.url||""):""; $("#feLocBox").style.display=f.qr?"":"none"; $("#feGps").style.display=GPS_OK&&gpsOn?"block":"none";
+  feDias(); fePrev(); closeAll(); open("#vFzEd"); }
+function feDias(){ $("#feDia").innerHTML=FZ_D.map(d=>`<button data-fed="${d}" class="${feD===d?"on":""}">${FZ_LBL[d].replace("🌐 ","")}</button>`).join(""); }
+function fePrev(){ $("#feMaps").href="https://www.google.com/maps/search/?api=1&query="+mapsQ({name:$("#feName").value,address:$("#feAddr").value});
+  const v=$("#feLoc").value.trim(), L=parseLoc(v), el=$("#fePrev"); el.className="locprev"+(v?(L?" ok":" bad"):""); el.textContent=!v?"":L?"✓ Ubicación reconocida":"No reconozco eso como ubicación."; }
+["#feName","#feAddr","#feLoc"].forEach(q=>$(q).addEventListener("input",fePrev));
+$("#feDia").addEventListener("click",e=>{ const b=e.target.closest("[data-fed]"); if(!b) return; feD=+b.dataset.fed; feDias(); });
+$("#feGps").onclick=()=>{ if(!gps||Date.now()-gps.at>60000){ toast("Todavía no llega el GPS, espere unos segundos"); gpsStart(); return; }
+  $("#feLoc").value=gps.lat.toFixed(6)+", "+gps.lng.toFixed(6); fePrev(); toast("✓ GPS ±"+Math.round(gps.acc)+" m · toque Guardar"); };
+$("#feSave").onclick=()=>{ const f=feF; if(!f) return; const name=$("#feName").value.replace(/\s+/g," ").trim(), a0=$("#feAddr").value.replace(/\s+/g," ").trim(), lt=$("#feLoc").value.trim(), L=parseLoc(lt);
+  if(!name){ toast("Escriba el nombre del cliente"); return; }
+  if(f.qr&&lt&&!L){ toast("No reconozco esa ubicación. Corríjala o borre la casilla."); return; }
+  const addr=a0===f.address?a0:(a0?splitAddr(a0.split(",").map(x=>x.trim()).filter(Boolean)).address||a0:"");
+  if(name!==f.name||addr!==f.address) fzCambia(f,{name,address:addr});
+  if(f.qr){ const v=locOf(f); fixed.locs=fixed.locs||{};
+    if(L&&!(v&&(v.lat!=null?v.lat===L.lat&&v.lng===L.lng:v.url===L.url))){ fixed.locs[f.qr]=Object.assign(L,{at:Date.now(),nm:f.name||"",ad:f.address||""}); persist(FIX); }
+    else if(!lt&&v){ delete fixed.locs[f.qr]; persist(FIX); } }
+  if(feD!=null&&feD!==f.fzd) fzPon(f,feD);
+  const d=f.fzd; fzSave(); fzSync(); ordCache={k:null,v:null}; closeAll(); render(); if(feVolver) openFz();
+  toast("💾 Guardado"+(d>0?": le sale los "+DOW_FULL[d]:d===0?": en la ruta de fuera de zona":"")); };
+let feVolver=false;
+$("#histFzR").onclick=fzAbrir; $("#fzRuta").onclick=fzAbrir; $("#fzBar").onclick=fzVolver;
+function fzBox(){ { const e=esFzK(cur), a=$("#fzBar"); if(a){ a.hidden=!e; a.innerHTML="🌐 <b>Ruta de fuera de zona</b> <span>← Ruta de hoy</span>"; } const h=$("#histFzR"), n=fzSolo().length; if(h) h.textContent=`🌐 Abrir la ruta de fuera de zona (${n})`; }
+  const b=$("#fzBox"); if(!b) return; const n=fzSinDia().length; b.hidden=!n; if(n) b.innerHTML=`🌐 <b>${n} fuera de zona sin día</b> <span>Señalar ›</span>`; }
 $("#fzBox").onclick=openFz;
 function fzParaHoy(){ const r=routes[cur]; if(!r) return []; const d=dowOf(cur), inHoy=new Set(r.stops.map(s=>String(s.qr||"")).filter(Boolean));
   return (fz.stops||[]).filter(s=>s.fzd===d&&!(s.qr&&inHoy.has(String(s.qr)))); }
@@ -4403,7 +4487,7 @@ $("#histXd").onclick=openXd;
 /* ⏱️ hora en que va a terminar, según el ritmo de hoy */
 function updEta(){
   const el=$("#etaPill"); if(!el) return; const r=cur&&routes[cur];
-  if(!r||cur!==todayKey()){ el.hidden=true; return; }
+  if(!r||!esHoyK(cur)){ el.hidden=true; return; }
   const left=r.stops.filter(s=>s.status==="pend").length;
   if(!left){ el.hidden=true; return; }
   const ts=r.stops.filter(s=>s.at&&s.status!=="pend"&&s.status!=="given"&&todayKeyOf(s.at)===cur).map(s=>s.at).sort((a,b)=>a-b);
@@ -4553,7 +4637,7 @@ async function cleanOld(manual){
   try{
     const d=new Date(); d.setDate(d.getDate()-90);
     const lim=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-    const old=Object.keys(routes).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<lim&&k!==cur&&k!==todayKey());
+    const old=Object.keys(routes).filter(k=>/^\d{4}-\d{2}-\d{2}(-fz)?$/.test(k)&&k<lim&&k!==cur&&k!==todayKey());
     const fotos=[];
     old.forEach(k=>{ (routes[k].stops||[]).forEach(st=>{ if(st&&st.photo) fotos.push(st.photo); }); delete routes[k]; persist(k); });
     if(fotos.length){ try{ const db2=await idb(); const t=db2.transaction("f","readwrite"); fotos.forEach(id=>t.objectStore("f").delete(id)); }catch(e){} }
