@@ -446,6 +446,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
 details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.updad input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px;border:1px solid var(--line);border-radius:10px}.updad a{display:flex;align-items:center;justify-content:center;width:44px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;text-decoration:none;font-size:18px}.updn{background:#dcfce7;color:#166534;border-radius:6px;padding:1px 6px;font-weight:800}.upda{color:#9a3412;font-weight:700}
 .updr{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}.updr.tot{font-size:18px;font-weight:800;border:0}
+.cortada{background:#fef2f2;border:2px solid #fca5a5;color:#991b1b;border-radius:12px;padding:10px;margin-top:8px}
 .updtod{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;margin-left:6px}
 .updchk{background:#f0fdf4!important;border-color:#86efac!important;margin-bottom:6px}
 .updnew{padding:8px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:13.5px}
@@ -650,6 +651,7 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <h2>Pegar lista de paradas</h2>
   <button class="big alt" id="openAdd" style="margin:4px 0 10px;padding:11px">✍️ Agregar o corregir un cliente a mano</button>
   <p class="sub">En "Ruta en calle" toca <b>Seleccionar todo → Copiar</b> y pégalo aquí tal cual, sin arreglar nada: se ignoran encabezados, botones y mensajes, y se toma solo el nombre, la dirección y la caja de cada cliente (más horarios y baterías). También sirve la lista simple con "código QR".</p>
+  <button class="big" id="impPega" style="background:#1d4ed8;margin-bottom:8px">📋 Pegar lo que copié</button>
   <textarea id="impText" placeholder="9/11/26&#10;Donde Beto el original, Carrera 58, 130-16, código QR 95768&#10;…"></textarea>
   <label class="chk fzchk updchk"><input type="checkbox" id="impUpd"><span>🔄 Es el <b>rutero completo</b> (todos los días): cada cliente se queda en su día y me muestra los nuevos y los que no tienen día</span></label>
   <label class="chk fzchk"><input type="checkbox" id="impFz"><span>🌐 Es la lista de <b>Fuera de zona</b> (no es de un día)</span></label>
@@ -1742,7 +1744,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -2392,13 +2394,16 @@ function updPrev(){
   const tx=$("#impText").value, conDias=/^\s*=+\s*[^=\n]+=+\s*$/m.test(tx);
   if(conDias||$("#impUpd").checked){ const R=updLee(tx);
     if(conDias&&Object.keys(R.dias).length&&!$("#impUpd").checked){ $("#impUpd").checked=true; $("#impUpd").dispatchEvent(new Event("change")); }   // trae los días: es la lista completa
-    $("#impPrev").innerHTML=R.total?`Se encontraron <b>${R.total} clientes</b>.<br>${updResumen(R)}`:""; return; }
+    $("#impPrev").innerHTML=R.total?`Se encontraron <b>${R.total} clientes</b>.<br>${updResumen(R)}${R.cortada?CORTADA:""}`:""; return; }
   const p=parseList($("#impText").value);
   if(p.date) $("#impDate").value=p.date;
   const noQr=p.stops.filter(s=>!s.qr).length;
   $("#impPrev").innerHTML = p.stops.length ? `Se encontraron <b>${p.stops.length} paradas</b>${p.zone?" · "+esc(p.zone):""}${noQr?` (${noQr} sin código QR)`:""}.` : "";
 }
 $("#impText").addEventListener("input",updPrev);
+/* 📋 pega directo del portapapeles: el teclado corta los textos muy largos */
+$("#impPega").onclick=async()=>{ let t=""; try{ t=await navigator.clipboard.readText(); }catch(e){ toast("El celular no dio permiso. Acepte el permiso de portapapeles e intente otra vez."); return; }
+  if(!t.trim()){ toast("No hay nada copiado"); return; } $("#impText").value=t; updPrev(); };
 $("#btnAdd").onclick=openImport; $("#histNew").onclick=openImport;
 /* ---------- rutas por día de la semana ---------- */
 const DOW_FULL=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -3415,8 +3420,11 @@ function updLee(text){
     if(Object.prototype.hasOwnProperty.call(UPD_DAY,h)){ suelta(); d=UPD_DAY[h]; otra=null; return; }
     if(/^={2,}.*={2,}$/.test(l)){ suelta(); d=null; otra=l.replace(/=/g,"").trim(); return; }
     buf.push(l); });
-  suelta(); return R;
+  suelta();
+  const ult=String(text||"").trimEnd().split(/\r?\n/).pop()||""; R.cortada=ult.includes("|")&&!/\|\s*caja\s*\d{4,}/i.test(ult);   // el último renglón quedó a medias
+  return R;
 }
+const CORTADA=`<div class="cortada">✂️ <b>La lista llegó cortada.</b> El teclado no alcanza a pegar un texto tan largo. Copie otra vez en Ruta en Calle y use el botón azul <b>📋 Pegar lo que copié</b>.</div>`;
 const updDn=d=>+d===7?"Fuera de zona":DOW_FULL[d].replace(/^./,c=>c.toUpperCase());
 const updOrd=R=>Object.keys(R.dias).map(Number).sort((a,b)=>(a===0?6.5:a)-(b===0?6.5:b));
 function updResumen(R){ return updOrd(R).map(d=>`${updDn(d)} ${R.dias[d].length}`).join(" · ")+Object.keys(R.otras).map(k=>` · ${esc(k)} ${R.otras[k]} (no se carga)`).join(""); }
@@ -3430,6 +3438,7 @@ const UD=[1,2,3,4,5,7], udN=d=>d===7?"FZ":updDn(d).slice(0,3);
 function updAll(text){
   const R=updLee(text), perDay=R.dias, all=R.sin.concat(...Object.values(perDay));
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
+  if(R.cortada){ toast("✂️ La lista está cortada: use el botón 📋 Pegar lo que copié"); return; }
   const V=updVisto(), ahora={}, crudo={}, jefe=new Map();
   updOrd(R).forEach(d=>perDay[d].forEach(s=>{ const q=String(s.qr||""); if(q&&!jefe.has(q)){ jefe.set(q,{s,B:d}); crudo[q]=[s.name,s.address]; ahora[q]=[s.name,s.address,d]; } }));
   R.sin.forEach(s=>{ const q=String(s.qr||""); if(q&&!jefe.has(q)){ jefe.set(q,{s,B:null}); crudo[q]=[s.name,s.address]; ahora[q]=[s.name,s.address,null]; } });
@@ -3456,7 +3465,8 @@ function updAll(text){
     ido.push({q,m}); });
   const ref=x=>{ try{ const z=zonaDe(x.s); return z>=1&&z<=5?z:null; }catch(e){ return null; } }; [...nue,...sin].forEach(x=>{ if(x.d==null) x.sug=ref(x); });
   const notas=Object.keys(fixed.notes).filter(q=>{ const j=jefe.get(q), f=fin.find(i=>i.q===q), o=fixed.nown&&fixed.nown[q]; return j&&f&&/retir/i.test(deacc(fixed.notes[q]))&&notaOf(f.x)&&!(o&&o.at&&Date.now()-o.at<3*86400000); });
-  updImp={R,perDay,fin,nue,sin,mov,cam,ido,notas,ahora,sinCaja,nJefe};
+  const muchos=ido.length>Math.max(8,mio.size*0.1); if(muchos) ido.forEach(x=>x.no=true);   // si faltan demasiados, puede que no se haya pegado completa: no se quita nadie solo
+  updImp={R,perDay,muchos,fin,nue,sin,mov,cam,ido,notas,ahora,sinCaja,nJefe};
   $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>✓ <b>${fin.length-sin.length}</b> ya tienen día y ahí se quedan · 🔋 ${nBat} con baterías nuevas${nJefe?` · ${nJefe} de los que no tenían día ya lo traen del jefe`:""}.`;
   updPinta(); closeAll(); open("#vUpd");
 }
@@ -3473,7 +3483,7 @@ function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg
   if(nv.length) H.push(abre("🆕 Clientes nuevos",nv.length,`<p class="sub">Ya vienen con el día del jefe; cámbielo si es otro.</p>`+nv.map(fila).join(""),true));
   if(U.mov.length) H.push(abre("📅 El jefe los tiene en otro día",U.mov.length,`<p class="sub">Se quedan en el día suyo, a menos que los pase.</p>`+U.mov.map((x,k)=>`<div class="updnew"><span><b>${esc(x.it.x.name)}</b> · Caja ${esc(x.it.q)}<br><small>${esc(x.it.x.address||"")}</small></span><div class="fzd"><button data-umv="${k}" data-v="0" class="${x.si?"":"on"}">Dejar en ${updDn(x.a)}</button><button data-umv="${k}" data-v="1" class="${x.si?"on":""}">Pasar a ${updDn(x.b)}</button></div></div>`).join(""),true));
   if(U.cam.length) H.push(abre("📍 Cambió la dirección o el nombre",U.cam.length,`<p class="sub">Marcados se cambian; desmárquelos para dejar el dato suyo.</p>`+U.cam.map((x,k)=>`<label class="chk"><input type="checkbox" data-uc="${k}"${x.ok?" checked":""}><span>${x.dn?`${esc(x.it.x.name)} → <b>${esc(x.s.name)}</b>`:`<b>${esc(x.it.x.name)}</b>`}${x.da?`<br>${esc(x.it.x.address||"(sin dirección)")} → <b>${esc(x.s.address)}</b>`:""}</span></label>`).join(""),U.cam.length<=12));
-  if(U.ido.length) H.push(abre("❌ Ya no vienen en la lista",U.ido.length,`<p class="sub">Marcados se quitan (los que ya visitó hoy no se tocan). <button class="updtod" data-utod>Desmarcar todos</button></p>`+U.ido.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"${x.no?"":" checked"}><span><b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · #${x.m.s.n||""} ${esc(x.m.s.name)} – ${esc(x.m.s.address||"")} · Caja ${esc(x.q)}</span></label>`).join(""),U.ido.length<=12));
+  if(U.ido.length) H.push(abre("❌ Ya no vienen en la lista",U.ido.length,`<p class="sub">${U.muchos?"⚠️ <b>Son muchos.</b> Revise que haya pegado el rutero completo antes de marcarlos. ":""}Marcados se quitan (los que ya visitó hoy no se tocan). <button class="updtod" data-utod>${U.muchos?"Marcar":"Desmarcar"} todos</button></p>`+U.ido.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"${x.no?"":" checked"}><span><b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · #${x.m.s.n||""} ${esc(x.m.s.name)} – ${esc(x.m.s.address||"")} · Caja ${esc(x.q)}</span></label>`).join(""),U.ido.length<=12));
   if(U.notas.length) H.push(abre("📌 Notas viejas de caja retirada",U.notas.length,`<p class="sub">Estas cajas siguen activas en la lista del jefe. Marcadas se borra la nota.</p>`+U.notas.map(q=>{ const f=U.fin.find(i=>i.q===q); return `<label class="chk"><input type="checkbox" data-un="${esc(q)}" checked><span><b>${esc(f.x.name)}</b> · Caja ${esc(q)}<br>“${esc(fixed.notes[q])}”</span></label>`; }).join(""),true));
   if(!H.length) H.push(`<div class="chg">✓ Todos tienen su día y no hay clientes nuevos ni quitados.</div>`);
   $("#updBody").innerHTML=H.join(""); }
