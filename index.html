@@ -444,6 +444,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .fzcrow{margin:6px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fzcrow span{font-size:12.5px;color:var(--muted);font-weight:700}.fzcrow .fzd{flex:1 0 100%}
 .fzbox[hidden]{display:none}.fzbox span{margin-left:auto;font-weight:800}
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
+details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.updad input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px;border:1px solid var(--line);border-radius:10px}.updad a{display:flex;align-items:center;justify-content:center;width:44px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;text-decoration:none;font-size:18px}.updn{background:#dcfce7;color:#166534;border-radius:6px;padding:1px 6px;font-weight:800}.upda{color:#9a3412;font-weight:700}
+.updr{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}.updr.tot{font-size:18px;font-weight:800;border:0}
 .updtod{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;margin-left:6px}
 .updchk{background:#f0fdf4!important;border-color:#86efac!important;margin-bottom:6px}
 .updnew{padding:8px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:13.5px}
@@ -649,7 +651,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" id="openAdd" style="margin:4px 0 10px;padding:11px">✍️ Agregar o corregir un cliente a mano</button>
   <p class="sub">En "Ruta en calle" toca <b>Seleccionar todo → Copiar</b> y pégalo aquí tal cual, sin arreglar nada: se ignoran encabezados, botones y mensajes, y se toma solo el nombre, la dirección y la caja de cada cliente (más horarios y baterías). También sirve la lista simple con "código QR".</p>
   <textarea id="impText" placeholder="9/11/26&#10;Donde Beto el original, Carrera 58, 130-16, código QR 95768&#10;…"></textarea>
-  <label class="chk fzchk updchk"><input type="checkbox" id="impUpd"><span>🔄 Es la lista de <b>TODOS los días</b>: solo actualizar (baterías, apagadas, direcciones) y mostrarme los nuevos</span></label>
+  <label class="chk fzchk updchk"><input type="checkbox" id="impUpd"><span>🔄 Es el <b>rutero completo</b> (todos los días): cada cliente se queda en su día y me muestra los nuevos y los que no tienen día</span></label>
   <label class="chk fzchk"><input type="checkbox" id="impFz"><span>🌐 Es la lista de <b>Fuera de zona</b> (no es de un día)</span></label>
   <label for="impDate" id="impDateL">Fecha de la ruta</label>
   <input type="date" id="impDate">
@@ -781,6 +783,12 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <div id="fzList"></div>
   <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
 </div></div>
+<div class="veil" id="vUpdOk"><div class="sheet" style="max-height:94vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">✅ Rutero actualizado</h2><button class="iconbtn" data-close>✕</button></div>
+  <div id="uoBody"></div>
+  <button class="big" id="uoSin" style="display:none;background:#b45309;margin-top:10px"></button>
+  <div class="btnrow" style="margin-top:8px"><button class="big alt" id="uoUndo">↩️ Deshacer</button><button class="big" data-close>Listo</button></div>
+</div></div>
 <div class="veil" id="vFzEd"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="feT"></h2><button class="iconbtn" data-close>✕</button></div>
   <label for="feName">Nombre</label><input type="text" id="feName" autocomplete="off">
@@ -821,7 +829,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
   <button class="big alt" data-close style="margin-top:10px">Cerrar</button>
 </div></div>
 <div class="veil" id="vUpd"><div class="sheet" style="max-height:96vh">
-  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔄 Actualizar todos los días</h2><button class="iconbtn" data-close>✕</button></div>
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔄 Actualizar el rutero</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="updSub"></p>
   <div id="updBody"></div>
   <div class="btnrow" style="margin-top:10px"><button class="big alt" data-close>Cancelar</button><button class="big" id="updGo" style="background:#0f6b4f">Guardar</button></div>
@@ -1734,7 +1742,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -1765,12 +1773,15 @@ function locOf(s){ if(s&&s._ll) return s._ll; const L=locRaw(s); if(!L||!L.nm||!
   if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=otroSitio(L.nm,L.ad,s.name,s.address); locMemo.set(k,v); }
   return v?null:L; }
 /* 📌 las notas fijas también son del CLIENTE: si la caja pasó a otro punto, la nota del anterior no sale */
+// la nota vale solo si coinciden las tres: caja, nombre y dirección (que la dirección venga escrita distinto pero sea la misma no cuenta)
+function notaAjena(o,s){ if(!sameTxt(o.nm,s.name)) return true; if(!o.ad||!s.address||sameTxt(o.ad,s.address)) return false;
+  const a=grid(o.ad), b=grid(s.address), cerca=(x,y)=>x!=null&&y!=null&&Math.abs(x-y)<0.35; return !(cerca(a.c,b.c)&&cerca(a.k,b.k)); }
 function notaVieja(s){ const t=s&&s.qr&&fixed.notes[s.qr]; if(!t) return null; const o=fixed.nown&&fixed.nown[s.qr]; if(!o||!o.nm||!s.name) return null;
   const k="n"+s.qr+"|"+o.nm+"|"+o.ad+"|"+s.name+"|"+s.address; let v=locMemo.get(k);
-  if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=otroSitio(o.nm,o.ad,s.name,s.address); locMemo.set(k,v); }
+  if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=notaAjena(o,s); locMemo.set(k,v); }
   return v?{t,nm:o.nm,ad:o.ad}:null; }
 function notaOf(s){ return s&&s.qr&&fixed.notes[s.qr]&&!notaVieja(s)?fixed.notes[s.qr]:""; }
-function notaPon(s,t){ fixed.nown=fixed.nown||{}; if(t){ fixed.notes[s.qr]=t; fixed.nown[s.qr]={nm:s.name||"",ad:s.address||""}; } else { delete fixed.notes[s.qr]; delete fixed.nown[s.qr]; } persist(FIX); }
+function notaPon(s,t){ fixed.nown=fixed.nown||{}; if(t){ fixed.notes[s.qr]=t; fixed.nown[s.qr]={nm:s.name||"",ad:s.address||"",at:Date.now()}; } else { delete fixed.notes[s.qr]; delete fixed.nown[s.qr]; } persist(FIX); }
 function notaHtml(s){ const t=notaOf(s); return t?`<div class="fixnote">📌 ${esc(t)}<button data-nq="${esc(String(s.qr))}">Ya no aplica ✕</button></div>`:""; }
 // por qué clientes ha pasado una caja, del más viejo al más nuevo (rutas, listas guardadas y fuera de zona)
 function cajaHist(qr){ const q=String(qr), E=[]; const pon=(d,x)=>{ if(x&&x.name) E.push({d,nm:x.name,ad:x.address||""}); };
@@ -3202,13 +3213,17 @@ function bakData(noTrk){
   return JSON.stringify({app:"mi-ruta-del-dia",v:2,at:Date.now(),routes,tpls,fixed,roadpt:ROADPT,trk,jefe:jefeNum(),fz:(typeof fz!=="undefined"?fz:null)});
 }
 /* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
-const ALL_ORD=[1,2,3,4,5,6,0], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#15803d","#475569"];
+const ALL_ORD=[1,2,3,4,5,6,0,7], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#15803d","#475569","#0e7490"]; DIAS[7]="fuera de zona";
+const jefeTs=()=>+(localStorage.getItem("mrd_jefe_ts")||0);   // cuándo pegó la última lista completa
+const tplDia=d=>Object.values(tpls).filter(x=>x.dow===d&&(x.stops||[]).length).sort((a,b)=>String(a.from||"")<String(b.from||"")?1:String(a.from||"")>String(b.from||"")?-1:(b.updated||0)-(a.updated||0))[0];
 const dowName=d=>DOW_FULL[d].charAt(0).toUpperCase()+DOW_FULL[d].slice(1);
 let allSt={day:"all", sort:"dia"};
 function allData(){
   // fuentes por día, la más reciente primero (si pegó dos lunes distintos, manda el último)
-  const src=[];
-  ALL_ORD.forEach(d=>{
+  const src=[], JF=jefeTs();
+  try{ [1,2,3,4,5,7].forEach(d=>{ const L=(fz.stops||[]).filter(s=>d===7?!(s.fzd>0):s.fzd===d); if(L.length) src.push({d,t:{stops:L,updated:fz.updated||0}}); }); }catch(e){}
+  ALL_ORD.forEach(d=>{ if(d===7) return;
+    if(JF){ const t=tplDia(d); if(t) src.push({d,t}); return; }
     // solo la ÚLTIMA lista de ese día (la más reciente que pegó), no se suman listas viejas
     const today=todayKey();
     let t=Object.values(routes).filter(r=>r.stops&&r.stops.length&&dowOf(r.date)===d&&r.date<=today).sort((a,b)=>a.date<b.date?1:-1)[0];
@@ -3351,13 +3366,14 @@ const BAT_NO=/\bwe\s*t?\s*work\b/i;   // WeWork no es de la empresa: no se avisa
 function batSkip(){ try{ return new Set(JSON.parse(localStorage.getItem("mrd_batskip")||"[]")); }catch(e){ return new Set(); } }
 let batKind="low";
 function batAll(){
-  const key=Object.values(routes).map(r=>r.date+":"+(r.updated||0)).join("|")+"|"+((typeof fz!=="undefined"&&fz.updated)||0)+"|"+(localStorage.getItem("mrd_batskip")||"");
+  const key=Object.values(routes).map(r=>r.date+":"+(r.updated||0)).join("|")+"|"+((typeof fz!=="undefined"&&fz.updated)||0)+"|"+(localStorage.getItem("mrd_batskip")||"")+"|"+jefeTs()+"|"+Object.values(tpls).map(t=>t.updated||0).join(",");
   if(batC&&batC.k===key) return batC.v;
   const best={};
-  Object.values(routes).forEach(r=>{ (r.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr), o=best[q];
+  const JF=jefeTs(), hoyB=todayKey();
+  Object.values(routes).forEach(r=>{ if(JF&&r.date<hoyB) return; (r.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr), o=best[q];
     if(!o||r.date>o.date) best[q]={s,date:r.date}; }); });
   // también la lista guardada de cada día (clientes nuevos que todavía no salen en una ruta) y fuera de zona
-  Object.values(tpls).forEach(t=>(t.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr); if(!best[q]) best[q]={s,date:t.from||""}; }));
+  Object.values(tpls).forEach(t=>(t.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr); if(!best[q]) best[q]=JF?{s,date:"",dia:t.dow}:{s,date:t.from||""}; }));
   try{ (fz.stops||[]).forEach(s=>{ if(!s.qr||s.bat==null) return; const q=String(s.qr); if(!best[q]) best[q]={s,date:""}; }); }catch(e){}
   const skip=batSkip(), ok=x=>!BAT_NO.test(deacc(String(x.s.name||"")))&&!skip.has(String(x.s.qr));
   const add=x=>Object.assign(x,{hoy:routes[cur]&&routes[cur].stops.find(z=>String(z.qr)===String(x.s.qr))});
@@ -3377,7 +3393,7 @@ function batBox(){ const b=$("#batBox"); if(!b) return; const {low,high}=batAll(
 function openBat(kind){ batKind=kind||batKind; const L=batAll()[batKind], hi=batKind==="high";
   $("#vBat h2").textContent=hi?"🔋 Cajas con baterías de más (5 o más)":"🪫 Cajas con 2 baterías o menos";
   $("#batSub").textContent=hi?`${L.length} caja${L.length!==1?"s":""} con 5 o más baterías: vaya a expulsarlas para que no se acumulen.`:`${L.length} caja${L.length!==1?"s":""} con 0, 1 o 2 baterías, según la última lista donde aparecen.`;
-  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${hi?" sob":(s.bat===0?" cero":(s.bat===2?" dos":""))}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):(x.date?"📅 "+esc(dateLabel(x.date))+" · #"+s.n:"📅 Lista guardada · #"+(s.n||""))}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a><button class="odcp" data-bskip="${esc(String(s.qr))}">🔕<small>No avisar</small></button></div></div>`; }).join("")||`<div class="empty"><p>${hi?"Ninguna caja con 5 o más baterías.":"Ninguna caja con 2 baterías o menos."} 👍</p></div>`;
+  $("#batList").innerHTML=L.map(x=>{ const s=x.s, h=x.hoy; return `<div class="batrow${hi?" sob":(s.bat===0?" cero":(s.bat===2?" dos":""))}"><b class="bn">${s.bat}<small>bat.</small></b><div class="vt"><b>${esc(s.name)}</b><small>${esc(s.address||"")} · Caja ${esc(String(s.qr))}</small><small class="bd">${h?(h.status==="pend"?"📍 Está en su ruta de hoy (#"+h.n+")":"✓ En su ruta de hoy · "+(h.status==="done"?"visitada":"marcada")):(x.date?"📅 "+esc(dateLabel(x.date))+" · #"+s.n:"📅 "+(x.dia!=null?dowName(x.dia):"Fuera de zona")+" · #"+(s.n||""))}</small></div><div class="allnav"><a href="${esc(gmapsUrl(s))}" target="_blank" rel="noopener">📍<small>Maps</small></a><a href="${esc(wazeUrl(s))}" target="_blank" rel="noopener">🚗<small>Waze</small></a><button class="odcp" data-bskip="${esc(String(s.qr))}">🔕<small>No avisar</small></button></div></div>`; }).join("")||`<div class="empty"><p>${hi?"Ninguna caja con 5 o más baterías.":"Ninguna caja con 2 baterías o menos."} 👍</p></div>`;
   closeAll(); open("#vBat"); }
 $("#batBox").addEventListener("click",e=>{ const b=e.target.closest("[data-bk]"); if(!b) return; openBat(b.dataset.bk); });
 $("#batList").addEventListener("click",e=>{ const b=e.target.closest("[data-bskip]"); if(!b) return; const S=batSkip(); S.add(b.dataset.bskip); try{ localStorage.setItem("mrd_batskip",JSON.stringify([...S])); }catch(x){} batC=null; batBox(); openBat(); toast("🔕 Esa caja ya no sale en la alerta"); });
@@ -3407,63 +3423,112 @@ function updResumen(R){ return updOrd(R).map(d=>`${updDn(d)} ${R.dias[d].length}
 /* lo último que mandó el jefe de cada caja: si él no cambió el nombre o la dirección, se respeta lo que usted corrigió */
 function updVisto(){ try{ return JSON.parse(localStorage.getItem("mrd_jefe")||"{}"); }catch(e){ return {}; } }
 let updImp=null;
-function updTargets(d){ // rutas de hoy en adelante de ese día + la plantilla de ese día
-  const t=todayKey(); return { routes:Object.values(routes).filter(r=>r.date>=t&&dowOf(r.date)===d), tpls:Object.values(tpls).filter(x=>x.dow===d) }; }
-function updMine(d){ if(d===7) return (fz.stops||[]); const T=updTargets(d); const src=T.routes[0]?T.routes[0].stops.filter(s=>s.xdow==null):(xdSource(d)||[]); return src; }
+const UD=[1,2,3,4,5,7], udN=d=>d===7?"FZ":updDn(d).slice(0,3);
+/* Compara la lista completa del jefe con lo que usted tiene registrado:
+   - el que ya tiene día se queda en ese día (solo se le actualizan baterías, apagada, número)
+   - nuevos y sin día: se muestran para ponerles día y corregirles la dirección */
 function updAll(text){
-  const R=updLee(text), perDay=R.dias, withDays=Object.keys(perDay).length>0, all=R.sin.concat(...Object.values(perDay)), visto=updVisto(), ahora={};
-  all.forEach(s=>{ if(s.qr) ahora[s.qr]=[s.name,s.address]; });
+  const R=updLee(text), perDay=R.dias, all=R.sin.concat(...Object.values(perDay));
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
-  // cambios de datos por caja
-  fzArregla(all); const byQr={}; all.forEach(s=>{ if(s.qr) byQr[String(s.qr)]=s; });
-  const known=new Set(); const bump=[];
-  const touch=(o,viejo)=>{ const n=o&&o.qr&&byQr[String(o.qr)]; if(!n) return; known.add(String(o.qr));
-    const ch=[]; if(n.bat!=null&&n.bat!==o.bat) ch.push(["bat",n.bat]); if((n.power||"")!==(o.power||"")) ch.push(["power",n.power||""]);
-    if(viejo){ if(ch.length) bump.push({o,ch}); return; }   // en días pasados no se cambia nombre ni dirección (historial)
-    const v=visto[String(o.qr)], [jn,ja]=ahora[String(o.qr)]||[n.name,n.address], g=!sameTxt(o.name,n.name)&&otroSitio(o.name,o.address,n.name,n.address);
-    if(n.name&&n.name!==o.name&&(g||!v||v[0]!==jn)) ch.push(["name",n.name]);
-    if(n.address&&n.address!==o.address&&(g||(v?v[1]!==ja:(n.c!==o.c||n.k!==o.k)))) ch.push(["address",n.address]);
-    if(ch.length) bump.push({o,ch}); };
-  const hoyK=todayKey(); Object.values(routes).forEach(r=>(r.stops||[]).forEach(o=>touch(o,r.date<hoyK))); Object.values(tpls).forEach(t=>(t.stops||[]).forEach(o=>touch(o))); (fz.stops||[]).forEach(o=>touch(o));
-  const cajas=new Set(bump.map(x=>String(x.o.qr))), batCh=new Set(bump.filter(x=>x.ch.some(c=>c[0]==="bat")).map(x=>String(x.o.qr)));
-  // nuevos y quitados por día
-  const adds=[], rems=[];
-  const enOtro=(q,d)=>Object.keys(perDay).map(Number).find(x=>x!==d&&perDay[x].some(s=>String(s.qr)===q));
-  if(withDays){ updOrd(R).forEach(k=>{ const d=+k, theirs=perDay[d], mine=updMine(d), mq=new Set(mine.map(s=>String(s.qr||""))), tq=new Set(theirs.map(s=>String(s.qr||"")));
-      theirs.forEach(s=>{ if(s.qr&&!mq.has(String(s.qr))) adds.push({d,s}); });
-      mine.forEach(s=>{ if(s.qr&&!tq.has(String(s.qr))) rems.push({d,s,a:enOtro(String(s.qr),d)}); }); }); }
-  else all.forEach(s=>{ if(s.qr&&!known.has(String(s.qr))) adds.push({d:null,s}); });
-  updImp={bump,adds,rems,perDay,withDays,ahora};
-  const dn=updDn;
-  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó${withDays?`: ${updResumen(R)}`:""}.<br><b>🔋 ${batCh.size} caja${batCh.size!==1?"s":""} con baterías nuevas</b> · ${cajas.size} con algún cambio: se actualizan solas en todos los días.`;
-  const H=[];
-  if(adds.length) H.push(`<div class="chg"><b>🆕 Clientes nuevos (${adds.length})</b>${withDays?" — marcados se agregan a su día":" — escoja a qué día va cada uno"}`+adds.map((x,k)=>withDays?`<label class="chk"><input type="checkbox" data-ua="${k}" checked><span><b>${dn(x.d)}</b> · #${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")} · Caja ${esc(String(x.s.qr))}</span></label>`:`<div class="updnew"><span>#${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")} · Caja ${esc(String(x.s.qr))}</span><div class="fzd">${[1,2,3,4,5,7].map(d=>`<button data-uk="${k}" data-ud="${d}">${d===7?"FZ":dn(d).slice(0,3)}</button>`).join("")}</div></div>`).join("")+`</div>`);
-  if(rems.length) H.push(`<div class="chg"><b>❌ Ya no vienen (${rems.length})</b> — marcados se quitan de ese día (los que ya visitó no se tocan) <button class="updtod" data-utod>Marcar todos</button>`+rems.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"${x.a!=null?" checked":""}><span><b>${dn(x.d)}</b> · #${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")}${x.a!=null?` · <b>la caja ahora está en ${dn(x.a)}</b>`:""}</span></label>`).join("")+`</div>`);
-  if(!H.length) H.push(`<div class="chg">✓ No hay clientes nuevos ni quitados.</div>`);
-  $("#updBody").innerHTML=H.join(""); closeAll(); open("#vUpd");
+  const V=updVisto(), ahora={}, crudo={}, jefe=new Map();
+  updOrd(R).forEach(d=>perDay[d].forEach(s=>{ const q=String(s.qr||""); if(q&&!jefe.has(q)){ jefe.set(q,{s,B:d}); crudo[q]=[s.name,s.address]; ahora[q]=[s.name,s.address,d]; } }));
+  R.sin.forEach(s=>{ const q=String(s.qr||""); if(q&&!jefe.has(q)){ jefe.set(q,{s,B:null}); crudo[q]=[s.name,s.address]; ahora[q]=[s.name,s.address,null]; } });
+  fzArregla(all);
+  // lo que usted tiene: día guardado o fuera de zona (sábado y domingo solo cuentan si el jefe los manda)
+  const mio=new Map(), sinCaja={};
+  [1,2,3,4,5,6,0].forEach(d=>{ const t=tplDia(d); if((d===6||d===0)&&!perDay[d]) return; const L=t?t.stops:xdSource(d); L.forEach(s=>{ const q=String(s.qr||""); if(!q){ (sinCaja[d]=sinCaja[d]||[]).push(s); return; } if(!mio.has(q)) mio.set(q,{d,s,fz:false}); }); });
+  (fz.stops||[]).forEach(s=>{ const q=String(s.qr||""); if(q&&!mio.has(q)) mio.set(q,{d:s.fzd==null?null:(s.fzd===0?7:s.fzd),s,fz:true}); });
+  const fin=[], nue=[], sin=[], mov=[], cam=[], ido=[]; let nBat=0, nJefe=0;
+  jefe.forEach(({s,B},q)=>{ const m=mio.get(q), v=V[q], raw=crudo[q], igualJ=v&&v[0]===raw[0]&&v[1]===raw[1];
+    const otro=m&&!igualJ&&!sameTxt(m.s.name,s.name)&&otroSitio(m.s.name,m.s.address,s.name,s.address);
+    if(!m||otro){ nue.push({q,s,B,d:B===7?null:B,antes:otro?m.s.name:""}); return; }
+    const x=Object.assign(m.fz?fzCopia(m.s):pickInfo(m.s),{}); if(s.bat!=null){ if(s.bat!==x.bat) nBat++; x.bat=s.bat; } x.power=s.power||"";
+    const it={q,x,B,d:m.d,fz:m.fz,orig:m.s}; fin.push(it);
+    const dn=!sameTxt(s.name,x.name)&&(!v||v[0]!==raw[0]), da=!sameTxt(s.address,x.address)&&(v?v[1]!==raw[1]:(s.c!==x.c||s.k!==x.k));
+    if(dn||(da&&s.address)) cam.push({it,s,dn,da:da&&!!s.address,ok:true});
+    else if(v&&(v[0]!==raw[0]||v[1]!==raw[1])){ if(sameTxt(s.name,x.name)) x.name=s.name; if(sameTxt(s.address,x.address)) x.address=s.address; }
+    const pregunt=!(v&&v.length>2&&v[2]===B);
+    if(B!=null&&B!==7){ if(m.d===B) it.fz=false; else if(m.d==null){ it.d=B; it.fz=false; nJefe++; } else if(pregunt) mov.push({it,a:m.d,b:B}); }
+    else if(B===7){ if(m.d==null) sin.push({q,s:x,B,d:null,it}); else if(!m.fz&&m.d!==7&&pregunt&&v&&v.length>2) mov.push({it,a:m.d,b:7}); }
+    if(it.d===B&&s.n) x.n=s.n; else if(B===7&&it.fz&&s.n) x.n=s.n; it.jn=s.n; });
+  mio.forEach((m,q)=>{ if(jefe.has(q)) return; if(!m.fz&&!perDay[m.d]){ fin.push({q,x:pickInfo(m.s),B:null,d:m.d,fz:false,orig:m.s}); return; }
+    if(m.fz&&!perDay[7]){ fin.push({q,x:fzCopia(m.s),B:null,d:m.d,fz:true,orig:m.s}); return; }
+    ido.push({q,m}); });
+  const ref=x=>{ try{ const z=zonaDe(x.s); return z>=1&&z<=5?z:null; }catch(e){ return null; } }; [...nue,...sin].forEach(x=>{ if(x.d==null) x.sug=ref(x); });
+  const notas=Object.keys(fixed.notes).filter(q=>{ const j=jefe.get(q), f=fin.find(i=>i.q===q), o=fixed.nown&&fixed.nown[q]; return j&&f&&/retir/i.test(deacc(fixed.notes[q]))&&notaOf(f.x)&&!(o&&o.at&&Date.now()-o.at<3*86400000); });
+  updImp={R,perDay,fin,nue,sin,mov,cam,ido,notas,ahora,sinCaja,nJefe};
+  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>✓ <b>${fin.length-sin.length}</b> ya tienen día y ahí se quedan · 🔋 ${nBat} con baterías nuevas${nJefe?` · ${nJefe} de los que no tenían día ya lo traen del jefe`:""}.`;
+  updPinta(); closeAll(); open("#vUpd");
 }
-$("#updBody").addEventListener("click",e=>{ if(e.target.closest("[data-utod]")){ const L=[...document.querySelectorAll("#updBody [data-ur]")], on=L.some(x=>!x.checked); L.forEach(x=>x.checked=on); e.target.textContent=on?"Desmarcar todos":"Marcar todos"; return; } const b=e.target.closest("[data-uk]"); if(!b||!updImp) return; const x=updImp.adds[+b.dataset.uk]; const d=+b.dataset.ud; x.d=x.d===d?null:d;
-  b.parentNode.querySelectorAll("button").forEach(z=>z.classList.toggle("on",+z.dataset.ud===x.d)); });
+const fzCopia=s=>{ const x=pickInfo(s); ["fzd","nm0","ad0"].forEach(f=>{ if(s[f]!=null) x[f]=s[f]; }); return x; };
+function updFila(x,g,k){ const sb=x.B===6||x.B===0?[x.B]:[];
+  return `<div class="updnew"><span><b>#${x.s.n||""} ${esc(x.s.name)}</b> · Caja ${esc(x.q)}${g==="nue"&&(x.B==null||x.B===7)?` <small class="updn">NUEVO</small>`:""}${x.antes?`<br><small class="upda">🔁 Esa caja antes estaba en ${esc(x.antes)}</small>`:""}${g==="nue"?`<br><small>En la app del jefe: ${x.B==null?"sin día":updDn(x.B)}</small>`:""}</span>
+    <div class="updad"><input data-uad="${g}|${k}" value="${esc(x.ad!=null?x.ad:x.s.address||"")}" placeholder="Dirección" autocomplete="off"><a data-umap target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${mapsQ({name:x.s.name,address:x.ad!=null?x.ad:x.s.address})}">🗺️</a></div>
+    <div class="fzd">${sb.concat(UD).map(d=>`<button data-uk="${g}|${k}" data-ud="${d}" class="${x.d===d?"on":(x.d==null&&x.sug===d?"sug":"")}">${udN(d)}</button>`).join("")}</div></div>`; }
+function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg"${ab?" open":""}><summary><b>${t} (${n})</b></summary>${c}</details>`;
+  const sinD=[...U.nue,...U.sin].filter(x=>x.d==null), sug=sinD.filter(x=>x.sug!=null).length;
+  if(sug) H.push(`<button class="big" data-usug style="background:#16a34a;padding:11px;margin:4px 0 8px">✅ Aceptar ${sug===1?"el día sugerido":`los ${sug} días sugeridos`} (borde punteado)</button>`);
+  const sd=U.sin.map((x,k)=>["sin",x,k]).concat(U.nue.map((x,k)=>["nue",x,k]).filter(z=>z[1].B==null||z[1].B===7)), nv=U.nue.map((x,k)=>["nue",x,k]).filter(z=>!(z[1].B==null||z[1].B===7)), fila=z=>updFila(z[1],z[0],z[2]);
+  if(sd.length) H.push(abre("❓ Sin día asignado",sd.length,`<p class="sub">Póngales el día, o <b>FZ</b> si sí es fuera de zona. Puede corregir la dirección. El que deje sin día queda guardado para después.</p>`+sd.map(fila).join(""),true));
+  if(nv.length) H.push(abre("🆕 Clientes nuevos",nv.length,`<p class="sub">Ya vienen con el día del jefe; cámbielo si es otro.</p>`+nv.map(fila).join(""),true));
+  if(U.mov.length) H.push(abre("📅 El jefe los tiene en otro día",U.mov.length,`<p class="sub">Se quedan en el día suyo, a menos que los pase.</p>`+U.mov.map((x,k)=>`<div class="updnew"><span><b>${esc(x.it.x.name)}</b> · Caja ${esc(x.it.q)}<br><small>${esc(x.it.x.address||"")}</small></span><div class="fzd"><button data-umv="${k}" data-v="0" class="${x.si?"":"on"}">Dejar en ${updDn(x.a)}</button><button data-umv="${k}" data-v="1" class="${x.si?"on":""}">Pasar a ${updDn(x.b)}</button></div></div>`).join(""),true));
+  if(U.cam.length) H.push(abre("📍 Cambió la dirección o el nombre",U.cam.length,`<p class="sub">Marcados se cambian; desmárquelos para dejar el dato suyo.</p>`+U.cam.map((x,k)=>`<label class="chk"><input type="checkbox" data-uc="${k}"${x.ok?" checked":""}><span>${x.dn?`${esc(x.it.x.name)} → <b>${esc(x.s.name)}</b>`:`<b>${esc(x.it.x.name)}</b>`}${x.da?`<br>${esc(x.it.x.address||"(sin dirección)")} → <b>${esc(x.s.address)}</b>`:""}</span></label>`).join(""),U.cam.length<=12));
+  if(U.ido.length) H.push(abre("❌ Ya no vienen en la lista",U.ido.length,`<p class="sub">Marcados se quitan (los que ya visitó hoy no se tocan). <button class="updtod" data-utod>Desmarcar todos</button></p>`+U.ido.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"${x.no?"":" checked"}><span><b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · #${x.m.s.n||""} ${esc(x.m.s.name)} – ${esc(x.m.s.address||"")} · Caja ${esc(x.q)}</span></label>`).join(""),U.ido.length<=12));
+  if(U.notas.length) H.push(abre("📌 Notas viejas de caja retirada",U.notas.length,`<p class="sub">Estas cajas siguen activas en la lista del jefe. Marcadas se borra la nota.</p>`+U.notas.map(q=>{ const f=U.fin.find(i=>i.q===q); return `<label class="chk"><input type="checkbox" data-un="${esc(q)}" checked><span><b>${esc(f.x.name)}</b> · Caja ${esc(q)}<br>“${esc(fixed.notes[q])}”</span></label>`; }).join(""),true));
+  if(!H.length) H.push(`<div class="chg">✓ Todos tienen su día y no hay clientes nuevos ni quitados.</div>`);
+  $("#updBody").innerHTML=H.join(""); }
+const updX=t=>{ const [g,k]=t.split("|"); return updImp[g][+k]; };
+$("#updBody").addEventListener("input",e=>{ const i=e.target.closest("[data-uad]"); if(!i||!updImp) return; const x=updX(i.dataset.uad); x.ad=i.value; i.parentNode.querySelector("[data-umap]").href="https://www.google.com/maps/search/?api=1&query="+mapsQ({name:x.s.name,address:i.value}); });
+$("#updBody").addEventListener("change",e=>{ const t=e.target; if(!updImp) return; if(t.dataset.uc!=null) updImp.cam[+t.dataset.uc].ok=t.checked; if(t.dataset.ur!=null) updImp.ido[+t.dataset.ur].no=!t.checked; });
+$("#updBody").addEventListener("click",e=>{ if(!updImp) return; const q=x=>e.target.closest(x); let b;
+  if(q("[data-utod]")){ e.preventDefault(); const L=[...document.querySelectorAll("#updBody [data-ur]")], on=L.some(x=>!x.checked); L.forEach(x=>{ x.checked=on; updImp.ido[+x.dataset.ur].no=!on; }); e.target.textContent=on?"Desmarcar todos":"Marcar todos"; return; }
+  if(q("[data-usug]")){ [...updImp.nue,...updImp.sin].forEach(x=>{ if(x.d==null&&x.sug!=null) x.d=x.sug; }); q("[data-usug]").remove(); document.querySelectorAll("#updBody .fzd .sug").forEach(z=>{ z.classList.remove("sug"); z.classList.add("on"); }); return; }
+  if((b=q("[data-uk]"))){ const x=updX(b.dataset.uk), d=+b.dataset.ud; x.d=x.d===d?null:d; b.parentNode.querySelectorAll("button").forEach(z=>{ z.classList.toggle("on",+z.dataset.ud===x.d); z.classList.toggle("sug",x.d==null&&+z.dataset.ud===x.sug); }); return; }
+  if((b=q("[data-umv]"))){ const x=updImp.mov[+b.dataset.umv]; x.si=b.dataset.v==="1"; b.parentNode.querySelectorAll("button").forEach(z=>z.classList.toggle("on",(z.dataset.v==="1")===x.si)); } });
+const updLimpiaDir=t=>{ t=String(t||"").replace(/\s+/g," ").trim(); return t?splitAddr(t.split(",").map(x=>x.trim()).filter(Boolean)).address||t:""; };
+let updFoto=null;
 $("#updGo").onclick=()=>{
-  if(!updImp) return; const {bump,adds,rems,withDays,ahora}=updImp, dirty=new Set(); let nA=0,nR=0;
-  bump.forEach(({o,ch})=>ch.forEach(([f,v])=>{ o[f]=v; if(f==="address"){ try{ const g=grid(v,o.hood); o.c=g.c; o.k=g.k; }catch(e){} } }));
-  Object.values(routes).forEach(r=>dirty.add(r.date)); 
-  locAlDia(bump.filter(x=>x.ch.some(c=>c[0]==="name"||c[0]==="address")).map(x=>x.o));
-  roadSoltar(bump.map(x=>x.o));
-  adds.forEach((x,k)=>{ const ok=withDays?$(`[data-ua="${k}"]`).checked:x.d!=null; if(!ok||x.d==null) return; nA++;
-    if(x.d===7){ fz.stops.push(fzNuevo(x.s,fzRecuerda(x.s))); return; }
-    const T=updTargets(x.d), q=String(x.s.qr||""), falta=L=>!L.some(z=>q&&String(z.qr)===q);
-    if(!T.tpls.length){ const key="tpl_dia-"+x.d; T.tpls.push(tpls[key]={key,zone:"",dow:x.d,stops:[],from:todayKey(),updated:Date.now()}); }   // ese día todavía no tenía lista guardada
-    T.routes.forEach(r=>{ r.stops=r.stops.filter(z=>!(z.xdow!=null&&z.status==="pend"&&String(z.qr)===q)); if(falta(r.stops)) r.stops.push(freshStop(x.s)); dirty.add(r.date); }); T.tpls.forEach(t=>{ if(falta(t.stops)) t.stops.push(pickInfo(x.s)); }); });
-  rems.forEach((x,k)=>{ if(!$(`[data-ur="${k}"]`).checked) return; nR++; const q=String(x.s.qr);
-    if(x.d===7){ fz.stops=fz.stops.filter(s=>String(s.qr)!==q); return; }
-    const T=updTargets(x.d); T.routes.forEach(r=>{ r.stops=r.stops.filter(s=>!(String(s.qr)===q&&s.status==="pend")); dirty.add(r.date); }); T.tpls.forEach(t=>t.stops=t.stops.filter(s=>String(s.qr)!==q)); });
-  Object.values(tpls).forEach(t=>{ try{ persist(t.key); }catch(e){} }); dirty.forEach(k=>{ if(routes[k]){ routes[k].updated=Date.now(); persist(k); } }); try{ fzSave(); fzSync(); }catch(e){}
-  try{ localStorage.setItem("mrd_jefe",JSON.stringify(Object.assign(updVisto(),ahora||{}))); }catch(e){}
-  if(!routes[todayKey()]) ensureToday();
-  batC=null; ordCache={k:null,v:null}; updImp=null; closeAll(); render();
-  toast(`🔄 Actualizado: ${new Set(bump.map(x=>String(x.o.qr))).size} cajas con cambios`+(nA?` · ${nA} nuevo${nA!==1?"s":""} agregado${nA!==1?"s":""}`:"")+(nR?` · ${nR} quitado${nR!==1?"s":""}`:""));
+  if(!updImp) return; const U=updImp, hoyK=todayKey();
+  updFoto=JSON.stringify({r:Object.fromEntries(Object.entries(routes).filter(([k])=>k>=hoyK)),t:tpls,fz,fixed,v:updVisto(),ts:jefeTs()});
+  const dia={}, F=[]; const mete=(d,x)=>(dia[d]=dia[d]||[]).push(x);
+  U.cam.forEach(c=>{ if(!c.ok) return; const x=c.it.x; if(c.dn) x.name=c.s.name; if(c.da){ x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; } delete x.nm0; delete x.ad0; });
+  U.mov.forEach(m=>{ if(m.si){ m.it.d=m.b; m.it.fz=m.b===7; if(m.it.jn) m.it.x.n=m.it.jn; } });
+  const corrige=[];
+  U.sin.forEach(x=>{ x.it.d=x.d; x.it.fz=true; const a=x.ad!=null?updLimpiaDir(x.ad):null; if(a!=null&&a!==(x.it.x.address||"")) corrige.push([x.it.x,a]); });
+  U.fin.forEach(i=>{ if(!i.fz&&i.d!=null&&i.d!==7) mete(i.d,pickInfo(i.x)); else { i.x.fzd=i.d==null?undefined:(i.d===7?0:i.d); if(i.x.fzd===undefined) delete i.x.fzd; F.push(i.x); } });
+  U.nue.forEach(n=>{ const a=n.ad!=null?updLimpiaDir(n.ad):null, cambia=a!=null&&a!==(n.s.address||"");
+    if(n.d!=null&&n.d!==7&&n.B!==7){ const x=pickInfo(n.s); if(cambia){ x.address=a; const g=grid(a); x.c=g.c; x.k=g.k; } mete(n.d,x); }
+    else { const x=fzNuevo(n.s,n.d==null?null:(n.d===7?0:n.d)); F.push(x); if(cambia) corrige.push([x,a]); } });
+  U.ido.forEach(x=>{ if(!x.no) return; const m=x.m; if(m.fz) F.push(fzCopia(m.s)); else mete(m.d,pickInfo(m.s)); });
+  Object.keys(U.sinCaja).forEach(d=>U.sinCaja[d].forEach(s=>mete(d,pickInfo(s)))); (fz.stops||[]).forEach(s=>{ if(!s.qr) F.push(fzCopia(s)); });
+  document.querySelectorAll("#updBody [data-un]").forEach(i=>{ if(i.checked) notaPon({qr:i.dataset.un},""); });
+  // una sola lista guardada por día
+  [1,2,3,4,5,6,0].forEach(d=>{ const viejas=Object.values(tpls).filter(t=>t.dow===d), L=(dia[d]||[]).sort((a,b)=>(a.n||0)-(b.n||0)); let t=tplDia(d)||viejas[0];
+    if(!L.length&&!viejas.length) return; if(!t){ const key="tpl_dia-"+d; t={key,zone:"",dow:d,stops:[]}; }
+    viejas.forEach(v=>{ if(v!==t){ delete tpls[v.key]; persist(v.key); } });
+    if(!L.length){ delete tpls[t.key]; persist(t.key); return; }
+    t.stops=L; t.from=hoyK; t.updated=Date.now(); tpls[t.key]=t; persist(t.key);
+    Object.values(routes).forEach(r=>{ if(r.date<hoyK||dowOf(r.date)!==d) return; r.fromTpl=t.key;
+      // lo ya visitado de una caja que hoy es de otro cliente se deja como estaba
+      const por=new Map(L.map(x=>[String(x.qr||""),x])), quieto=r.stops.filter(s=>s.xdow==null&&s.status!=="pend"&&por.has(String(s.qr||"-"))&&!sameTxt(s.name,por.get(String(s.qr)).name)&&otroSitio(s.name,s.address,por.get(String(s.qr)).name,por.get(String(s.qr)).address));
+      if(quieto.length) r.stops=r.stops.filter(s=>!quieto.includes(s));
+      applyToRoute(r,L,r.zone); if(quieto.length) r.stops=r.stops.concat(quieto); r.updated=Date.now(); persist(r.date); }); });
+  // el que quedó en un día sale de fuera de zona y al revés
+  fz.stops=F.sort((a,b)=>(a.n||0)-(b.n||0)); F.forEach(x=>{ if(x.fzd!=null) fzPon(x,x.fzd); }); corrige.forEach(([x,a])=>fzCambia(x,{name:x.name,address:a}));
+  const todos=[].concat(...Object.values(dia),F); locAlDia(todos); roadSoltar(todos);
+  try{ localStorage.setItem("mrd_jefe",JSON.stringify(Object.assign(updVisto(),U.ahora))); localStorage.setItem("mrd_jefe_ts",String(Date.now())); }catch(e){}
+  fzSave(); if(!routes[hoyK]) ensureToday(); if(!cur&&routes[hoyK]) cur=hoyK; try{ fzSync(); }catch(e){} saveLocal();
+  batC=null; xdZC=null; ordCache={k:null,v:null}; updImp=null; openMore.clear(); render(); updListo(U,dia,F);
 };
+function updListo(U,dia,F){ const c=d=>(dia[d]||[]).length+F.filter(x=>x.fzd!=null&&x.fzd===d&&d!==0).length, sd=F.filter(x=>x.fzd==null).length, f0=F.filter(x=>x.fzd===0).length, tot=Object.values(dia).reduce((a,L)=>a+L.length,0)+F.length, fuera=Object.values(U.R.otras).reduce((a,b)=>a+b,0);
+  const fila=(t,n,x)=>n?`<div class="updr"><span>${t}</span><b${x?` style="color:${x}"`:""}>${n}</b></div>`:"";
+  $("#uoBody").innerHTML=[1,2,3,4,5,6].map(d=>fila(updDn(d),c(d))).join("")+fila("Domingo",(dia[0]||[]).length)+fila("🌐 Fuera de zona",f0)+fila("❓ Sin día",sd,"#b45309")+`<div class="updr tot"><span>Total registrados</span><b>${tot}</b></div>`+(fuera?`<p class="sub">El jefe mandó ${U.R.total}: ${fuera} ${fuera===1?"es":"son"} de ${esc(Object.keys(U.R.otras).join(", "))} y no se carga${fuera===1?"":"n"}.</p>`:"");
+  $("#uoSin").style.display=sd?"block":"none"; $("#uoSin").textContent=sd===1?"❓ Ponerle día al que falta":`❓ Ponerles día a los ${sd} que faltan`; closeAll(); open("#vUpdOk"); }
+$("#uoSin").onclick=()=>openFz();
+$("#uoUndo").onclick=()=>{ if(!updFoto) return; const o=JSON.parse(updFoto), hoyK=todayKey(); updFoto=null;
+  Object.keys(routes).forEach(k=>{ if(k>=hoyK) delete routes[k]; }); Object.assign(routes,o.r); Object.keys(tpls).forEach(k=>delete tpls[k]); Object.assign(tpls,o.t); fz=o.fz; Object.keys(fixed).forEach(k=>delete fixed[k]); Object.assign(fixed,o.fixed);
+  try{ localStorage.setItem("mrd_jefe",JSON.stringify(o.v)); if(o.ts) localStorage.setItem("mrd_jefe_ts",String(o.ts)); else localStorage.removeItem("mrd_jefe_ts"); }catch(e){}
+  fzSave(); persist(FIX); saveLocal(); if(!routes[cur]) cur=routes[hoyK]?hoyK:null; batC=null; xdZC=null; ordCache={k:null,v:null}; closeAll(); render(); toast("↩️ Quedó como estaba antes"); };
 $("#impUpd").addEventListener("change",()=>{ const on=$("#impUpd").checked; if(on) $("#impFz").checked=false; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; updPrev(); });
 $("#impFz").addEventListener("change",()=>{ if($("#impFz").checked) $("#impUpd").checked=false; });
 /* 📜 historial de un cliente: qué pasó cada día (lo visitó usted, se lo pasó a quién, novedad, quedó sin hacer) */
@@ -4378,7 +4443,7 @@ function fzImport(p){
   fzArregla(p.stops);
   const base=fz.stops||[];
   if(!base.length){ fz.stops=p.stops.map(s=>fzNuevo(s,fzRecuerda(s))); fzSave(); fzSync(); fzTab="pend"; closeAll(); render(); toast(`🌐 Guardados ${fz.stops.length} clientes de fuera de zona`); openFz(); return; }
-  const {m}=matchLists(base,p.stops), d=diffLists(base,p.stops);
+  const {m}=matchLists(base,p.stops), d=diffLists(base,p.stops); { const v=updVisto(); d.removed=d.removed.filter(o=>{ const j=v[String(o.qr||"")]; return !(j&&j[2]!=null&&j[2]!==7); }); d.queda=base.filter(o=>{ const j=v[String(o.qr||"")]; return j&&j[2]!=null&&j[2]!==7&&!p.stops.some(z=>z.qr&&String(z.qr)===String(o.qr)); }); }
   fzImp={p,m,d};
   $("#fzrSub").innerHTML=`${p.stops.length} clientes en la lista pegada · tenía ${base.length}. Escoja qué hago:`;
   const H=[];
@@ -4395,7 +4460,7 @@ $("#fzrGo").onclick=()=>{
   const keep=d.removed.filter((o,k)=>!$(`[data-fr="${k}"]`).checked);
   const out=[];
   p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=fzNuevo(s); if(o&&o.fzd!=null&&!otroSitio(o.name,o.address,s.name,s.address)) x.fzd=o.fzd; else { const md=fzRecuerda(s); if(md!=null) x.fzd=md; } out.push(x); });
-  keep.forEach(o=>out.push(o));
+  keep.concat(d.queda||[]).forEach(o=>out.push(o));
   out.sort((a,b)=>(a.n||0)-(b.n||0)); fz.stops=out; fzSave(); fzSync(); fzImp=null; fzTab="pend"; closeAll(); render();
   toast(`🌐 Fuera de zona guardada: ${out.length} clientes`); openFz();
 };
@@ -4495,10 +4560,14 @@ function xdRefs(){
   [1,2,3,4,5].forEach(d=>{ const st=d===dowOf(cur)?routes[cur].stops.filter(x=>x.xdow==null):xdSource(d); st.forEach(x=>{ const L=llOf(x); if(L) refs.push({d,qr:String(x.qr||""),L}); }); });
   xdZC={k:cur+"|"+Object.keys(routes).length,v:refs}; return refs;
 }
+// sin ubicación guardada: se compara por la dirección (cuadras) con los clientes de cada día
+function zonaDir(s){ if(s.c==null||s.k==null) return null; const q=String(s.qr||""), P=[];
+  [1,2,3,4,5].forEach(d=>{ const t=tplDia(d); (t?t.stops:xdSource(d)).forEach(x=>{ if(x.c==null||x.k==null||(q&&String(x.qr)===q)) return; const m=Math.hypot(x.c-s.c,x.k-s.k); if(m<=12) P.push({d,m}); }); });
+  if(!P.length) return null; const v={}; P.sort((a,b)=>a.m-b.m).slice(0,5).forEach((x,i)=>v[x.d]=(v[x.d]||0)+(5-i)); return +Object.keys(v).sort((a,b)=>v[b]-v[a])[0]; }
 function zonaDe(s){
-  const L=llOf(s); if(!L) return null; const q=String(s.qr||"");
+  let L=null; try{ if(!GEO&&routes[cur]) setGeoFor(routes[cur]); L=llOf(s); }catch(e){} if(!L||!GEO) return zonaDir(s); const q=String(s.qr||"");
   const near=xdRefs().filter(r=>!q||r.qr!==q).map(r=>({d:r.d,m:hav(L.lat,L.lng,r.L.lat,r.L.lng)})).sort((a,b)=>a.m-b.m).slice(0,5).filter(x=>x.m<=1200);
-  if(!near.length) return null;
+  if(!near.length) return locOf(s)?null:zonaDir(s);
   const v={}; near.forEach((x,i)=>v[x.d]=(v[x.d]||0)+(5-i)); return +Object.keys(v).sort((a,b)=>v[b]-v[a])[0];
 }
 function openXd(){
