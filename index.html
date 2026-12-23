@@ -446,6 +446,11 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
 details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.updad input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px;border:1px solid var(--line);border-radius:10px}.updad a{display:flex;align-items:center;justify-content:center;width:44px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;text-decoration:none;font-size:18px}.updn{background:#dcfce7;color:#166534;border-radius:6px;padding:1px 6px;font-weight:800}.upda{color:#9a3412;font-weight:700}
 .updr{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}.updr.tot{font-size:18px;font-weight:800;border:0}
+.revtabs{display:flex;gap:6px;margin:8px 0}.revtabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px;font:inherit;font-size:12.5px;font-weight:800;color:#475569}.revtabs button b{display:block;font-size:20px;color:#111827}.revtabs button.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.revtabs button.on b{color:#fff}
+.revd{font-weight:800;margin:14px 0 4px;color:#0e7490}.revr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;background:#fff}.revr small{display:block;color:var(--muted);font-size:13px}.revr .why{color:#9a3412;font-size:13px;font-weight:700;margin-top:3px}
+.revb{display:flex;gap:6px;margin-top:8px}.revb>*{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 4px;font:inherit;font-size:13px;font-weight:800;text-align:center;text-decoration:none;color:#1d4ed8;white-space:nowrap}.revb .p{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+#pkMap{position:relative;height:52vh;border-radius:14px;overflow:hidden;background:#e5e7eb;touch-action:none}#pkIn{position:absolute;inset:0}#pkPin{position:absolute;left:50%;top:50%;font-size:38px;line-height:38px;transform:translate(-50%,-94%);pointer-events:none}
+.pkz{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.pkz button{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;font-weight:800;color:#111827}
 .cortada{background:#fef2f2;border:2px solid #fca5a5;color:#991b1b;border-radius:12px;padding:10px;margin-top:8px}
 .updtod{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;margin-left:6px}
 .updchk{background:#f0fdf4!important;border-color:#86efac!important;margin-bottom:6px}
@@ -708,13 +713,13 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <label for="histDate">Abrir otro día (por ejemplo, mañana)</label>
   <div class="btnrow" style="margin-top:4px"><input type="date" id="histDate"><button class="big alt" id="histOpen" style="padding:11px">Abrir</button></div>
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
+  <button class="big" id="histAddr" style="background:#1d4ed8">🔎 Revisar clientes (GPS y dirección)</button>
   <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
   <button class="big" id="histXd" style="background:#c026d3">📅 Mezclar clientes de otro día</button>
   <button class="big" id="histFzR" style="background:#155e75">🌐 Abrir la ruta de fuera de zona</button>
   <button class="big alt" id="histFz" style="margin-top:8px">🌐 Fuera de zona (pegar y señalar el día)</button>
   <button class="big" id="histNew">＋ Nueva ruta (pegar lista)</button>
   <button class="big alt" id="histAdd">✍️ Agregar un cliente a mano</button>
-  <button class="big alt" id="histAddr">🔎 Revisar direcciones</button>
   <button class="big alt" id="histBak">💾 Respaldo y pasar mis datos</button>
   <button class="big alt" id="histClean">🧹 Limpiar días de hace más de 3 meses</button>
   <button class="big alt" id="histDecir">🔊 Decir el número al marcar: Sí</button>
@@ -789,6 +794,7 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">✅ Rutero actualizado</h2><button class="iconbtn" data-close>✕</button></div>
   <div id="uoBody"></div>
   <button class="big" id="uoSin" style="display:none;background:#b45309;margin-top:10px"></button>
+  <button class="big" id="uoRev" style="display:none;background:#1d4ed8;margin-top:8px"></button>
   <div class="btnrow" style="margin-top:8px"><button class="big alt" id="uoUndo">↩️ Deshacer</button><button class="big" data-close>Listo</button></div>
 </div></div>
 <div class="veil" id="vFzEd"><div class="sheet" style="max-height:96vh">
@@ -801,10 +807,12 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
     <label for="feLoc" style="margin-top:10px">📍 Ubicación exacta (números o enlace de Google Maps)</label>
     <input type="text" id="feLoc" placeholder="Ej: 4.72345, -74.05678" autocomplete="off">
     <div class="locprev" id="fePrev"></div>
+    <button class="big" id="fePick" style="padding:11px;margin-top:6px;background:#1d4ed8">🗺️ Señalarla en el mapa</button>
     <button class="big alt" id="feGps" style="padding:11px;margin-top:6px">🛰️ Estoy en la puerta: usar mi GPS</button>
+    <button class="big alt" id="feAntes" style="padding:11px;margin-top:6px;display:none"></button>
   </div>
-  <label style="margin-top:10px">📅 ¿De qué día es?</label>
-  <div class="fzd" id="feDia"></div>
+  <div id="feDiaBox"><label style="margin-top:10px">📅 ¿De qué día es?</label>
+  <div class="fzd" id="feDia"></div></div>
   <button class="big" id="feSave" style="margin-top:14px">Guardar</button>
 </div></div>
 <div class="veil" id="vFin"><div class="sheet" style="text-align:center">
@@ -968,6 +976,7 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   </ol>
   <div id="locAntes" class="locantes" style="display:none"><span id="locAntesT"></span><button id="locMisma">Es el mismo sitio: dejar la ubicación que tenía</button></div>
   <button class="big" id="locGps" style="display:none;margin-bottom:10px">🛰️ Estoy en la puerta: usar mi GPS</button>
+  <button class="big" id="locPick" style="margin-bottom:10px;background:#1d4ed8">🗺️ Señalarla en el mapa</button>
   <label for="locText">Ubicación (números o enlace de Google Maps)</label>
   <input type="text" id="locText" placeholder="Ej: 4.72345, -74.05678" autocomplete="off">
   <div class="locprev" id="locPrev"></div>
@@ -1067,6 +1076,20 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <button class="big alt" data-close>Cancelar</button>
 </div></div>
 
+<div class="veil" id="vRev"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔎 Revisar clientes</h2><button class="iconbtn" data-close>✕</button></div>
+  <div class="revtabs" id="revTabs"></div>
+  <p class="sub" id="revSub"></p>
+  <input class="search" id="revQ" type="search" placeholder="🔍 Buscar nombre, dirección o caja" style="margin-top:0">
+  <div id="revList"></div>
+  <button class="big alt" data-close>Cerrar</button>
+</div></div>
+<div class="veil" id="vPick" style="z-index:95"><div class="sheet" style="max-height:98vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1" id="pkT"></h2><button class="iconbtn" id="pkX">✕</button></div>
+  <p class="sub" id="pkS"></p>
+  <div id="pkMap"><div id="pkIn"></div><div id="pkPin">📍</div><div class="pkz"><button data-z="1">＋</button><button data-z="-1">－</button><button data-z="me">◎</button></div><div class="tmattr">© OpenStreetMap</div></div>
+  <button class="big" id="pkGo" style="margin-top:10px">✓ Es aquí</button>
+</div></div>
 <div class="veil" id="vAddr"><div class="sheet" style="max-height:96vh">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">🔎 Revisar direcciones</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="addrSub"></p>
@@ -1744,7 +1767,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-d";
 }
 
 /* ---------- dup detection ---------- */
@@ -1804,7 +1827,16 @@ function cajaCambio(viejo,nuevo,s){ if(!viejo||!nuevo||viejo===nuevo) return; co
 // la carta de retiro que se hizo con el cliente anterior tampoco cuenta para el nuevo
 function cartaOk(s){ const t=window.cartaHecha&&s.qr&&cartaHecha(s.qr); if(!t) return 0; const d=todayKeyOf(t), E=cajaHist(s.qr).filter(x=>x.d<=d+"~"), o=E[E.length-1]; return o&&otroSitio(o.nm,o.ad,s.name,s.address)?0:t; }
 window.mrdOtroSitio=(nm,ad,name,address)=>otroSitio(nm,ad,name,address); window.mrdCartaOk=cartaOk;
-function locVieja(s){ const L=locRaw(s); return L&&!locOf(s)?L:null; }   // la que quedó del cliente anterior de esa caja
+function locVieja(s){ const L=locRaw(s); if(L) return locOf(s)?null:L; const A=s&&s.qr&&fixed.locx&&fixed.locx[s.qr]; return A&&A.length?A[A.length-1]:null; }   // la que quedó del cliente anterior de esa caja
+/* 🗃️ una ubicación que ya no aplica (la caja se fue a otro lado o salió del rutero) se quita, pero queda aparte por si el cliente vuelve */
+function locGuarda(q){ const L=fixed.locs&&fixed.locs[q]; if(!L) return false; fixed.locx=fixed.locx||{};
+  fixed.locx[q]=(fixed.locx[q]||[]).filter(e=>!(e.nm===L.nm&&e.ad===L.ad)).concat([L]).slice(-4); delete fixed.locs[q]; return true; }
+function locVuelve(s){ const A=s.qr&&fixed.locx&&fixed.locx[s.qr]; if(!A||!s.name||(fixed.locs&&fixed.locs[s.qr])) return false;
+  for(let i=A.length-1;i>=0;i--){ const e=A[i]; if(!e.nm||!(sameTxt(e.ad||"-",s.address)||!notaAjena(e,s))) continue;
+    A.splice(i,1); if(!A.length) delete fixed.locx[s.qr]; fixed.locs=fixed.locs||{}; fixed.locs[s.qr]=Object.assign(e,{nm:s.name,ad:s.address||""}); return true; } return false; }
+function locOrden(stops){ const R={quita:0,vuelve:0}; (stops||[]).forEach(s=>{ if(!s.qr) return; if(locRaw(s)&&!locOf(s)&&locGuarda(s.qr)) R.quita++; if(locVuelve(s)) R.vuelve++; }); if(R.quita||R.vuelve) persist(FIX); return R; }
+function locPon(s,L){ if(locRaw(s)&&!locOf(s)) locGuarda(s.qr); fixed.locs=fixed.locs||{}; fixed.locs[s.qr]=Object.assign({},L,{at:Date.now(),nm:s.name||"",ad:s.address||""}); persist(FIX); }
+function dirMovio(a,b){ if(sameTxt(a,b)) return false; const x=grid(a||""), y=grid(b||""), df=[]; if(x.c!=null&&y.c!=null) df.push(Math.abs(x.c-y.c)); if(x.k!=null&&y.k!=null) df.push(Math.abs(x.k-y.k)); return !df.length||Math.max(...df)>1; }
 // a cada ubicación guardada se le anota de qué cliente es (las de antes: el que tenía la caja el día que se guardó)
 function locDuenos(){ let n=0; const H={};
   const sin=Object.keys(fixed.locs||{}).filter(q=>fixed.locs[q]&&!fixed.locs[q].nm); if(!sin.length) return;
@@ -2690,7 +2722,7 @@ $("#rvGo").onclick=()=>{
   if(existed) applyToRoute(routes[date],stops,p.zone);
   else if(reset) routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:(prev&&prev.order)||"list",updated:Date.now(),fromTpl:key};
   else routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:"list",updated:Date.now(),fromTpl:key};
-  locAlDia(stops); roadSoltar(stops); try{ fzSync(); }catch(e){}
+  locOrden(stops); locAlDia(stops); roadSoltar(stops); try{ fzSync(); }catch(e){}
   cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
   setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
   toast((reset?"🗑️ Ruta anterior borrada · ":"")+`✓ Cargados ${stops.length} clientes`+(nCh||nNo?` · ${nCh} cambio${nCh!==1?"s":""} hecho${nCh!==1?"s":""}, ${nNo} sin hacer`:"")+(bad.size?` · ${bad.size} con problemas no se cargaron`:""), reset&&prev?()=>{ routes[date]=prev; persist(date); render(); }:undefined);
@@ -3500,8 +3532,8 @@ let updFoto=null;
 $("#updGo").onclick=()=>{
   if(!updImp) return; const U=updImp, hoyK=todayKey();
   updFoto=JSON.stringify({r:Object.fromEntries(Object.entries(routes).filter(([k])=>k>=hoyK)),t:tpls,fz,fixed,v:updVisto(),ts:jefeTs()});
-  const dia={}, F=[]; const mete=(d,x)=>(dia[d]=dia[d]||[]).push(x);
-  U.cam.forEach(c=>{ if(!c.ok) return; const x=c.it.x; if(c.dn) x.name=c.s.name; if(c.da){ x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; } delete x.nm0; delete x.ad0; });
+  const nLoc={quita:0,vuelve:0,fuera:0}; const dia={}, F=[]; const mete=(d,x)=>(dia[d]=dia[d]||[]).push(x);
+  U.cam.forEach(c=>{ if(!c.ok) return; const x=c.it.x; if(c.dn) x.name=c.s.name; if(c.da){ { const L=fixed.locs&&fixed.locs[c.it.q]; if(L&&dirMovio(L.ad||x.address,c.s.address)&&locGuarda(c.it.q)) nLoc.quita++; } delete x.addrOk; x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; } delete x.nm0; delete x.ad0; });
   U.mov.forEach(m=>{ if(m.si){ m.it.d=m.b; m.it.fz=m.b===7; if(m.it.jn) m.it.x.n=m.it.jn; } });
   const corrige=[];
   U.sin.forEach(x=>{ x.it.d=x.d; x.it.fz=true; const a=x.ad!=null?updLimpiaDir(x.ad):null; if(a!=null&&a!==(x.it.x.address||"")) corrige.push([x.it.x,a]); });
@@ -3525,7 +3557,11 @@ $("#updGo").onclick=()=>{
       applyToRoute(r,L,r.zone); if(quieto.length) r.stops=r.stops.concat(quieto); r.updated=Date.now(); persist(r.date); }); });
   // el que quedó en un día sale de fuera de zona y al revés
   fz.stops=F.sort((a,b)=>(a.n||0)-(b.n||0)); F.forEach(x=>{ if(x.fzd!=null) fzPon(x,x.fzd); }); corrige.forEach(([x,a])=>fzCambia(x,{name:x.name,address:a}));
-  const todos=[].concat(...Object.values(dia),F); locAlDia(todos); roadSoltar(todos);
+  const todos=[].concat(...Object.values(dia),F); { const o=locOrden(todos); nLoc.quita+=o.quita; nLoc.vuelve+=o.vuelve;
+    // la caja que ya no viene en el rutero se queda sin ubicación (guardada aparte)
+    const hay=new Set(todos.map(x=>String(x.qr||""))); ((routes[hoyK]&&routes[hoyK].stops)||[]).forEach(x=>hay.add(String(x.qr||""))); Object.keys(U.ahora||{}).forEach(q=>hay.add(q));
+    Object.keys(fixed.locs||{}).forEach(q=>{ if(!hay.has(q)&&locGuarda(q)) nLoc.fuera++; }); persist(FIX); U.nLoc=nLoc; }
+  locAlDia(todos); roadSoltar(todos);
   try{ localStorage.setItem("mrd_jefe",JSON.stringify(Object.assign(updVisto(),U.ahora))); localStorage.setItem("mrd_jefe_ts",String(Date.now())); }catch(e){}
   fzSave(); if(!routes[hoyK]) ensureToday(); if(!cur&&routes[hoyK]) cur=hoyK; try{ fzSync(); }catch(e){} saveLocal();
   batC=null; xdZC=null; ordCache={k:null,v:null}; updImp=null; openMore.clear(); render(); updListo(U,dia,F);
@@ -3533,8 +3569,10 @@ $("#updGo").onclick=()=>{
 function updListo(U,dia,F){ const c=d=>(dia[d]||[]).length+F.filter(x=>x.fzd!=null&&x.fzd===d&&d!==0).length, sd=F.filter(x=>x.fzd==null).length, f0=F.filter(x=>x.fzd===0).length, tot=Object.values(dia).reduce((a,L)=>a+L.length,0)+F.length, fuera=Object.values(U.R.otras).reduce((a,b)=>a+b,0);
   const fila=(t,n,x)=>n?`<div class="updr"><span>${t}</span><b${x?` style="color:${x}"`:""}>${n}</b></div>`:"";
   $("#uoBody").innerHTML=[1,2,3,4,5,6].map(d=>fila(updDn(d),c(d))).join("")+fila("Domingo",(dia[0]||[]).length)+fila("🌐 Fuera de zona",f0)+fila("❓ Sin día",sd,"#b45309")+`<div class="updr tot"><span>Total registrados</span><b>${tot}</b></div>`+(fuera?`<p class="sub">El jefe mandó ${U.R.total}: ${fuera} ${fuera===1?"es":"son"} de ${esc(Object.keys(U.R.otras).join(", "))} y no se carga${fuera===1?"":"n"}.</p>`:"");
+  { const n=U.nLoc||{}, t=[]; if(n.quita) t.push(`${n.quita} quitada${n.quita>1?"s":""} porque la caja cambió de sitio`); if(n.fuera) t.push(`${n.fuera} guardada${n.fuera>1?"s":""} aparte: esas cajas ya no están en el rutero`); if(n.vuelve) t.push(`${n.vuelve} recuperada${n.vuelve>1?"s":""} de clientes que volvieron`);
+    if(t.length) $("#uoBody").innerHTML+=`<p class="sub">📍 Ubicaciones: ${t.join(" · ")}.</p>`; const v=revDatos(), m=v.gps.length+v.dir.length+v.raro.length; $("#uoRev").style.display=m?"block":"none"; $("#uoRev").textContent=`🔎 Revisar ubicación y dirección (${m})`; }
   $("#uoSin").style.display=sd?"block":"none"; $("#uoSin").textContent=sd===1?"❓ Ponerle día al que falta":`❓ Ponerles día a los ${sd} que faltan`; closeAll(); open("#vUpdOk"); }
-$("#uoSin").onclick=()=>openFz();
+$("#uoSin").onclick=()=>openFz(); $("#uoRev").onclick=()=>openRev();
 $("#uoUndo").onclick=()=>{ if(!updFoto) return; const o=JSON.parse(updFoto), hoyK=todayKey(); updFoto=null;
   Object.keys(routes).forEach(k=>{ if(k>=hoyK) delete routes[k]; }); Object.assign(routes,o.r); Object.keys(tpls).forEach(k=>delete tpls[k]); Object.assign(tpls,o.t); fz=o.fz; Object.keys(fixed).forEach(k=>delete fixed[k]); Object.assign(fixed,o.fixed);
   try{ localStorage.setItem("mrd_jefe",JSON.stringify(o.v)); if(o.ts) localStorage.setItem("mrd_jefe_ts",String(o.ts)); else localStorage.removeItem("mrd_jefe_ts"); }catch(e){}
@@ -3721,6 +3759,7 @@ function parseLoc(t){
   return null;
 }
 let locI=null;
+function locUsaVieja(s,L){ const A=fixed.locx&&fixed.locx[s.qr]; if(A){ const i=A.indexOf(L); if(i>=0) A.splice(i,1); if(!A.length) delete fixed.locx[s.qr]; } fixed.locs=fixed.locs||{}; L.nm=s.name||""; L.ad=s.address||""; fixed.locs[s.qr]=L; persist(FIX); }
 function openLoc(i){
   locI=i; const s=routes[cur].stops[i], L=locOf(s);
   $("#locTitle").textContent="📍 #"+s.n+" "+s.name; $("#locSub").textContent=s.address||"";
@@ -3736,6 +3775,7 @@ function updLoc(){
   el.className="locprev ok"; el.innerHTML=`✓ Ubicación reconocida${L.lat!=null?": "+L.lat+", "+L.lng:" (enlace)"} · <a href="${esc(url)}" target="_blank" rel="noopener">Ver en Google Maps</a>`;
 }
 $("#locText").addEventListener("input",updLoc);
+$("#locPick").onclick=()=>{ const s=routes[cur].stops[locI]; pkOpen(s,parseLoc($("#locText").value),L=>{ $("#locText").value=L.lat+", "+L.lng; updLoc(); }); };
 $("#locGps").onclick=()=>{
   if(!gps||Date.now()-gps.at>60000){ toast("Todavía no llega el GPS, espere unos segundos"); gpsStart(); return; }
   $("#locText").value=gps.lat.toFixed(6)+", "+gps.lng.toFixed(6); updLoc();
@@ -3744,11 +3784,10 @@ $("#locGps").onclick=()=>{
 $("#locSave").onclick=()=>{
   const s=routes[cur].stops[locI], L=parseLoc($("#locText").value);
   if(!L){ toast("Pega primero la ubicación"); return; }
-  fixed.locs=fixed.locs||{}; fixed.locs[s.qr]=Object.assign(L,{at:Date.now(),nm:s.name||"",ad:s.address||""});
-  persist(FIX); closeAll(); render(); toast("📍 Ubicación guardada para #"+s.n);
+  locPon(s,L); closeAll(); render(); toast("📍 Ubicación guardada para #"+s.n);
   if(noLocFlow) setTimeout(()=>{ if(noLocIdx(routes[cur]).length) openNoLoc(false); else { noLocFlow=false; toast("✅ Listo: todos tienen ubicación fija"); } },700);
 };
-$("#locMisma").onclick=()=>{ const s=routes[cur].stops[locI], L=locRaw(s); if(!L) return; L.nm=s.name||""; L.ad=s.address||""; persist(FIX); closeAll(); render(); toast("📍 Se dejó la ubicación que tenía");
+$("#locMisma").onclick=()=>{ const s=routes[cur].stops[locI], L=locVieja(s); if(!L) return; locUsaVieja(s,L); closeAll(); render(); toast("📍 Se dejó la ubicación que tenía");
   if(noLocFlow) setTimeout(()=>{ if(noLocIdx(routes[cur]).length) openNoLoc(false); else noLocFlow=false; },700); };
 $("#locClear").onclick=()=>{ const s=routes[cur].stops[locI]; if(fixed.locs) delete fixed.locs[s.qr]; persist(FIX); closeAll(); render(); toast("Ubicación quitada"); };
 
@@ -4271,7 +4310,58 @@ function openAddr(){
     <div class="btnrow"><button class="big" data-ad="edit" data-i="${x.i}">✏️ Corregir</button>${x.sur?`<button class="big alt" data-ad="sur" data-i="${x.i}">⬇️ Es del sur</button>`:""}<button class="big alt" data-ad="ok" data-i="${x.i}">✓ Está bien</button></div></div>`).join("");
   closeAll(); open("#vAddr");
 }
-$("#histAddr").onclick=openAddr;
+$("#histAddr").onclick=()=>openRev();
+/* 🔎 revisar todos los clientes: sin ubicación, dirección rara o ubicación que no cuadra con la dirección */
+let revTab="gps", revV=false, revD=null;
+const cliKey=x=>x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
+function cliRefs(k){ const hoy=todayKey(), O=[]; Object.values(tpls).forEach(t=>(t.stops||[]).forEach(x=>{ if(cliKey(x)===k) O.push({x,key:t.key}); })); Object.values(routes).forEach(r=>{ if(r.date>=hoy) (r.stops||[]).forEach(x=>{ if(cliKey(x)===k) O.push({x,key:r.date}); }); }); return O; }
+// corrige nombre o dirección en su día guardado y en las rutas de hoy en adelante: es el mismo cliente, conserva nota y ubicación
+function cliCambia(it,v){ const k=cliKey(it), nt=notaOf(it), L=locOf(it)&&locRaw(it), R=cliRefs(k), g=grid(v.address||""), pon=x=>{ x.name=v.name; if(x.address!==v.address){ x.address=v.address; x.c=g.c; x.k=g.k; if(g.c!=null&&g.k!=null) x.addrOk=true; else delete x.addrOk; } };
+  R.forEach(({x,key})=>{ pon(x); persist(key); }); pon(it); if(L){ L.nm=it.name; L.ad=it.address; persist(FIX); } if(nt&&!notaOf(it)) notaPon(it,nt); saveLocal(); }
+// dónde debería quedar una dirección, según los clientes cercanos que sí tienen ubicación
+function dirLL(s,P){ if(s.c==null||s.k==null) return null; const N=P.filter(p=>p.q!==String(s.qr||"")&&Math.abs(p.c-s.c)<=15&&Math.abs(p.k-s.k)<=15).map(p=>({p,d:Math.abs(p.c-s.c)+Math.abs(p.k-s.k)})).sort((a,b)=>a.d-b.d).slice(0,7); if(N.length<4) return null;
+  const md=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]; return {lat:md(N.map(({p})=>p.lat+0.00098*(s.c-p.c))), lng:md(N.map(({p})=>p.lng+0.0003*(s.c-p.c)-0.0012*(s.k-p.k)))}; }
+function revPts(A){ return A.filter(x=>x.c!=null&&x.k!=null).map(x=>{ const L=locOf(x); return L&&L.lat!=null?{q:String(x.qr),c:x.c,k:x.k,lat:L.lat,lng:L.lng}:null; }).filter(Boolean); }
+function revDatos(){ const A=allData(), P=revPts(A), ok=new Set(), gps=[], dir=[], raro=[];
+  const mira=x=>{ if(x.addrOk) ok.add(cliKey(x)); }; Object.values(tpls).forEach(t=>(t.stops||[]).forEach(mira)); (fz.stops||[]).forEach(mira);
+  const g0=GEO; let ai=[]; GEO=null; try{ ai=addrIssues({stops:A.map(x=>Object.assign({},x,{addrOk:ok.has(x.key)}))}); }catch(e){} finally{ GEO=g0; }
+  ai.forEach(x=>dir.push({it:A[x.i],why:x.why.join(". ")}));
+  A.forEach(it=>{ const L=locOf(it); if(!L){ const V=it.qr&&locVieja(it); gps.push({it,why:!it.qr?"Sin caja: no se le puede guardar":V?"🔁 Esta caja antes estaba en "+(V.nm||"otro sitio")+(V.ad?" ("+V.ad+")":""):""}); return; }
+    if(L.lat==null||L.ok===(it.address||"-")) return; const e=dirLL(it,P); if(!e) return; const m=hav(L.lat,L.lng,e.lat,e.lng); if(m>800) raro.push({it,m,why:`La ubicación guardada queda a unos ${(m/1000).toFixed(1)} km de donde va esa dirección`}); });
+  const o=x=>ALL_ORD.indexOf(x.it.d)*1e5+(x.it.n||0); gps.sort((a,b)=>o(a)-o(b)); dir.sort((a,b)=>o(a)-o(b)); raro.sort((a,b)=>b.m-a.m);
+  return {gps,dir,raro,total:A.length}; }
+const REV_T={gps:["📍 Sin GPS","No tienen ubicación guardada. Toque <b>Poner GPS</b>: la señala en el mapa, la pega o usa su GPS si está en la puerta."],dir:["🏠 Dirección","La dirección está incompleta o no cuadra. Corríjala o toque <b>Está bien</b>."],raro:["⚠️ GPS dudoso","El punto guardado queda lejos de la dirección. Puede estar mal el GPS o la dirección."]};
+function openRev(tab){ if(tab) revTab=tab; revV=false; revD=revDatos(); if(!tab&&!revD[revTab].length) revTab=["gps","dir","raro"].find(k=>revD[k].length)||"gps"; closeAll(); revPinta(); open("#vRev"); }
+function revPinta(){ $("#revTabs").innerHTML=Object.keys(REV_T).map(k=>`<button data-rt="${k}" class="${k===revTab?"on":""}">${REV_T[k][0]}<b>${revD[k].length}</b></button>`).join("");
+  const q=deacc($("#revQ").value.toLowerCase().trim()), L=revD[revTab].filter(({it})=>!q||deacc((it.name+" "+it.address+" "+it.qr).toLowerCase()).includes(q)); $("#revSub").innerHTML=L.length||q?REV_T[revTab][1]:"✅ Nada por revisar aquí."; let dd=null;
+  $("#revList").innerHTML=L.map(({it,why})=>{ const h=revTab!=="raro"&&it.d!==dd?`<div class="revd">${it.d===7?"🌐 Fuera de zona / sin día":updDn(it.d)}</div>`:""; dd=it.d; const Lc=locOf(it);
+    return h+`<div class="revr"><b>${it.n!=null?"#"+it.n+" ":""}${esc(it.name||"(sin nombre)")}</b><small>${esc(it.address||"Sin dirección")}${it.qr?" · Caja "+esc(it.qr):""}</small>${why?`<div class="why">${esc(why)}</div>`:""}
+      <div class="revb"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((fixAddr(it.address||"")||it.name)+", Bogotá, Colombia")}" target="_blank" rel="noopener">🗺️ Dirección</a>${revTab==="raro"&&Lc?`<a href="https://www.google.com/maps/search/?api=1&query=${Lc.lat},${Lc.lng}" target="_blank" rel="noopener">📍 GPS</a>`:""}<button data-re="${esc(it.key)}" class="p">${revTab==="gps"&&it.qr?"📍 Poner GPS":"✏️ Corregir"}</button>${revTab!=="gps"?`<button data-ro="${esc(it.key)}">✓ Está bien</button>`:""}</div></div>`; }).join(""); }
+$("#revTabs").addEventListener("click",e=>{ const b=e.target.closest("[data-rt]"); if(b){ revTab=b.dataset.rt; revPinta(); } });
+$("#revQ").addEventListener("input",revPinta);
+$("#revList").addEventListener("click",e=>{ const b=e.target.closest("[data-re],[data-ro]"); if(!b) return; const k=b.dataset.re||b.dataset.ro, x=revD[revTab].find(z=>z.it.key===k); if(!x) return; const it=x.it, f=(fz.stops||[]).find(z=>cliKey(z)===k);
+  if(b.dataset.ro){ if(revTab==="raro"){ const L=locOf(it); L.ok=it.address||"-"; persist(FIX); } else { cliRefs(k).forEach(({x,key})=>{ x.addrOk=true; persist(key); }); if(f){ f.addrOk=true; fzSave(); } saveLocal(); }
+    revD[revTab]=revD[revTab].filter(z=>z!==x); revPinta(); render(); toast("✓ Marcado como correcto"); return; }
+  if(f) openFzEd(f); else openFzEd(it,true); revV=true; });
+document.querySelectorAll("#vFzEd [data-close]").forEach(b=>b.addEventListener("click",()=>{ if(revV) setTimeout(()=>openRev(),30); }));
+/* 🗺️ señalar el punto exacto: se mueve el mapa y el pin queda quieto en el centro */
+const PK={z:17,cx:0,cy:0,cb:null};
+function pkDraw(){ const B=$("#pkMap"), T=$("#pkIn"), W=B.clientWidth, H=B.clientHeight, z=PK.z, n=Math.pow(2,z), x0=PK.cx-W/2, y0=PK.cy-H/2, need=new Set();
+  for(let tx=Math.floor(x0/256);tx<=Math.floor((x0+W)/256);tx++) for(let ty=Math.floor(y0/256);ty<=Math.floor((y0+H)/256);ty++){ if(ty<0||ty>=n) continue; const key=z+"/"+tx+"/"+ty; need.add(key); let im=T.querySelector(`img[data-k="${key}"]`); if(!im){ im=tileImg(z,((tx%n)+n)%n,ty); im.dataset.k=key; T.appendChild(im); } im.style.left=(tx*256-x0)+"px"; im.style.top=(ty*256-y0)+"px"; }
+  [...T.children].forEach(im=>{ if(!need.has(im.dataset.k)) im.remove(); }); }
+function pkVe(ll,z){ PK.z=z||PK.z; PK.cx=mX(ll.lng,PK.z); PK.cy=mY(ll.lat,PK.z); }
+function pkOpen(s,L,cb){ PK.cb=cb; const ok=L&&L.lat!=null; let p=ok?L:dirLL(s,revPts(allData()))||whereAny({c:s.c,k:s.k},false); const nada=!p; if(!p) p={lat:4.65,lng:-74.08};
+  $("#pkT").textContent=s.name||"Cliente"; $("#pkS").innerHTML=`<b>${esc(s.address||"")}</b><br>${ok?"Está donde la tiene guardada.":nada?"No pude calcular la dirección: busque el sitio en el mapa.":"El mapa abre cerca, calculado por la dirección."} Mueva el mapa hasta dejar la punta del pin en la puerta.`;
+  $("#pkIn").innerHTML=""; $("#vPick").classList.add("show"); pkVe(p,nada?12:17); requestAnimationFrame(pkDraw); }
+$("#pkX").onclick=()=>$("#vPick").classList.remove("show");
+$("#pkGo").onclick=()=>{ const w=256*Math.pow(2,PK.z), lng=PK.cx/w*360-180, lat=Math.atan(Math.sinh(Math.PI*(1-2*PK.cy/w)))*180/Math.PI; $("#vPick").classList.remove("show"); if(PK.cb) PK.cb({lat:+lat.toFixed(6),lng:+lng.toFixed(6)}); toast("📍 Punto puesto · toque Guardar"); };
+function pkZoom(d){ const z=Math.max(11,Math.min(19,PK.z+d)), f=Math.pow(2,z-PK.z); PK.cx*=f; PK.cy*=f; PK.z=z; pkDraw(); }
+{ const B=$("#pkMap"), pt=new Map(); let a=null, d0=0;
+  B.addEventListener("pointerdown",e=>{ if(e.target.closest("button")) return; try{ B.setPointerCapture(e.pointerId); }catch(x){} pt.set(e.pointerId,[e.clientX,e.clientY]); a=pt.size===1?[e.clientX,e.clientY]:null; if(pt.size===2){ const [p,q]=[...pt.values()]; d0=Math.hypot(p[0]-q[0],p[1]-q[1]); } });
+  B.addEventListener("pointermove",e=>{ if(!pt.has(e.pointerId)) return; pt.set(e.pointerId,[e.clientX,e.clientY]); if(pt.size===2){ const [p,q]=[...pt.values()], d=Math.hypot(p[0]-q[0],p[1]-q[1]); if(d>d0*1.6){ pkZoom(1); d0=d; } else if(d<d0/1.6){ pkZoom(-1); d0=d; } return; }
+    if(a){ PK.cx-=e.clientX-a[0]; PK.cy-=e.clientY-a[1]; a=[e.clientX,e.clientY]; pkDraw(); } });
+  const f=e=>{ pt.delete(e.pointerId); a=null; }; B.addEventListener("pointerup",f); B.addEventListener("pointercancel",f);
+  B.addEventListener("click",e=>{ const b=e.target.closest("[data-z]"); if(!b) return; if(b.dataset.z!=="me"){ pkZoom(+b.dataset.z); return; } if(!gps||Date.now()-gps.at>120000){ toast("Todavía no llega el GPS, espere unos segundos"); try{ gpsStart(); }catch(x){} return; } pkVe(gps,18); pkDraw(); }); }
 $("#list").addEventListener("click",e=>{ if(e.target.id==="addrOpen") openAddr(); else if(e.target.id==="noLocOpen") openNoLoc(false); });
 /* ---------- 📍 clientes de la ruta sin ubicación fija ---------- */
 /* después de marcar: deja a la vista el cliente que sigue, justo debajo de la barra de arriba (sin subir hasta el principio) */
@@ -4505,9 +4595,10 @@ function fzVolver(){ ensureToday(); try{ fzSync(); }catch(e){} const t=todayKey(
   ui.filter="pend"; $("#q").value=""; ordCache={k:null,v:null}; render(); window.scrollTo(0,0); }
 // última vez que visitó un fuera de zona (para no repetirlo)
 function fzUltima(s){ const k=fzK(s); let u=null; Object.keys(routes).forEach(d=>{ if(d===cur||!esFzK(d)) return; if((!u||d>u)&&routes[d].stops.some(x=>x.status==="done"&&fzK(x)===k)) u=d; }); return u; }
-let feF=null, feD=null;
-function openFzEd(f){ feF=f; feD=f.fzd; const L=locOf(f);
-  $("#feT").textContent="✏️ #"+f.n+" "+f.name; $("#feName").value=f.name||""; $("#feAddr").value=f.address||"";
+let feF=null, feD=null, feG=null;
+function openFzEd(f,g){ feF=f; feG=g||null; feD=f.fzd; const L=locOf(f), V=f.qr&&locVieja(f);
+  $("#feDiaBox").style.display=feG?"none":""; $("#feAntes").style.display=V?"block":"none"; if(V) $("#feAntes").innerHTML=`🔁 Usar la que tenía esta caja en ${esc(V.nm||"otro cliente")}${V.ad?" ("+esc(V.ad)+")":""}`;
+  $("#feT").textContent="✏️ "+(f.n!=null?"#"+f.n+" ":"")+f.name; $("#feName").value=f.name||""; $("#feAddr").value=f.address||"";
   $("#feOrig").textContent=f.ad0&&f.ad0!==f.address?"En la lista del jefe: "+f.ad0:"";
   $("#feLoc").value=L?(L.lat!=null?L.lat+", "+L.lng:L.url||""):""; $("#feLocBox").style.display=f.qr?"":"none"; $("#feGps").style.display=GPS_OK&&gpsOn?"block":"none";
   feDias(); fePrev(); closeAll(); open("#vFzEd"); }
@@ -4516,18 +4607,21 @@ function fePrev(){ $("#feMaps").href="https://www.google.com/maps/search/?api=1&
   const v=$("#feLoc").value.trim(), L=parseLoc(v), el=$("#fePrev"); el.className="locprev"+(v?(L?" ok":" bad"):""); el.textContent=!v?"":L?"✓ Ubicación reconocida":"No reconozco eso como ubicación."; }
 ["#feName","#feAddr","#feLoc"].forEach(q=>$(q).addEventListener("input",fePrev));
 $("#feDia").addEventListener("click",e=>{ const b=e.target.closest("[data-fed]"); if(!b) return; feD=+b.dataset.fed; feDias(); });
+$("#fePick").onclick=()=>{ const a=$("#feAddr").value, g=grid(a); pkOpen({name:$("#feName").value,address:a,c:g.c,k:g.k,qr:feF.qr},parseLoc($("#feLoc").value),L=>{ $("#feLoc").value=L.lat+", "+L.lng; fePrev(); }); };
+$("#feAntes").onclick=()=>{ const V=locVieja(feF); if(!V) return; $("#feLoc").value=V.lat!=null?V.lat+", "+V.lng:V.url||""; fePrev(); toast("Puesta la que tenía · toque Guardar"); };
 $("#feGps").onclick=()=>{ if(!gps||Date.now()-gps.at>60000){ toast("Todavía no llega el GPS, espere unos segundos"); gpsStart(); return; }
   $("#feLoc").value=gps.lat.toFixed(6)+", "+gps.lng.toFixed(6); fePrev(); toast("✓ GPS ±"+Math.round(gps.acc)+" m · toque Guardar"); };
 $("#feSave").onclick=()=>{ const f=feF; if(!f) return; const name=$("#feName").value.replace(/\s+/g," ").trim(), a0=$("#feAddr").value.replace(/\s+/g," ").trim(), lt=$("#feLoc").value.trim(), L=parseLoc(lt);
   if(!name){ toast("Escriba el nombre del cliente"); return; }
   if(f.qr&&lt&&!L){ toast("No reconozco esa ubicación. Corríjala o borre la casilla."); return; }
   const addr=a0===f.address?a0:(a0?splitAddr(a0.split(",").map(x=>x.trim()).filter(Boolean)).address||a0:"");
-  if(name!==f.name||addr!==f.address) fzCambia(f,{name,address:addr});
+  if(name!==f.name||addr!==f.address){ if(feG) cliCambia(f,{name,address:addr}); else { const a0=f.address; fzCambia(f,{name,address:addr}); if(f.address!==a0){ if(f.c!=null&&f.k!=null) f.addrOk=true; else delete f.addrOk; } } }
   if(f.qr){ const v=locOf(f); fixed.locs=fixed.locs||{};
-    if(L&&!(v&&(v.lat!=null?v.lat===L.lat&&v.lng===L.lng:v.url===L.url))){ fixed.locs[f.qr]=Object.assign(L,{at:Date.now(),nm:f.name||"",ad:f.address||""}); persist(FIX); }
+    if(L&&!(v&&(v.lat!=null?v.lat===L.lat&&v.lng===L.lng:v.url===L.url)))locPon(f,L);
     else if(!lt&&v){ delete fixed.locs[f.qr]; persist(FIX); } }
+  if(feG){ feG=null; ordCache={k:null,v:null}; closeAll(); render(); if(revV) openRev(); toast("💾 Guardado"); return; }
   if(feD!=null&&feD!==f.fzd) fzPon(f,feD);
-  const d=f.fzd; fzSave(); fzSync(); ordCache={k:null,v:null}; closeAll(); render(); if(feVolver) openFz();
+  const d=f.fzd; fzSave(); fzSync(); ordCache={k:null,v:null}; closeAll(); render(); if(revV) openRev(); else if(feVolver) openFz();
   toast("💾 Guardado"+(d>0?": le sale los "+DOW_FULL[d]:d===0?": en la ruta de fuera de zona":"")); };
 let feVolver=false;
 $("#histFzR").onclick=fzAbrir; $("#fzRuta").onclick=fzAbrir; $("#fzBar").onclick=fzVolver;
