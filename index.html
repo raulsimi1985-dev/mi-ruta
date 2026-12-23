@@ -444,6 +444,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .fzcrow{margin:6px 0 8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}.fzcrow span{font-size:12.5px;color:var(--muted);font-weight:700}.fzcrow .fzd{flex:1 0 100%}
 .fzbox[hidden]{display:none}.fzbox span{margin-left:auto;font-weight:800}
 .xdlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px 8px;background:#fff}
+.updtod{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;margin-left:6px}
 .updchk{background:#f0fdf4!important;border-color:#86efac!important;margin-bottom:6px}
 .updnew{padding:8px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .fzchk{background:#ecfeff;border:1px solid #a5f3fc;border-radius:12px;padding:9px 10px}
@@ -1733,7 +1734,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v22dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en tu cuenta (lo ves desde cualquier dispositivo)" : "📱 Guardado en este teléfono") + " · v23dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2377,6 +2378,10 @@ document.querySelectorAll(".veil").forEach(v=>v.addEventListener("click",e=>{ if
 /* import */
 function openImport(){ closeAll(); $("#impFz").checked=$("#impUpd").checked=false; $("#impDate").style.display=$("#impDateL").style.display=""; $("#impText").value=""; $("#impDate").value=todayKey(); updPrev(); open("#vImport"); setTimeout(()=>$("#impText").focus(),50); }
 function updPrev(){
+  const tx=$("#impText").value, conDias=/^\s*=+\s*[^=\n]+=+\s*$/m.test(tx);
+  if(conDias||$("#impUpd").checked){ const R=updLee(tx);
+    if(conDias&&Object.keys(R.dias).length&&!$("#impUpd").checked){ $("#impUpd").checked=true; $("#impUpd").dispatchEvent(new Event("change")); }   // trae los días: es la lista completa
+    $("#impPrev").innerHTML=R.total?`Se encontraron <b>${R.total} clientes</b>.<br>${updResumen(R)}`:""; return; }
   const p=parseList($("#impText").value);
   if(p.date) $("#impDate").value=p.date;
   const noQr=p.stops.filter(s=>!s.qr).length;
@@ -3380,26 +3385,34 @@ $("#batList").addEventListener("click",e=>{ const b=e.target.closest("[data-bski
    - por número de caja se actualizan baterías, apagada, nombre y dirección en todos los días, sin tocar orden ni marcas
    - por cada día: los nuevos y los que ya no vienen se le preguntan */
 const UPD_DAY={lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6,domingo:0,"fuera de zona":7};
-function updSplit(text){
-  const out=[]; let curD=null, buf=[];
-  const push=()=>{ if(buf.length) out.push({d:curD,text:buf.join("\n")}); buf=[]; };
-  text.split(/\r?\n/).forEach(l=>{
-    const h=deacc(l.trim().toLowerCase()).replace(/[=*#\-_:]+/g," ").trim();
-    if(Object.prototype.hasOwnProperty.call(UPD_DAY,h)&&/^[\s=*#\-_]*[a-zA-ZáéíóúÁÉÍÓÚ ]+[\s=*#\-_:]*$/.test(l)){ push(); curD=UPD_DAY[h]; return; }
-    if(l.includes("|")){ const c=l.split("|").map(x=>x.trim()); // n | nombre | dirección | Caja N | N bat. | otros
-      const n=(c[0].match(/\d+/)||[""])[0], cj=c.find(x=>/caja\s*\d+/i.test(x))||"", rest=c.slice(3).filter(x=>x&&x!==cj);
-      buf.push(n,c[1]||"",c[2]||"",...rest,cj); return; }
+/* lee la lista completa: "=== LUNES ===" y un cliente por renglón "1 | Nombre | Dirección | Caja 95746 | 3 bat. | Apagada…"
+   cada renglón es un cliente (no se adivina nada). Las zonas que no son de un día ni fuera de zona (ej. MEDELLÍN) se cuentan pero no se cargan */
+function updLee(text){
+  const R={dias:{},sin:[],otras:{},total:0}; let d=null, otra=null, buf=[];
+  const pone=st=>{ if(!st.length) return; R.total+=st.length; if(otra) R.otras[otra]=(R.otras[otra]||0)+st.length; else if(d!=null) R.dias[d]=(R.dias[d]||[]).concat(st); else R.sin=R.sin.concat(st); };
+  const suelta=()=>{ if(buf.length){ const t=buf.join("\n"); buf=[]; pone(parseList(t).stops); } };   // sección en el formato viejo (sin rayitas)
+  String(text||"").split(/\r?\n/).forEach(l=>{ l=l.trim(); if(!l) return;
+    if(l.includes("|")){ suelta(); const c=l.split("|").map(x=>x.trim()), k=c.findIndex((x,i)=>i>1&&/^caja\b/i.test(x)), qr=k>0?((c[k].match(/\d{3,}/)||[""])[0]):"", name=c[1]||""; if(!name&&!qr) return;
+      const ex={n:parseInt(c[0].replace(/\D/g,""),10)||null}; c.slice(2).forEach((x,i)=>{ const b=x.match(/^(\d+)\s*bat/i); if(b) ex.bat=+b[1]; else if(/^apagad/i.test(x)) ex.power=x; });
+      const ad=k===2?"":(c[2]||""); pone([mkStop(name||("Caja "+qr), ad.split(",").map(x=>x.trim()).filter(Boolean), qr, ex)]); return; }
+    const h=deacc(l.toLowerCase()).replace(/[=*#\-_:]+/g," ").replace(/\s+/g," ").trim();
+    if(Object.prototype.hasOwnProperty.call(UPD_DAY,h)){ suelta(); d=UPD_DAY[h]; otra=null; return; }
+    if(/^={2,}.*={2,}$/.test(l)){ suelta(); d=null; otra=l.replace(/=/g,"").trim(); return; }
     buf.push(l); });
-  push(); return out;
+  suelta(); return R;
 }
+const updDn=d=>+d===7?"Fuera de zona":DOW_FULL[d].replace(/^./,c=>c.toUpperCase());
+const updOrd=R=>Object.keys(R.dias).map(Number).sort((a,b)=>(a===0?6.5:a)-(b===0?6.5:b));
+function updResumen(R){ return updOrd(R).map(d=>`${updDn(d)} ${R.dias[d].length}`).join(" · ")+Object.keys(R.otras).map(k=>` · ${esc(k)} ${R.otras[k]} (no se carga)`).join(""); }
+/* lo último que mandó el jefe de cada caja: si él no cambió el nombre o la dirección, se respeta lo que usted corrigió */
+function updVisto(){ try{ return JSON.parse(localStorage.getItem("mrd_jefe")||"{}"); }catch(e){ return {}; } }
 let updImp=null;
 function updTargets(d){ // rutas de hoy en adelante de ese día + la plantilla de ese día
   const t=todayKey(); return { routes:Object.values(routes).filter(r=>r.date>=t&&dowOf(r.date)===d), tpls:Object.values(tpls).filter(x=>x.dow===d) }; }
 function updMine(d){ if(d===7) return (fz.stops||[]); const T=updTargets(d); const src=T.routes[0]?T.routes[0].stops.filter(s=>s.xdow==null):(xdSource(d)||[]); return src; }
 function updAll(text){
-  const secs=updSplit(text), withDays=secs.some(x=>x.d!=null);
-  const all=[], perDay={};
-  secs.forEach(sc=>{ const p=parseList(sc.text); p.stops.forEach(s=>{ all.push(s); }); if(sc.d!=null) perDay[sc.d]=(perDay[sc.d]||[]).concat(p.stops); });
+  const R=updLee(text), perDay=R.dias, withDays=Object.keys(perDay).length>0, all=R.sin.concat(...Object.values(perDay)), visto=updVisto(), ahora={};
+  all.forEach(s=>{ if(s.qr) ahora[s.qr]=[s.name,s.address]; });
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
   // cambios de datos por caja
   fzArregla(all); const byQr={}; all.forEach(s=>{ if(s.qr) byQr[String(s.qr)]=s; });
@@ -3407,44 +3420,51 @@ function updAll(text){
   const touch=(o,viejo)=>{ const n=o&&o.qr&&byQr[String(o.qr)]; if(!n) return; known.add(String(o.qr));
     const ch=[]; if(n.bat!=null&&n.bat!==o.bat) ch.push(["bat",n.bat]); if((n.power||"")!==(o.power||"")) ch.push(["power",n.power||""]);
     if(viejo){ if(ch.length) bump.push({o,ch}); return; }   // en días pasados no se cambia nombre ni dirección (historial)
-    if(n.name&&n.name!==o.name) ch.push(["name",n.name]); if(n.address&&n.address!==o.address) ch.push(["address",n.address]);
+    const v=visto[String(o.qr)], [jn,ja]=ahora[String(o.qr)]||[n.name,n.address], g=!sameTxt(o.name,n.name)&&otroSitio(o.name,o.address,n.name,n.address);
+    if(n.name&&n.name!==o.name&&(g||!v||v[0]!==jn)) ch.push(["name",n.name]);
+    if(n.address&&n.address!==o.address&&(g||(v?v[1]!==ja:(n.c!==o.c||n.k!==o.k)))) ch.push(["address",n.address]);
     if(ch.length) bump.push({o,ch}); };
   const hoyK=todayKey(); Object.values(routes).forEach(r=>(r.stops||[]).forEach(o=>touch(o,r.date<hoyK))); Object.values(tpls).forEach(t=>(t.stops||[]).forEach(o=>touch(o))); (fz.stops||[]).forEach(o=>touch(o));
   const cajas=new Set(bump.map(x=>String(x.o.qr))), batCh=new Set(bump.filter(x=>x.ch.some(c=>c[0]==="bat")).map(x=>String(x.o.qr)));
   // nuevos y quitados por día
   const adds=[], rems=[];
-  if(withDays){ Object.keys(perDay).forEach(k=>{ const d=+k, theirs=perDay[d], mine=updMine(d), mq=new Set(mine.map(s=>String(s.qr||""))), tq=new Set(theirs.map(s=>String(s.qr||"")));
+  const enOtro=(q,d)=>Object.keys(perDay).map(Number).find(x=>x!==d&&perDay[x].some(s=>String(s.qr)===q));
+  if(withDays){ updOrd(R).forEach(k=>{ const d=+k, theirs=perDay[d], mine=updMine(d), mq=new Set(mine.map(s=>String(s.qr||""))), tq=new Set(theirs.map(s=>String(s.qr||"")));
       theirs.forEach(s=>{ if(s.qr&&!mq.has(String(s.qr))) adds.push({d,s}); });
-      mine.forEach(s=>{ if(s.qr&&!tq.has(String(s.qr))) rems.push({d,s}); }); }); }
+      mine.forEach(s=>{ if(s.qr&&!tq.has(String(s.qr))) rems.push({d,s,a:enOtro(String(s.qr),d)}); }); }); }
   else all.forEach(s=>{ if(s.qr&&!known.has(String(s.qr))) adds.push({d:null,s}); });
-  updImp={bump,adds,rems,perDay,withDays};
-  const dn=d=>d===7?"Fuera de zona":DOW_FULL[d].replace(/^./,c=>c.toUpperCase());
-  $("#updSub").innerHTML=`${all.length} clientes en lo que pegó${withDays?` (${Object.keys(perDay).map(d=>dn(+d)).join(", ")})`:""}.<br><b>🔋 ${batCh.size} caja${batCh.size!==1?"s":""} con baterías nuevas</b> · ${cajas.size} con algún cambio: se actualizan solas en todos los días.`;
+  updImp={bump,adds,rems,perDay,withDays,ahora};
+  const dn=updDn;
+  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó${withDays?`: ${updResumen(R)}`:""}.<br><b>🔋 ${batCh.size} caja${batCh.size!==1?"s":""} con baterías nuevas</b> · ${cajas.size} con algún cambio: se actualizan solas en todos los días.`;
   const H=[];
   if(adds.length) H.push(`<div class="chg"><b>🆕 Clientes nuevos (${adds.length})</b>${withDays?" — marcados se agregan a su día":" — escoja a qué día va cada uno"}`+adds.map((x,k)=>withDays?`<label class="chk"><input type="checkbox" data-ua="${k}" checked><span><b>${dn(x.d)}</b> · #${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")} · Caja ${esc(String(x.s.qr))}</span></label>`:`<div class="updnew"><span>#${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")} · Caja ${esc(String(x.s.qr))}</span><div class="fzd">${[1,2,3,4,5,7].map(d=>`<button data-uk="${k}" data-ud="${d}">${d===7?"FZ":dn(d).slice(0,3)}</button>`).join("")}</div></div>`).join("")+`</div>`);
-  if(rems.length) H.push(`<div class="chg"><b>❌ Ya no vienen (${rems.length})</b> — marcados se quitan de ese día (los que ya marcó no se tocan)`+rems.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"><span><b>${dn(x.d)}</b> · #${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")}</span></label>`).join("")+`</div>`);
+  if(rems.length) H.push(`<div class="chg"><b>❌ Ya no vienen (${rems.length})</b> — marcados se quitan de ese día (los que ya visitó no se tocan) <button class="updtod" data-utod>Marcar todos</button>`+rems.map((x,k)=>`<label class="chk"><input type="checkbox" data-ur="${k}"${x.a!=null?" checked":""}><span><b>${dn(x.d)}</b> · #${x.s.n||""} ${esc(x.s.name)} – ${esc(x.s.address||"")}${x.a!=null?` · <b>la caja ahora está en ${dn(x.a)}</b>`:""}</span></label>`).join("")+`</div>`);
   if(!H.length) H.push(`<div class="chg">✓ No hay clientes nuevos ni quitados.</div>`);
   $("#updBody").innerHTML=H.join(""); closeAll(); open("#vUpd");
 }
-$("#updBody").addEventListener("click",e=>{ const b=e.target.closest("[data-uk]"); if(!b||!updImp) return; const x=updImp.adds[+b.dataset.uk]; const d=+b.dataset.ud; x.d=x.d===d?null:d;
+$("#updBody").addEventListener("click",e=>{ if(e.target.closest("[data-utod]")){ const L=[...document.querySelectorAll("#updBody [data-ur]")], on=L.some(x=>!x.checked); L.forEach(x=>x.checked=on); e.target.textContent=on?"Desmarcar todos":"Marcar todos"; return; } const b=e.target.closest("[data-uk]"); if(!b||!updImp) return; const x=updImp.adds[+b.dataset.uk]; const d=+b.dataset.ud; x.d=x.d===d?null:d;
   b.parentNode.querySelectorAll("button").forEach(z=>z.classList.toggle("on",+z.dataset.ud===x.d)); });
 $("#updGo").onclick=()=>{
-  if(!updImp) return; const {bump,adds,rems,withDays}=updImp, dirty=new Set(); let nA=0,nR=0;
+  if(!updImp) return; const {bump,adds,rems,withDays,ahora}=updImp, dirty=new Set(); let nA=0,nR=0;
   bump.forEach(({o,ch})=>ch.forEach(([f,v])=>{ o[f]=v; if(f==="address"){ try{ const g=grid(v,o.hood); o.c=g.c; o.k=g.k; }catch(e){} } }));
   Object.values(routes).forEach(r=>dirty.add(r.date)); 
   locAlDia(bump.filter(x=>x.ch.some(c=>c[0]==="name"||c[0]==="address")).map(x=>x.o));
   roadSoltar(bump.map(x=>x.o));
   adds.forEach((x,k)=>{ const ok=withDays?$(`[data-ua="${k}"]`).checked:x.d!=null; if(!ok||x.d==null) return; nA++;
     if(x.d===7){ fz.stops.push(fzNuevo(x.s,fzRecuerda(x.s))); return; }
-    const T=updTargets(x.d); T.routes.forEach(r=>{ r.stops.push(freshStop(x.s)); dirty.add(r.date); }); T.tpls.forEach(t=>t.stops.push(pickInfo(x.s))); });
+    const T=updTargets(x.d), q=String(x.s.qr||""), falta=L=>!L.some(z=>q&&String(z.qr)===q);
+    if(!T.tpls.length){ const key="tpl_dia-"+x.d; T.tpls.push(tpls[key]={key,zone:"",dow:x.d,stops:[],from:todayKey(),updated:Date.now()}); }   // ese día todavía no tenía lista guardada
+    T.routes.forEach(r=>{ r.stops=r.stops.filter(z=>!(z.xdow!=null&&z.status==="pend"&&String(z.qr)===q)); if(falta(r.stops)) r.stops.push(freshStop(x.s)); dirty.add(r.date); }); T.tpls.forEach(t=>{ if(falta(t.stops)) t.stops.push(pickInfo(x.s)); }); });
   rems.forEach((x,k)=>{ if(!$(`[data-ur="${k}"]`).checked) return; nR++; const q=String(x.s.qr);
     if(x.d===7){ fz.stops=fz.stops.filter(s=>String(s.qr)!==q); return; }
     const T=updTargets(x.d); T.routes.forEach(r=>{ r.stops=r.stops.filter(s=>!(String(s.qr)===q&&s.status==="pend")); dirty.add(r.date); }); T.tpls.forEach(t=>t.stops=t.stops.filter(s=>String(s.qr)!==q)); });
   Object.values(tpls).forEach(t=>{ try{ persist(t.key); }catch(e){} }); dirty.forEach(k=>{ if(routes[k]){ routes[k].updated=Date.now(); persist(k); } }); try{ fzSave(); fzSync(); }catch(e){}
+  try{ localStorage.setItem("mrd_jefe",JSON.stringify(Object.assign(updVisto(),ahora||{}))); }catch(e){}
+  if(!routes[todayKey()]) ensureToday();
   batC=null; ordCache={k:null,v:null}; updImp=null; closeAll(); render();
   toast(`🔄 Actualizado: ${new Set(bump.map(x=>String(x.o.qr))).size} cajas con cambios`+(nA?` · ${nA} nuevo${nA!==1?"s":""} agregado${nA!==1?"s":""}`:"")+(nR?` · ${nR} quitado${nR!==1?"s":""}`:""));
 };
-$("#impUpd").addEventListener("change",()=>{ const on=$("#impUpd").checked; if(on) $("#impFz").checked=false; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; });
+$("#impUpd").addEventListener("change",()=>{ const on=$("#impUpd").checked; if(on) $("#impFz").checked=false; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; updPrev(); });
 $("#impFz").addEventListener("change",()=>{ if($("#impFz").checked) $("#impUpd").checked=false; });
 /* 📜 historial de un cliente: qué pasó cada día (lo visitó usted, se lo pasó a quién, novedad, quedó sin hacer) */
 function hhmmTxt(t){ try{ return new Date(t).toLocaleTimeString("es-CO",{hour:"numeric",minute:"2-digit"}); }catch(e){ return ""; } }
