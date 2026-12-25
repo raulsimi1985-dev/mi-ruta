@@ -1,4 +1,4 @@
-const C="mi-ruta-v117", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const C="mi-ruta-v118", TC="mi-ruta-calles", LC="mi-ruta-libs";
 const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
 // la versión nueva solo reemplaza a la vieja cuando bajó completa: si se cae la señal a la mitad, sigue la que tenía

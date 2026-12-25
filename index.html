@@ -1785,7 +1785,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v24dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v25dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -2454,23 +2454,34 @@ function closeAll(){ document.querySelectorAll(".veil").forEach(v=>v.classList.r
 document.querySelectorAll(".veil").forEach(v=>v.addEventListener("click",e=>{ if(e.target===v||e.target.closest("[data-close]")) v.classList.remove("show"); }));
 
 /* import */
-function openImport(){ closeAll(); updSolo=false; $("#impFz").checked=$("#impUpd").checked=false; $("#impDate").style.display=$("#impDateL").style.display=""; $("#impText").value=""; $("#impDate").value=todayKey(); updPrev(); open("#vImport"); setTimeout(()=>$("#impText").focus(),50); }
+function openImport(){ closeAll(); updSolo=false; clipN=0; clipMsg=""; $("#impFz").checked=$("#impUpd").checked=false; $("#impDate").style.display=$("#impDateL").style.display=""; $("#impText").value=""; $("#impDate").value=todayKey(); updPrev(); open("#vImport"); setTimeout(()=>$("#impText").focus(),50); }
 let updSolo=false;
 function updPrev(){
   const tx=$("#impText").value, conDias=/^\s*=+\s*[^=\n]+=+\s*$/m.test(tx);
   if(conDias) updSolo=true; else if(updSolo&&$("#impUpd").checked){ updSolo=false; $("#impUpd").checked=false; $("#impDate").style.display=$("#impDateL").style.display=""; }   // se marcó sola y ya no hay días: se desmarca sola
   if(conDias||$("#impUpd").checked){ const R=updLee(tx);
     if(conDias&&Object.keys(R.dias).length&&!$("#impUpd").checked){ $("#impUpd").checked=true; $("#impUpd").dispatchEvent(new Event("change")); }   // trae los días: es la lista completa
-    $("#impPrev").innerHTML=R.total?`Se encontraron <b>${R.total} clientes</b>.<br>${updResumen(R)}${R.cortada?CORTADA:""}`:""; return; }
+    $("#impPrev").innerHTML=R.total?`Se encontraron <b>${R.total} clientes</b>.<br>${updResumen(R)}${R.cortada?cortada():""}`:""; return; }
   const p=parseList($("#impText").value);
   if(p.date) $("#impDate").value=p.date;
   const noQr=p.stops.filter(s=>!s.qr).length;
   $("#impPrev").innerHTML = p.stops.length ? `Se encontraron <b>${p.stops.length} paradas</b>${p.zone?" · "+esc(p.zone):""}${noQr?` (${noQr} sin código QR)`:""}.` : "";
 }
 $("#impText").addEventListener("input",updPrev);
-/* 📋 pega directo del portapapeles: el teclado corta los textos muy largos */
-$("#impPega").onclick=async()=>{ let t=""; try{ t=await navigator.clipboard.readText(); }catch(e){ toast("El celular no dio permiso. Acepte el permiso de portapapeles e intente otra vez."); return; }
-  if(!t.trim()){ toast("No hay nada copiado"); return; } $("#impText").value=t; updPrev(); };
+/* 📋 trae el texto directo de lo copiado: el teclado corta los textos muy largos al pegar */
+async function clipLee(){ try{ return {t:await navigator.clipboard.readText()||""}; }catch(e){ return {err:true}; } }
+const CLIP_NO="El celular no me dejó ver lo copiado. Deje el dedo presionado dentro de la casilla y toque <b>Pegar</b> en el cuadrito que sale ahí, no en el teclado.";
+let clipMsg="", clipN=0;
+$("#impPega").onclick=async()=>{ const r=await clipLee(); if(r.err){ toast(CLIP_NO.replace(/<[^>]+>/g,""),undefined,8000); return; }
+  if(!r.t.trim()){ toast("No hay nada copiado"); return; } clipMsg=""; $("#impText").value=r.t; $("#impText").blur(); updPrev(); };
+// lo pegado por el teclado es el comienzo de lo copiado: pone lo copiado completo
+async function clipCompleta(){ const c=x=>x.replace(/\s+/g," ").trim(), tx=$("#impText").value, r=await clipLee(); if($("#impText").value!==tx) return false;
+  if(r.err){ clipMsg=CLIP_NO; return false; } const A=c(tx), B=c(r.t);
+  if(B.length>A.length&&B.slice(0,200)===A.slice(0,200)){ clipMsg=""; $("#impText").value=r.t; $("#impText").blur(); updPrev(); return true; }
+  clipMsg=B.slice(0,200)===A.slice(0,200)?"Lo que está copiado también termina ahí. Vuelva a Ruta en Calle y toque <b>📋 Copiar todos los clientes</b> otra vez.":"Lo último que copió no es esta lista. Vuelva a Ruta en Calle, toque <b>📋 Copiar todos los clientes</b> y después el botón azul."; return false; }
+let clipT=null;
+$("#impText").addEventListener("input",()=>{ const n=$("#impText").value.length, salto=n-clipN; clipN=n; if(salto<3000) return; clipMsg=""; clearTimeout(clipT);   // acaba de pegar un texto largo
+  clipT=setTimeout(async()=>{ const n0=$("#impText").value.length; if(await clipCompleta()){ clipN=$("#impText").value.length; toast("✓ El teclado la había cortado: ya puse la lista completa",undefined,5000); } else if($("#impText").value.length===n0) updPrev(); },150); });
 $("#btnAdd").onclick=openImport; $("#histNew").onclick=openImport;
 /* ---------- rutas por día de la semana ---------- */
 const DOW_FULL=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
@@ -3509,8 +3520,9 @@ function updLee(text){
   R.cortada=/^\s*\d+\s*\|/.test(ult)&&(!nc||(largos.length>3&&nc.length<Math.min(...largos)&&/caja\s*:?\s*\d+$/i.test(ult))); R.ult=otra?null:d;
   return R;
 }
-const CORTADA=`<div class="cortada">✂️ <b>La lista llegó cortada.</b> El teclado no alcanza a pegar un texto tan largo. Copie otra vez en Ruta en Calle y use el botón azul <b>📋 Pegar lo que copié</b>.<br><button class="updtod" id="impIgual" style="margin-top:8px">Sí está completa: cargarla así</button></div>`;
-$("#impPrev").addEventListener("click",e=>{ if(e.target.id==="impIgual") updAll($("#impText").value,true); });
+function cortada(){ return `<div class="cortada">✂️ <b>La lista llegó cortada:</b> el teclado no alcanza a pegarla toda.<button class="big" id="impTrae" style="background:#1d4ed8;margin:10px 0 0">📋 Traer la lista completa</button>${clipMsg?`<div style="margin-top:8px">👉 ${clipMsg}</div>`:""}<button class="updtod" id="impIgual" style="margin-top:10px">Sí está completa: cargarla así</button></div>`; }
+async function traeCompleta(carga){ if(await clipCompleta()){ const R=updLee($("#impText").value); if(!R.cortada){ if(carga) updAll($("#impText").value); else toast(`✓ Lista completa: ${R.total} clientes`); return; } } updPrev(); const x=$("#impPrev .cortada"); if(x) x.scrollIntoView({block:"center"}); }
+$("#impPrev").addEventListener("click",e=>{ if(e.target.id==="impIgual") updAll($("#impText").value,true); else if(e.target.id==="impTrae") traeCompleta(false); });
 const updDn=d=>+d===7?"Fuera de zona":DOW_FULL[d].replace(/^./,c=>c.toUpperCase());
 const updOrd=R=>Object.keys(R.dias).map(Number).sort((a,b)=>(a===0?6.5:a)-(b===0?6.5:b));
 function updResumen(R){ return updOrd(R).map(d=>`${updDn(d)} ${R.dias[d].length}`).join(" · ")+Object.keys(R.otras).map(k=>` · ${esc(k)} ${R.otras[k]} (no se carga)`).join(""); }
@@ -3524,7 +3536,7 @@ const UD=[1,2,3,4,5,7], udN=d=>d===7?"FZ":updDn(d).slice(0,3);
 function updAll(text,igual){
   const R=updLee(text), perDay=R.dias, all=R.sin.concat(...Object.values(perDay));
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
-  if(R.cortada&&!igual){ toast("✂️ La lista está cortada: use el botón 📋 Pegar lo que copié"); return; }
+  if(R.cortada&&!igual){ traeCompleta(true); return; }
   const V=updVisto(), ahora={}, crudo={}, jefe=new Map();
   const prob=[], extra=[]; const rara=(s,d)=>{ const q=String(s.qr||""), j=q&&jefe.get(q);
     if(!q){ extra.push({s,d}); prob.push({s,d,t:"viene sin número de caja: se carga, pero no se le puede guardar ubicación"}); }
