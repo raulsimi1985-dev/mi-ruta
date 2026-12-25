@@ -1,7 +1,8 @@
-const C="mi-ruta-v116", TC="mi-ruta-calles", LC="mi-ruta-libs";
+const C="mi-ruta-v117", TC="mi-ruta-calles", LC="mi-ruta-libs";
 const LIBS=["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"];
 const CORE=["./","index.html","manifest.json","icon-192.png","carta.js"];
-self.addEventListener("install",e=>{ self.skipWaiting(); e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))])); });
+// la versión nueva solo reemplaza a la vieja cuando bajó completa: si se cae la señal a la mitad, sigue la que tenía
+self.addEventListener("install",e=>{ e.waitUntil(Promise.all([caches.open(C).then(c=>c.addAll(CORE.map(x=>new Request(x,{cache:"reload"})))), caches.open(LC).then(c=>c.addAll(LIBS).catch(()=>{}))]).then(()=>self.skipWaiting())); });
 async function sinCarto(){ try{ const c=await caches.open(TC); for(const k of await c.keys()){ if(k.url.includes("cartocdn.com")){ await c.delete(k); continue; } const r=await c.match(k); if(!r||r.type==="opaque"||!r.ok) await c.delete(k); } }catch(e){} }   // se borran también los pedazos guardados con error (dejaban el mapa gris)
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==TC&&k!==LC).map(k=>caches.delete(k)))).then(sinCarto).then(()=>self.clients.claim())));
 // Abre de una con lo guardado en el celular (sin esperar internet) y por detrás busca la versión nueva.

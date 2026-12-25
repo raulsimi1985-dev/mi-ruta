@@ -30,7 +30,7 @@ function llenar(d){
 /* ---------- PDF (generador propio, sin internet) ---------- */
 const ESP={"€":0x80,"…":0x85,"‘":0x91,"’":0x92,"“":0x93,"”":0x94,"–":0x96,"—":0x97};
 function ansi(t){const o=[];for(const ch of t){const c=ch.codePointAt(0);
-  if(ESP[ch])o.push(ESP[ch]);else if((c>=32&&c<127)||(c>=160&&c<256))o.push(c);else o.push(63)}return o}
+  if(ESP[ch])o.push(ESP[ch]);else if((c>=32&&c<127)||(c>=160&&c<256))o.push(c);else if(!(c>0xFFFF||(c>=0x2000&&c<0x3000)||c===0xFE0F)){const b=ch.normalize("NFD").charCodeAt(0);o.push(b>=32&&b<127?b:63)}}return o}   // los emojis se quitan; una letra rara queda sin su adorno
 const anchoPdf=(t,b,s)=>ansi(t).reduce((a,c)=>a+MET[b?"B":"R"].w[c-32],0)*s/1000;
 const hex=a=>a.map(c=>c.toString(16).padStart(2,"0")).join("");
 function crearPDF(d){
