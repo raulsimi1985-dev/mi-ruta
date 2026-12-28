@@ -1824,7 +1824,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v28dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v28dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -2241,12 +2241,12 @@ function render0(){
   const q=deacc($("#q").value.trim().toLowerCase());
   const dups=dupMap(r.stops);
   const nDup={}; r.stops.forEach(x=>{ if(x.status!=="given"&&x.xdow==null&&!x.mv&&!offCur(x)) nDup[x.n]=(nDup[x.n]||0)+1; });
-  const probOn=!q&&(ui.filter==="pend"||ui.filter==="all"), nProb={off:0,low:0,high:0}; r.stops.forEach(s=>{ const p=s.status==="pend"&&probDe(s); if(p) nProb[p.k]++; });
-  const nPr=nProb.off+nProb.low+nProb.high; if(probVer&&!(probVer==="todo"?nPr:nProb[probVer])) probVer=null;
+  const probOn=!q&&(ui.filter==="pend"||ui.filter==="all"), nProb={off:0,low:0,high:0}; let nPr=0; r.stops.forEach(s=>{ const p=s.status==="pend"&&probDe(s); if(p){ nPr++; nProb[p.k]++; if(p.x) nProb[p.x.k]++; } });
+  if(probVer&&!(probVer==="todo"?nPr:nProb[probVer])) probVer=null;
   const nOff=r.stops.filter(s=>offCur(s)).length; if(!nOff) offVer=false;
   let idx=orderedIdx(r).filter(i=>{
     const s=r.stops[i]; if(offVer&&!q&&!offCur(s)) return false;
-    if(probVer&&probOn){ const p=s.status==="pend"&&probDe(s); if(!p||(probVer!=="todo"&&p.k!==probVer)) return false; }
+    if(probVer&&probOn){ const p=s.status==="pend"&&probDe(s); if(!p||(probVer!=="todo"&&!probEs(p,probVer))) return false; }
     if(ui.filter==="pend" && !q && (s.status==="done"||s.status==="given")) return false;
     if(ui.filter==="given" && s.status!=="given") return false;
     if(ui.filter==="done" && s.status!=="done") return false;
@@ -2348,7 +2348,7 @@ function render0(){
     const chips=[];
     if(s.opens!=null) chips.push(`<span class="chip ${isLater(s)&&!isDone?"open":""}">🕑 Abre ${hrLabel(s.opens)}</span>`);
     if(s.power&&!(prob&&prob.k==="off")) chips.push(`<span class="chip bad">${esc(s.power)}</span>`);
-    if(s.bat!=null&&s.power) chips.push(`<span class="chip">🔋 ${s.bat} bat. antes de apagarse</span>`);
+    if(s.bat!=null&&s.power){ if(!probBat(s)||!prob) chips.push(`<span class="chip">🔋 ${s.bat} bat. antes de apagarse</span>`); }
     else if(s.bat!=null&&!prob) chips.push(s.bat<=2?`<span class="chip batlow">🪫 ${s.bat} bat.</span>`:s.bat>=5?`<span class="chip batlow">🔋 ${s.bat} bat. · expulsar</span>`:`<span class="chip">🔋 ${s.bat} bat.</span>`);
     (s.tasks||[]).forEach(t=>chips.push(`<span class="chip task">🔧 ${esc(t)}</span>`));
     if(s.hood) chips.push(`<span class="chip">${esc(s.hood)}</span>`);
@@ -2389,7 +2389,7 @@ function render0(){
     }
     return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null||off?"xdcard ":""}${(off?off.d===7:s.xdow===7)?"fzcard ":""}${off&&off.d!==7?"offcard ":""}${prob?"prob p-"+prob.k+" ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
       <div class="hd"><div class="num${s.xdow!=null||off?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${offTag(s,off)}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
-      ${prob?`<div class="probt p-${prob.k}">${prob.t}</div>`:""}
+      ${probBan(prob)}
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
       <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${chips.join("")}</div>
       ${notaHtml(s)}
@@ -3397,19 +3397,22 @@ const offTxt=o=>o.falta?"No está en el rutero":o.d===7?"Fuera de zona":o.d==nul
 function offTag(s,o){ if(!o) return s.xdow!=null?`<span class="tag-xd">${s.xdow===7?"🌐":"📅"} ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""; return `<span class="tag-xd">${o.falta?"🚫 NO ESTÁ EN EL RUTERO":o.d===7?"🌐 FUERA DE ZONA":o.d==null?"❓ JEFE: SIN DÍA":"📅 JEFE: "+updDn(o.d).toUpperCase()}</span>`; }
 let offVer=false;
 /* ⚠️ cajas con problema, por prioridad: 1 = más de 7 días sin conexión, 2 = 2 baterías o menos, 3 = 5 baterías o más.
-   El rutero no trae baterías de las apagadas: ese número es de antes de apagarse y no cuenta como problema */
+   El rutero no trae baterías de las apagadas: se usa el último número que se supo y se dice que es de antes de apagarse.
+   Si tiene los dos problemas manda la desconexión y el de baterías va en x */
 function sinConex7(p){ p=deacc(String(p||"").toLowerCase()); let m=p.match(/(?:\+|>|mas de)\s*(\d+)\s*d/); if(m) return +m[1]>=7; if(/\d\s*(?:-|–|a)\s*\d/.test(p)) return false; m=p.match(/(\d+)\s*dia/); return !!m&&+m[1]>7; }
-function probDe(s){ if(!s) return null; if(s.power) return sinConex7(s.power)?{k:"off",o:1,t:"🔌 Más de 7 días sin conexión"}:null; if(s.bat==null||s.bat==="") return null;
-  if(s.bat<=2) return {k:"low",o:2,t:s.bat===0?"🪫 No tiene baterías":`🪫 Solo tiene ${s.bat} batería${s.bat===1?"":"s"}`}; if(s.bat>=5) return {k:"high",o:3,t:`🔋 Tiene ${s.bat} baterías: sobran`}; return null; }
+function probBat(s){ if(s.bat==null||s.bat==="") return null; const ap=s.power?" (antes de apagarse)":"";
+  if(s.bat<=2) return {k:"low",o:2,t:(s.bat===0?"🪫 No tiene baterías":s.power?`🪫 Tenía ${s.bat} batería${s.bat===1?"":"s"}`:`🪫 Solo tiene ${s.bat} batería${s.bat===1?"":"s"}`)+ap}; if(s.bat>=5) return {k:"high",o:3,t:`🔋 ${s.power?"Tenía":"Tiene"} ${s.bat} baterías: sobran${ap}`}; return null; }
+function probDe(s){ if(!s) return null; const b=probBat(s); return sinConex7(s.power)?{k:"off",o:1,t:"🔌 Más de 7 días sin conexión",x:b}:b; }
+const probEs=(p,k)=>!!p&&(p.k===k||!!(p.x&&p.x.k===k));   // una caja puede estar en dos grupos
 const PROB_L={off:["🔌","+7 días sin conexión"],low:["🪫","Faltan baterías"],high:["🔋","Sobran baterías"]};
 const probOrd=s=>{ const p=probDe(s); return p?p.o*10+(p.k==="low"?s.bat:p.k==="high"?9-Math.min(9,s.bat):0):99; };
 let probVer=null, hechC={k:null,v:null};
 function hechosYa(){ const ts=jefeTs(), k=ts+"|"+Object.values(routes).reduce((a,r)=>Math.max(a,r.updated||0),0); if(hechC.k===k) return hechC.v; const S=new Set(), d0=ts?todayKeyOf(ts):todayKey(); Object.values(routes).forEach(r=>{ if(r.date<d0) return; r.stops.forEach(s=>{ if(s.status==="done"&&(!ts||!(s.at<ts))) S.add(fzK(s)); }); }); hechC={k,v:S}; return S; }
 const probVig=s=>{ const p=probDe(s); return p&&!hechosYa().has(fzK(s))?p:null; };
 const probC=s=>{ const p=probVig(s); return p?" prob p-"+p.k:""; };
-const probBan=p=>p?`<div class="probt p-${p.k}">${p.t}</div>`:"";
+const probBan=p=>p?`<div class="probt p-${p.k}">${p.t}</div>${p.x?probBan(p.x):""}`:"";
 const PROB_LEY=n=>n?`⚠️ <b>${n} con problema:</b> 🔌 rojo = +7 días sin conexión · 🪫 amarillo = faltan baterías · 🔋 morado = sobran<br>`:"";
-const probL=s=>{ const p=probVig(s); return p?`<small class="probl p-${p.k}">${p.t}</small>`:""; };
+const probL=s=>{ const p=probVig(s), f=x=>x?`<small class="probl p-${x.k}">${x.t}</small>`:""; return p?f(p)+f(p.x):""; };
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-prob]"); if(!b) return; const k=b.dataset.prob; probVer=k==="todo"?(probVer?null:"todo"):(probVer===k?null:k); if(probVer) offVer=false; render(); });
 function offCopia(){ const r=routes[cur]; if(!r) return ""; const L=[...`*${esFzK(cur)?"Fuera de zona":updDn(dowOf(cur))}: clientes que en el rutero aparecen en otro lado*`.split("\n")], G={}; r.stops.forEach(s=>{ const o=offCur(s); if(o) (G[offTxt(o)]=G[offTxt(o)]||[]).push(s); });
   Object.keys(G).sort((a,b)=>(b==="Fuera de zona")-(a==="Fuera de zona")).forEach(g=>{ L.push("",`*${g} (${G[g].length})*`); G[g].sort((a,b)=>(a.n||0)-(b.n||0)).forEach(s=>L.push(`#${s.n??""} ${s.name} – ${s.address||"Sin dirección"} (Caja ${s.qr})${s.status==="done"?" ✅ visitado"+(s.at?" "+hhmm(s.at):""):""}`)); }); return L.join("\n"); }
@@ -3458,7 +3461,7 @@ function dayChip(z){ return `<span class="dchip" style="background:${ALL_COL[ALL
 function allFiltered(sinProb){
   const q=deacc($("#allQ").value.trim().toLowerCase());
   let rows=allData();
-  if(allSt.prob&&!sinProb) rows=rows.filter(r=>(probVig(r)||{}).k===allSt.prob);
+  if(allSt.prob&&!sinProb) rows=rows.filter(r=>probEs(probVig(r),allSt.prob));
   if(allSt.day!=="all") rows=rows.filter(r=>r.days.some(z=>z.d===+allSt.day));
   if(q) rows=rows.filter(r=>deacc((r.name+" "+r.address+" "+r.qr+" "+r.days.map(z=>"#"+z.n).join(" ")).toLowerCase()).includes(q));
   // día con el que se agrupa: el filtrado, o el primero que tenga
@@ -3472,7 +3475,7 @@ function renderAll(){ setTimeout(()=>{ try{ allRecBtn(); }catch(e){} },0);
   { const bm=$("#allMap"); if(bm) bm.textContent=allSt.day==="all"&&!allSt.prob&&!$("#allQ").value.trim()?`🗺️ Ver los ${all.length} clientes de todos los días en un mapa`:"🗺️ Ver estos clientes en el mapa"; }
   $("#allSub").textContent=all.length?`${all.length} clientes (la última lista de cada día), sin repetir${nSin?` · ${nSin} sin ubicación fija`:""}. Toque un cliente para copiar, hacer el reporte o la carta.`:"Todavía no hay rutas guardadas. Pegue la lista de cada día y aquí le salen todas juntas.";
   $("#allDays").innerHTML=`<button data-d="all" class="${allSt.day==="all"?"on":""}">Todos <b>${all.length}</b></button>`+ALL_ORD.filter(d=>cnt[d]).map(d=>`<button data-d="${d}" class="${String(allSt.day)===String(d)?"on":""}" style="--dc:${ALL_COL[ALL_ORD.indexOf(d)]}">${DIAS[d].replace(/^./,c=>c.toUpperCase())} <b>${cnt[d]}</b></button>`).join("");
-  { const C={off:0,low:0,high:0}; allFiltered(true).forEach(r=>{ const p=probVig(r); if(p) C[p.k]++; }); if(allSt.prob&&!C[allSt.prob]) allSt.prob=null;
+  { const C={off:0,low:0,high:0}; allFiltered(true).forEach(r=>{ const p=probVig(r); if(p){ C[p.k]++; if(p.x) C[p.x.k]++; } }); if(allSt.prob&&!C[allSt.prob]) allSt.prob=null;
     $("#allProb").innerHTML=["off","low","high"].filter(k=>C[k]).map(k=>`<button class="p-${k}${allSt.prob===k?" on":""}" data-ap="${k}">${allSt.prob===k?"✕":PROB_L[k][0]} <b>${C[k]}</b><small>${PROB_L[k][1]}</small></button>`).join(""); }
   document.querySelectorAll("#vAll .allsort button").forEach(b=>b.classList.toggle("on",b.dataset.s===allSt.sort));
   const rows=allFiltered();
