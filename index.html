@@ -445,6 +445,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .probbox{margin:10px 0 4px;border:1.5px solid #1f2937;border-radius:14px;background:#fff;padding:10px}.probbox button{font:inherit;border-radius:10px;border:1px solid var(--line);background:#fff;min-height:44px}.probbox .pbt{width:100%;border:0;background:#1f2937;color:#fff;font-size:14.5px;padding:8px}
 .probbox div{display:flex;gap:6px;margin-top:7px}.probbox div button{flex:1;background:var(--pc);color:var(--pt);border:2px solid var(--pc);font-size:15px;padding:6px 3px}.probbox div button.on{border-color:#111;box-shadow:0 0 0 2px #111}.probbox small{display:block;font-size:11px;font-weight:700;line-height:1.15}
 .tmpin.pr{outline:4px solid var(--pc);outline-offset:1px}.probl{color:var(--pl)!important;font-weight:800}.probl.p-low{align-self:flex-start;display:inline-block;background:#ffd60a;border-radius:6px;padding:1px 6px}
+.fixnote button.seguro{background:#b91c1c!important;color:#fff!important}
 .offbox{margin:10px 0 4px;border:1.5px solid #0e7490;border-radius:14px;background:#ecfeff;color:#155e75;padding:10px 12px;font-size:14.5px}.offbox div{display:flex;gap:6px;margin-top:8px}.offbox button{flex:1;min-height:42px;border:1px solid #a5f3fc;background:#fff;color:#155e75;border-radius:10px;font:inherit;font-size:13px;font-weight:800;padding:4px}.offbox button.on{background:#0e7490;color:#fff}
 .fzbox{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:1.5px solid #0e7490;border-radius:14px;background:#ecfeff;color:#155e75;padding:11px 12px;font:inherit;font-size:14.5px;text-align:left}
 .fzbar{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:0;border-radius:14px;background:#155e75;color:#fff;padding:12px;font:inherit;font-size:14.5px;text-align:left}
@@ -727,6 +728,7 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <div class="hist" id="histList"></div>
   <label for="histDate">Abrir otro día (por ejemplo, mañana)</label>
   <div class="btnrow" style="margin-top:4px"><input type="date" id="histDate"><button class="big alt" id="histOpen" style="padding:11px">Abrir</button></div>
+  <button class="big" id="histNotas" style="background:#a16207;margin-bottom:8px">📌 Mis notas fijas</button>
   <button class="big" id="histAll">📋 Todos los clientes (todos los días)</button>
   <button class="big" id="histAddr" style="background:#1d4ed8">🔎 Revisar clientes (GPS y dirección)</button>
   <button class="big" id="histPeli" style="background:#7c3aed">🎬 Película del día (mi recorrido)</button>
@@ -763,6 +765,13 @@ details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.up
   <button class="big alt" data-close>Más tarde</button>
 </div></div>
 
+<div class="veil" id="vNotas"><div class="sheet" style="max-height:96vh">
+  <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📌 Mis notas fijas</h2><button class="iconbtn" data-close>✕</button></div>
+  <p class="sub" id="ntSub"></p><div id="ntList"></div>
+  <button class="big alt" id="ntBak" style="margin-top:12px">📂 Recuperar notas de un respaldo</button><input type="file" id="ntFile" accept=".json,application/json,text/plain" hidden>
+  <p class="sub">Busque en Descargas un archivo que empiece por <b>mi-ruta-respaldo</b>, de antes de que se borraran. Solo trae las notas: no le cambia rutas ni ubicaciones.</p>
+  <button class="big alt" data-close style="margin-top:8px">Cerrar</button>
+</div></div>
 <div class="veil" id="vDia" style="z-index:70"><div class="sheet">
   <div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1">📅 Cambiar de día</h2><button class="iconbtn" data-close>✕</button></div>
   <p class="sub" id="diaT"></p><div class="diab" id="diaB"></div>
@@ -1801,7 +1810,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v27dic-e";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v27dic-f";
 }
 
 /* ---------- dup detection ---------- */
@@ -1835,12 +1844,19 @@ function locOf(s){ if(s&&s._ll) return s._ll; const L=locRaw(s); if(!L||!L.nm||!
 // la nota vale solo si coinciden las tres: caja, nombre y dirección (que la dirección venga escrita distinto pero sea la misma no cuenta)
 function notaAjena(o,s){ if(!sameTxt(o.nm,s.name)) return true; if(!o.ad||!s.address||sameTxt(o.ad,s.address)) return false;
   const a=grid(o.ad), b=grid(s.address), cerca=(x,y)=>x!=null&&y!=null&&Math.abs(x-y)<0.35; return !(cerca(a.c,b.c)&&cerca(a.k,b.k)); }
+/* 📌 la nota fija NO se borra ni se esconde porque cambie solo el nombre, solo la dirección, el número o el día.
+   Deja de salir únicamente cuando la caja es la misma pero cambiaron el nombre Y la dirección (la pasaron a otro cliente) */
+function notaOtra(o,s){ if(!o||!o.nm||!s.name||sameTxt(o.nm,s.name)||!notaAjena({nm:s.name,ad:o.ad},s)) return false;
+  const a=grid(o.ad), b=grid(s.address), df=[]; if(a.c!=null&&b.c!=null) df.push(Math.abs(a.c-b.c)); if(a.k!=null&&b.k!=null) df.push(Math.abs(a.k-b.k));
+  const w=x=>deacc(String(x).toLowerCase()).split(/[^a-z0-9]+/).filter(x=>x.length>2&&!LOC_GEN.has(x)), W=new Set(w(o.nm)); return !(w(s.name).some(x=>W.has(x))&&(!df.length||Math.max(...df)<=3)); }
+/* 🗑️ toda nota que se quita queda guardada aparte, para poder volver a ponerla */
+function notaPapelera(q,t,o,de){ if(!t) return; fixed.notx=(fixed.notx||[]).filter(x=>!(x.q===String(q)&&x.t===t)).concat([{q:String(q),t,nm:o&&o.nm||"",ad:o&&o.ad||"",at:Date.now(),de:de||""}]).slice(-300); }
 function notaVieja(s){ const t=s&&s.qr&&fixed.notes[s.qr]; if(!t) return null; const o=fixed.nown&&fixed.nown[s.qr]; if(!o||!o.nm||!s.name) return null;
   const k="n"+s.qr+"|"+o.nm+"|"+o.ad+"|"+s.name+"|"+s.address; let v=locMemo.get(k);
-  if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=notaAjena(o,s); locMemo.set(k,v); }
+  if(v===undefined){ if(locMemo.size>4000) locMemo.clear(); v=notaOtra(o,s); locMemo.set(k,v); }
   return v?{t,nm:o.nm,ad:o.ad}:null; }
 function notaOf(s){ return s&&s.qr&&fixed.notes[s.qr]&&!notaVieja(s)?fixed.notes[s.qr]:""; }
-function notaPon(s,t){ fixed.nown=fixed.nown||{}; if(t){ fixed.notes[s.qr]=t; fixed.nown[s.qr]={nm:s.name||"",ad:s.address||"",at:Date.now()}; } else { delete fixed.notes[s.qr]; delete fixed.nown[s.qr]; } persist(FIX); }
+function notaPon(s,t){ fixed.nown=fixed.nown||{}; { const a=fixed.notes[s.qr]; if(a&&a!==t) notaPapelera(s.qr,a,fixed.nown[s.qr]); } if(t){ fixed.notes[s.qr]=t; fixed.nown[s.qr]={nm:s.name||"",ad:s.address||"",at:Date.now()}; } else { delete fixed.notes[s.qr]; delete fixed.nown[s.qr]; } persist(FIX); }
 function notaHtml(s){ const t=notaOf(s); return t?`<div class="fixnote">📌 ${esc(t)}<button data-nq="${esc(String(s.qr))}">Ya no aplica ✕</button></div>`:""; }
 // por qué clientes ha pasado una caja, del más viejo al más nuevo (rutas, listas guardadas y fuera de zona)
 function cajaHist(qr){ const q=String(qr), E=[]; const pon=(d,x)=>{ if(x&&x.name) E.push({d,nm:x.name,ad:x.address||""}); };
@@ -1856,7 +1872,7 @@ function notaDuenos(){ fixed.nown=fixed.nown||{}; let n=0; Object.keys(fixed.not
     fixed.nown[q]={nm:o.nm,ad:o.ad}; n++; }); if(n) persist(FIX); }
 // el mismo cliente con caja nueva: se le pasan su nota y su ubicación
 function cajaCambio(viejo,nuevo,s){ if(!viejo||!nuevo||viejo===nuevo) return; const S={qr:nuevo,name:s.name,address:s.address}; fixed.nown=fixed.nown||{};
-  if(fixed.notes[viejo]!=null&&(fixed.notes[nuevo]==null||notaVieja(S))){ fixed.notes[nuevo]=fixed.notes[viejo]; if(fixed.nown[viejo]) fixed.nown[nuevo]=fixed.nown[viejo]; else delete fixed.nown[nuevo]; delete fixed.notes[viejo]; delete fixed.nown[viejo]; }
+  if(fixed.notes[viejo]!=null&&(fixed.notes[nuevo]==null||notaVieja(S))){ if(fixed.notes[nuevo]) notaPapelera(nuevo,fixed.notes[nuevo],fixed.nown[nuevo]); fixed.notes[nuevo]=fixed.notes[viejo]; if(fixed.nown[viejo]) fixed.nown[nuevo]=fixed.nown[viejo]; else delete fixed.nown[nuevo]; delete fixed.notes[viejo]; delete fixed.nown[viejo]; }
   if(fixed.locs[viejo]!=null&&(fixed.locs[nuevo]==null||locVieja(S))){ fixed.locs[nuevo]=fixed.locs[viejo]; delete fixed.locs[viejo]; } persist(FIX); }
 // la carta de retiro que se hizo con el cliente anterior tampoco cuenta para el nuevo
 function cartaOk(s){ const t=window.cartaHecha&&s.qr&&cartaHecha(s.qr); if(!t) return 0; const d=todayKeyOf(t), E=cajaHist(s.qr).filter(x=>x.d<=d+"~"), o=E[E.length-1]; return o&&otroSitio(o.nm,o.ad,s.name,s.address)?0:t; }
@@ -1870,8 +1886,8 @@ function locVuelve(s){ const A=s.qr&&fixed.locx&&fixed.locx[s.qr]; if(!A||!s.nam
     A.splice(i,1); if(!A.length) delete fixed.locx[s.qr]; fixed.locs=fixed.locs||{}; fixed.locs[s.qr]=Object.assign(e,{nm:s.name,ad:s.address||""}); return true; } return false; }
 function locOrden(stops){ const R={quita:0,vuelve:0}, T=(stops||[]).filter(s=>s.qr&&s.name), ck2=(n,a)=>deacc((n+"|"+a).toLowerCase()).replace(/[^a-z0-9|]/g,""); let P=null;
   // notas de clientes a los que les intercambiaron la caja: se van con el cliente
-  { const N={}; Object.keys(fixed.notes||{}).forEach(q=>{ const o=fixed.nown&&fixed.nown[q]; if(o&&o.nm&&o.ad) N[ck2(o.nm,o.ad)]={q,t:fixed.notes[q],o}; }); const mv=[]; T.forEach(s=>{ const x=N[ck2(s.name,s.address||"")]; if(x&&x.q!==String(s.qr)&&!notaOf(s)&&s.address){ const y=T.find(z=>String(z.qr)===x.q)||[].concat(...Object.values(tpls).map(t=>t.stops||[])).find(z=>String(z.qr)===x.q); if(!y||notaAjena(x.o,y)) mv.push([s,x]); } });
-    mv.forEach(([s,x])=>{ delete fixed.notes[x.q]; delete fixed.nown[x.q]; }); mv.forEach(([s,x])=>{ fixed.notes[s.qr]=x.t; fixed.nown[s.qr]={nm:s.name,ad:s.address,at:Date.now()}; }); if(mv.length) persist(FIX); }
+  { const N={}; Object.keys(fixed.notes||{}).forEach(q=>{ const o=fixed.nown&&fixed.nown[q]; if(o&&o.nm&&o.ad) N[ck2(o.nm,o.ad)]={q,t:fixed.notes[q],o}; }); const mv=[]; T.forEach(s=>{ const x=N[ck2(s.name,s.address||"")]; if(x&&x.q!==String(s.qr)&&!notaOf(s)&&s.address){ const y=T.find(z=>String(z.qr)===x.q)||[].concat(...Object.values(tpls).map(t=>t.stops||[])).find(z=>String(z.qr)===x.q); if(!y||notaOtra(x.o,y)) mv.push([s,x]); } });
+    mv.forEach(([s,x])=>{ delete fixed.notes[x.q]; delete fixed.nown[x.q]; }); mv.forEach(([s,x])=>{ if(fixed.notes[s.qr]) notaPapelera(s.qr,fixed.notes[s.qr],fixed.nown[s.qr]); fixed.notes[s.qr]=x.t; fixed.nown[s.qr]={nm:s.name,ad:s.address,at:Date.now()}; }); if(mv.length) persist(FIX); }
   T.forEach(s=>{ const L=locRaw(s); if(!L) return; if(!locOf(s)){ if(sameTxt(L.nm,s.name)){ P=P||revPts(allData()); if(gpsCuadra(L,s,P)){ L.nm=s.name; L.ad=s.address; persist(FIX); return; } } if(locGuarda(s.qr)) R.quita++; return; }
     if(L.ad&&s.address&&dirMovio(L.ad,s.address)){ P=P||revPts(allData()); if(!gpsCuadra(L,s,P)&&locGuarda(s.qr)) R.quita++; } });
   const X={}; Object.keys(fixed.locx||{}).forEach(q=>fixed.locx[q].forEach(e=>{ if(e.nm&&e.ad) X[ck2(e.nm,e.ad)]={q,e}; }));
@@ -2830,7 +2846,7 @@ function openNote(i){
 }
 $("#noteQuick").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; const t=$("#noteText"); t.value=t.value.trim()?t.value.trim()+". "+b.textContent:b.textContent; });
 $("#notaDejar").onclick=()=>{ const s=routes[cur].stops[noteI], V=notaVieja(s); if(V){ $("#fixText").value=V.t; $("#notaAntes").style.display="none"; toast("Toque Guardar para dejarla"); } };
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-nq]"); if(!b) return; const q=b.dataset.nq, t=fixed.notes[q], o=fixed.nown&&fixed.nown[q]; if(t==null) return;
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-nq]"); if(!b) return; if(!b.dataset.ok){ b.dataset.ok="1"; b.textContent="¿Quitarla? Toque otra vez"; b.classList.add("seguro"); setTimeout(()=>{ if(b.isConnected){ delete b.dataset.ok; b.textContent="Ya no aplica ✕"; b.classList.remove("seguro"); } },4000); return; } const q=b.dataset.nq, t=fixed.notes[q], o=fixed.nown&&fixed.nown[q]; if(t==null) return;
   notaPon({qr:q},""); render(); { const n=b.closest(".fixnote"); if(n&&n.isConnected) n.remove(); } toast("📌 Nota quitada",()=>{ fixed.notes[q]=t; if(o) fixed.nown[q]=o; persist(FIX); render(); }); });
 $("#noteSave").onclick=()=>{
   const s=routes[cur].stops[noteI]; const nt=$("#noteText").value.trim();
@@ -3645,9 +3661,8 @@ function updAll(text,igual){
   // si los que faltan son justo los del final de la última sección, lo más seguro es que el texto llegó cortado
   const cola=[]; if(R.ult!=null&&perDay[R.ult]&&perDay[R.ult].length){ const mx=Math.max(...perDay[R.ult].map(s=>s.n||0)); ido.forEach(x=>{ if((x.m.d===R.ult||(R.ult===7&&x.m.fz))&&(x.m.s.n||0)>mx) cola.push(x); }); if(cola.length<3) cola.length=0; }
   const ref=x=>{ try{ const z=zonaDe(x.s); return z>=1&&z<=5?z:null; }catch(e){ return null; } }; [...nue,...sin].forEach(x=>{ if(x.d==null) x.sug=x.jd!=null?x.jd:ref(x); });
-  const notas=Object.keys(fixed.notes).filter(q=>{ const j=jefe.get(q), f=fin.find(i=>i.q===q), o=fixed.nown&&fixed.nown[q]; return j&&f&&/retir/i.test(deacc(fixed.notes[q]))&&notaOf(f.x)&&!(o&&o.at&&Date.now()-o.at<3*86400000); });
   const muchos=ido.length>Math.max(8,mio.size*0.1);   // si faltan demasiados, puede que no se haya pegado completa
-  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,otr,ido,notas,ahora,sinCaja,nJefe,vacio,V};
+  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,otr,ido,ahora,sinCaja,nJefe,vacio,V};
   jefe.forEach(({s},q)=>{ ahora[q][3]=s.n||null; }); updImp.jd={}; jefe.forEach(({s,B},q)=>{ updImp.jd[q]=[B,s.n||null]; });
   const nAp=otr.length+cajas.length+mov.filter(x=>!x.viejo).length+cam.length+ido.length;
   $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas${nNum?` · 🔢 ${nNum} con el número del jefe actualizado`:""}.<br>${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
@@ -3676,7 +3691,6 @@ function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg
   bloque("❌ El jefe ya no los manda","ido",`${U.cola?`✂️ <b>${U.cola} son justo los últimos de ${updDn(U.R.ult)}:</b> parece que la lista llegó cortada. `:""}${U.muchos?"⚠️ <b>Son muchos.</b> Revise que haya pegado el rutero completo. ":""}Siguen en su ruta, a menos que los quite.`,x=>`<b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · ${quien(x.m.s,x.q)}`,()=>"Dejarlo",()=>"Quitarlo",U.ido.length<=12);
   bloque("👀 Los tiene en un día distinto al del jefe","mov","Ya habían salido antes y se quedaron en el día suyo. Aquí puede cambiar alguno.",x=>quien(x.it.x,x.it.q),x=>`Dejar en ${updDn(x.a)}`,x=>`Pasar a ${updDn(x.b)}`,false,viejo);
   if(U.prob.length) H.push(abre("⚠️ Con problemas en la lista del jefe",U.prob.length,U.prob.map(x=>`<div class="updnew"><span><b>${x.s.n?"#"+x.s.n+" ":""}${esc(x.s.name)}</b>${x.d==null?"":" · "+updDn(x.d)}<br><small>${esc(x.s.address||"Sin dirección")}</small><br>${esc(x.t)}</span></div>`).join(""),true));
-  if(U.notas.length) H.push(abre("📌 Notas viejas de caja retirada",U.notas.length,`<p class="sub">Estas cajas siguen activas en la lista del jefe. Marcadas se borra la nota.</p>`+U.notas.map(q=>{ const f=U.fin.find(i=>i.q===q); return `<label class="chk"><input type="checkbox" data-un="${esc(q)}"><span><b>${esc(f.x.name)}</b> · Caja ${esc(q)}<br>“${esc(fixed.notes[q])}”</span></label>`; }).join(""),true));
   if(!H.length) H.push(`<div class="chg">✓ Todo queda como usted lo tiene: no hay clientes nuevos ni cambios del jefe.</div>`);
   $("#updBody").innerHTML=H.join(""); }
 const updX=t=>{ const [g,k]=t.split("|"); return updImp[g][+k]; };
@@ -3711,7 +3725,6 @@ $("#updGo").onclick=()=>{
     else { const x=fzNuevo(n.s,n.d==null?null:(n.d===7?0:n.d)); F.push(x); if(cambia) corrige.push([x,a]); } });
   U.ido.forEach(x=>{ if(x.si===true) return; const m=x.m; if(m.fz) F.push(fzCopia(m.s)); else mete(m.d,pickInfo(m.s)); });
   Object.keys(U.sinCaja).forEach(d=>U.sinCaja[d].forEach(s=>mete(d,pickInfo(s)))); (fz.stops||[]).forEach(s=>{ if(!s.qr) F.push(fzCopia(s)); });
-  document.querySelectorAll("#updBody [data-un]").forEach(i=>{ if(i.checked) notaPon({qr:i.dataset.un},""); });
   // los que vienen sin caja se cargan si no estaban
   U.extra.forEach(({s,d})=>{ const ya=x=>!x.qr&&sameTxt(x.name,s.name)&&(sameTxt(x.address,s.address)||x.n===s.n); if(F.some(ya)||Object.values(dia).some(L=>L.some(ya))) return; if(U.vacio&&d!=null&&d!==7) mete(d,pickInfo(s)); else F.push(fzNuevo(s,s.sab?0:null)); });
   if(U.cajas.length){ const o=locOrden([].concat(...Object.values(dia),F)); nLoc.quita+=o.quita; nLoc.vuelve+=o.vuelve; }
@@ -3812,6 +3825,33 @@ function allText(){
 }
 $("#gpsNow").onclick=gpsNow;
 $("#histPeli").onclick=()=>{ closeAll(); openPeli(); };
+/* 📌 todas las notas fijas: las que salen, las que no salen porque la caja pasó a otro cliente, y las quitadas */
+function notaCli(q){ q=String(q); const es=x=>String(x.qr||"")===q; for(const t of Object.values(tpls)){ const x=(t.stops||[]).find(es); if(x) return x; } const f=(fz.stops||[]).find(es); if(f) return f; const k=Object.keys(routes).sort().reverse(); for(const d of k){ const x=routes[d].stops.find(es); if(x) return d>=todayKey()?x:Object.assign({fuera:1},x); } return null; }
+function notasOcultas(){ return Object.keys(fixed.notes||{}).filter(q=>{ const c=notaCli(q); return c&&!c.fuera&&notaVieja(c); }); }
+const notasQuitadas=()=>(fixed.notx||[]).map((x,i)=>({x,i})).filter(({x})=>fixed.notes[x.q]!==x.t&&!String(fixed.notes[x.q]||"").includes(x.t)).reverse();
+function notaDevuelve(x){ const c=notaCli(x.q), a=c&&!c.fuera&&notaVieja(c)?"":fixed.notes[x.q]||"", due=c&&!c.fuera?c:{name:x.nm,address:x.ad}; if(!a&&fixed.notes[x.q]&&fixed.notes[x.q]!==x.t) notaPapelera(x.q,fixed.notes[x.q],(fixed.nown||{})[x.q]);
+  const t=a&&!a.includes(x.t)?a+" · "+x.t:x.t; fixed.nown=fixed.nown||{}; fixed.notes[x.q]=t; if(due.name) fixed.nown[x.q]={nm:due.name,ad:due.address||"",at:Date.now()}; else delete fixed.nown[x.q]; fixed.notx=(fixed.notx||[]).filter(y=>y!==x); }
+function openNotas(){ closeAll(); open("#vNotas"); renderNotas(); }
+function renderNotas(){ const oc=notasOcultas(), O=new Set(oc), act=Object.keys(fixed.notes||{}).filter(q=>!O.has(q)&&fixed.notes[q]), qu=notasQuitadas(), H=[];
+  $("#ntSub").innerHTML=`<b>${act.length}</b> puestas${oc.length?` · <b>${oc.length}</b> que no están saliendo`:""}${qu.length?` · <b>${qu.length}</b> para recuperar`:""}. Una nota solo deja de salir si la caja pasa a otro cliente o si usted la quita.`;
+  const fila=(t,det,bt)=>`<div class="updnew"><span>📌 <b>${esc(t)}</b><br><small>${det}</small></span>${bt||""}</div>`, sec=(t,L,ab)=>L.length&&H.push(`<details class="chg"${ab?" open":""}><summary><b>${t} (${L.length})</b></summary>${L.join("")}</details>`);
+  sec("⚠️ Guardadas que no salen",oc.map(q=>{ const c=notaCli(q), o=fixed.nown[q]; return fila(fixed.notes[q],`Caja ${esc(q)} · la escribió para <b>${esc(o.nm)}</b>${o.ad?" – "+esc(o.ad):""}<br>Ahora esa caja está en <b>${esc(c.name)}</b> – ${esc(c.address||"")}`,`<div class="fzd"><button data-ntp="${esc(q)}">Es de ${esc(c.name)}: ponerla</button></div>`); }),true);
+  if(qu.length>1) H.push(`<button class="big" data-ntt style="background:#15803d;padding:11px;margin:4px 0 8px">↩️ Volver a poner las ${qu.length} quitadas</button>`);
+  sec("🗑️ Quitadas o del respaldo",qu.map(({x,i})=>{ const c=notaCli(x.q); return fila(x.t,`Caja ${esc(x.q)}${x.nm?" · "+esc(x.nm):c?" · "+esc(c.name):""}${x.de?" · "+esc(x.de):" · quitada el "+new Date(x.at).toLocaleDateString("es-CO",{day:"numeric",month:"short"})}${x.nm&&c&&!c.fuera&&notaOtra({nm:x.nm,ad:x.ad},c)?`<br>Ahora esa caja está en <b>${esc(c.name)}</b>`:""}`,`<div class="fzd"><button data-ntr="${i}">↩️ Volver a poner</button></div>`); }),true);
+  sec("📌 Puestas",act.map(q=>{ const c=notaCli(q), o=(fixed.nown||{})[q]||{}; return fila(fixed.notes[q],`${c?`#${c.n??""} ${esc(c.name)}`:esc(o.nm||"")} · Caja ${esc(q)}${!c||c.fuera?" · no está en el rutero ahora":""}`); }),!oc.length&&!qu.length);
+  $("#ntList").innerHTML=H.join("")||`<div class="empty"><p>Todavía no tiene notas fijas.</p></div>`; }
+$("#ntList").addEventListener("click",e=>{ const q=x=>e.target.closest(x); let b, n=0;
+  if((b=q("[data-ntp]"))){ const c=notaCli(b.dataset.ntp); fixed.nown[b.dataset.ntp]={nm:c.name,ad:c.address||"",at:Date.now()}; n=1; }
+  else if((b=q("[data-ntr]"))){ notaDevuelve(fixed.notx[+b.dataset.ntr]); n=1; }
+  // en bloque no se ponen las de una caja que hoy es de otro cliente
+  else if(q("[data-ntt]")){ notasQuitadas().map(z=>z.x).forEach(x=>{ const c=notaCli(x.q); if(x.nm&&c&&!c.fuera&&notaOtra({nm:x.nm,ad:x.ad},c)) return; notaDevuelve(x); n++; }); } else return;
+  persist(FIX); render(); renderNotas(); toast(n?`📌 ${n} nota${n>1?"s":""} puesta${n>1?"s":""} otra vez`:"Esas cajas ahora son de otros clientes: revíselas una por una"); });
+$("#ntBak").onclick=()=>{ $("#ntFile").value=""; $("#ntFile").click(); };
+$("#ntFile").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ let d=null; try{ d=JSON.parse(rd.result); }catch(x){} if(!d||d.app!=="mi-ruta-del-dia"||!d.fixed){ toast("Ese archivo no es un respaldo de la app"); return; }
+  const antes=notasQuitadas().length, N=d.fixed.notes||{}, O=d.fixed.nown||{}, F=new Date(d.at||f.lastModified).toLocaleDateString("es-CO",{day:"numeric",month:"short"});
+  Object.keys(N).forEach(q=>{ if(N[q]&&fixed.notes[q]!==N[q]) notaPapelera(q,N[q],O[q],"del respaldo del "+F); }); persist(FIX); renderNotas(); const n=notasQuitadas().length-antes; toast(n>0?`📂 Encontré ${n} nota${n>1?"s":""} que ya no tenía`:"Ese respaldo no tiene notas que le falten",undefined,5000); }; rd.readAsText(f); };
+$("#histNotas").onclick=openNotas;
+setTimeout(()=>{ try{ if(localStorage.getItem("mrd_ntaviso1")) return; localStorage.setItem("mrd_ntaviso1","1"); const n=notasOcultas().length; if(n){ const b=avisoFijo(`📌 Tiene <b>${n} nota${n>1?"s":""} fija${n>1?"s":""}</b> que no ${n>1?"están":"está"} saliendo. Véala${n>1?"s":""} en 📅 Días → 📌 Mis notas fijas.`); } }catch(e){} },3500);
 $("#histAll").onclick=()=>{ closeAll(); allSelOn=false; allSel.clear(); $("#allQ").value=""; allSt.day="all"; open("#vAll"); renderAll(); };
 $("#allQ").addEventListener("input",renderAll);
 $("#allDays").addEventListener("click",e=>{ const b=e.target.closest("[data-d]"); if(!b) return; allSt.day=b.dataset.d; renderAll(); });
@@ -3867,6 +3907,7 @@ $("#bakIn").onclick=()=>{
   Object.entries(d.tpls||{}).forEach(([k,v])=>{ if(!tpls[k]||(v.updated||0)>(tpls[k].updated||0)){ tpls[k]=v; n++; } });
   if(d.fz&&d.fz.stops&&d.fz.stops.length&&(!fz.stops.length||(d.fz.updated||0)>(fz.updated||0))){ fz=d.fz; const u=fz.updated; fzSave(); if(u){ fz.updated=u; guarda(FZ_KEY,JSON.stringify(fz)); } }
   if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ fixed.nown=Object.assign(fixed.nown||{},d.fixed.nown||{}); Object.keys(d.fixed.notes||{}).forEach(q=>{ if(!(d.fixed.nown||{})[q]) delete fixed.nown[q]; }); Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
+  if(d.fixed&&Array.isArray(d.fixed.notx)) d.fixed.notx.forEach(x=>{ if(x&&x.t&&!(fixed.notx||[]).some(y=>y.q===x.q&&y.t===x.t)) fixed.notx=(fixed.notx||[]).concat([x]); });
   if(d.fixed&&d.fixed.locx) fixed.locx=Object.assign({},d.fixed.locx,fixed.locx||{});
   Object.entries(d.otros||{}).forEach(([k,t])=>{ if(!BAK_X.includes(k)) return; try{ const y=localStorage.getItem(k); if(!y){ localStorage.setItem(k,t); return; } const A=JSON.parse(t), B=JSON.parse(y); if(A&&B&&typeof A==="object"&&typeof B==="object"&&!Array.isArray(A)&&!Array.isArray(B)) localStorage.setItem(k,JSON.stringify(Object.assign({},A,B))); }catch(e){} });
   if(d.roadpt){ ROADPT=Object.assign({},d.roadpt,ROADPT); try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
