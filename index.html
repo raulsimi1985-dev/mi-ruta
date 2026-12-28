@@ -439,6 +439,8 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 .card.xdcard::before{background:#c026d3!important}
 .card.xdcard{background:#fdf8ff}
 .card.fzcard{background:#ecfeff}.card.fzcard::before{background:#0e7490!important}.card.fzcard .tag-xd{background:#0e7490}.card.fzcard .hd .num.xd{background:#cffafe!important;color:#0e7490!important;outline-color:#22d3ee}
+.card.offcard{background:#fff7ed}.card.offcard::before{background:#ea580c!important}.card.offcard .tag-xd{background:#ea580c}.card.offcard .hd .num.xd{background:#ffedd5!important;color:#c2410c!important;outline-color:#fb923c}
+.offbox{margin:10px 0 4px;border:1.5px solid #0e7490;border-radius:14px;background:#ecfeff;color:#155e75;padding:10px 12px;font-size:14.5px}.offbox div{display:flex;gap:6px;margin-top:8px}.offbox button{flex:1;min-height:42px;border:1px solid #a5f3fc;background:#fff;color:#155e75;border-radius:10px;font:inherit;font-size:13px;font-weight:800;padding:4px}.offbox button.on{background:#0e7490;color:#fff}
 .fzbox{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:1.5px solid #0e7490;border-radius:14px;background:#ecfeff;color:#155e75;padding:11px 12px;font:inherit;font-size:14.5px;text-align:left}
 .fzbar{display:flex;align-items:center;gap:6px;width:100%;margin:8px 0 4px;border:0;border-radius:14px;background:#155e75;color:#fff;padding:12px;font:inherit;font-size:14.5px;text-align:left}
 .fzbar[hidden]{display:none}.fzbar span{margin-left:auto;font-weight:800;background:#fff;color:#155e75;border-radius:9px;padding:5px 9px;font-size:13px}
@@ -1794,7 +1796,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v27dic-b";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v27dic-c";
 }
 
 /* ---------- dup detection ---------- */
@@ -2142,6 +2144,8 @@ function orderedIdx(r){
     }
     else { const f=pts[0]; let A=planZones(f, pts.slice(1)); if(roadReady(f,A)) A=bestDir(f,A,A); now=applyPrefs(r, [f._i].concat(A.map(x=>x._i))); }   // sin nada hecho aún: arranca por el primero de la lista
   }
+  if(r.order!=="route"){ const O=new Map(); now.forEach(i=>{ const o=offCur(S(i)); if(o||S(i).xdow===7) O.set(i,o?(o.d===7?0:o.falta?9:o.d==null?8:o.d):0); });   // primero 1, 2, 3… los del día en el rutero; al final los que el jefe tiene en otro lado
+    if(O.size) now=now.filter(i=>!O.has(i)).concat([...O.keys()].sort((a,b)=>O.get(a)-O.get(b)||(S(a).n||0)-(S(b).n||0))); }
   if(nearPin&&nearPin.k===cur&&S(nearPin.i)&&S(nearPin.i).status==="pend"){ const j=now.indexOf(nearPin.i); if(j>0){ now.splice(j,1); now.unshift(nearPin.i); } }
   const later=base.filter(i=>S(i).status==="pend" && isLater(S(i))).sort((a,b)=>S(a).opens-S(b).opens||S(a).n-S(b).n);
   const v=now.concat(later, base.filter(i=>S(i).status==="closed"), base.filter(i=>S(i).status==="notfound"), base.filter(i=>S(i).status==="done"), base.filter(i=>S(i).status==="given"));
@@ -2201,9 +2205,10 @@ function render0(){
   document.querySelectorAll("#segOrder button").forEach(b=>b.classList.toggle("on",b.dataset.o===(r.order||"list")));
   const q=deacc($("#q").value.trim().toLowerCase());
   const dups=dupMap(r.stops);
-  const nDup={}; r.stops.forEach(x=>{ if(x.status!=="given"&&x.xdow==null&&!x.mv) nDup[x.n]=(nDup[x.n]||0)+1; });
+  const nDup={}; r.stops.forEach(x=>{ if(x.status!=="given"&&x.xdow==null&&!x.mv&&!offCur(x)) nDup[x.n]=(nDup[x.n]||0)+1; });
+  const nOff=r.stops.filter(s=>offCur(s)).length; if(!nOff) offVer=false;
   let idx=orderedIdx(r).filter(i=>{
-    const s=r.stops[i];
+    const s=r.stops[i]; if(offVer&&!q&&!offCur(s)) return false;
     if(ui.filter==="pend" && !q && (s.status==="done"||s.status==="given")) return false;
     if(ui.filter==="given" && s.status!=="given") return false;
     if(ui.filter==="done" && s.status!=="done") return false;
@@ -2291,12 +2296,13 @@ function render0(){
       <input class="search" id="recNums" placeholder="Ej: 40 en adelante, 40-70 o 41, 43" style="margin-top:0">
       <div class="btnrow" style="margin-top:8px"><button class="big alt" id="recSome" style="padding:11px">Recuperar esos</button><button class="big" id="recAll" style="padding:11px">Recuperar todas (${given})</button></div></div>`;
   }
+  if(nOff&&!q) recHtml+=`<div class="offbox"><span>🌐 <b>${nOff} que el jefe tiene en otro lado</b></span><div><button data-off="ver" class="${offVer?"on":""}">${offVer?"✕ Ver todos":"👁️ Ver solo esos"}</button><button data-off="copia">📋 Copiar para reportar</button></div></div>`;
   list.innerHTML=recHtml+idx.map(i=>{
-    const s=r.stops[i], isDone=s.status==="done", isNext=i===nextI;
+    const s=r.stops[i], off=offCur(s), isDone=s.status==="done", isNext=i===nextI;
     let hdr="";
     if(ui.filter!=="done" && !q){
       if(s.status==="pend" && isLater(s) && !laterHdr){ laterHdr=true; hdr=`<div class="grp">🕑 Abren más tarde</div>`; }
-      if(s.xdow===7 && s.status==="pend" && !isLater(s) && r.order!=="route" && !fzHdr){ fzHdr=true; hdr=`<div class="grp">🌐 Fuera de zona de este día</div>`; }
+      if((off||s.xdow===7) && s.status==="pend" && !isLater(s) && r.order!=="route" && !fzHdr){ fzHdr=true; hdr=`<div class="grp">🌐 ${nOff?"El jefe los tiene en otro lado":"Fuera de zona de este día"}</div>`; }
       if((s.status==="closed"||s.status==="notfound") && !closedHdr){ closedHdr=true; hdr=`<div class="grp">⚠️ Reportados con novedad</div>`; }
     }
     const chips=[];
@@ -2315,7 +2321,7 @@ function render0(){
     if(s.status==="given") chips.push(`<span class="chip give">👥 Pasada a ${esc(s.to||"compañero")}${s.at?" · "+hhmm(s.at):""}</span>`);
     const looksAddr=!s.name || isAddr(s.name);
     const warns=[];
-    if(nDup[s.n]>1&&!s.mv&&!esFzK(r.date)) warns.push(`⚠️ Número #${s.n} repetido`);
+    if(nDup[s.n]>1&&!s.mv&&!off&&!esFzK(r.date)) warns.push(`⚠️ Número #${s.n} repetido`);
     if(!s.name||looksAddr) warns.push("⚠️ Sin nombre de cliente");
     if(!s.qr) warns.push("⚠️ Sin Caja");
     if(esFzK(cur)&&s.status==="pend"){ const u=fzUltima(s); if(u) chips.push(`<span class="chip">✓ Ya lo visitó el ${dateLabel(u).split(" · ")[0].replace(/ \d{4}$/,"")}</span>`); }
@@ -2340,8 +2346,8 @@ function render0(){
          ${goBtn("go w6 vfull","done","✓ Visitada")}`;
       more=`${s.qr?`<button data-a="rcalle" data-i="${i}">🔁 Marcar en Ruta en Calle</button>`:""}<button data-a="histc" data-i="${i}">📜 Historial (quién lo hizo)</button><button data-a="carta" data-i="${i}">✉️ Carta de retiro${cartaOk(s)?" ✓":""}</button><button data-a="forms" data-i="${i}">🔗 Formularios (copia los datos)</button><button data-a="share" data-i="${i}">📤 Compartir ubicación</button><button data-a="here" data-i="${i}">📍 Estoy aquí</button><button data-a="note" data-i="${i}">📝 Nota</button><button data-a="give" data-i="${i}">👥 Pasar a compañero</button>${locBtn}${s.xdow!=null?`<button data-a="xdrem" data-i="${i}">📅 Quitar de hoy</button>`:""}<button data-a="cdia" data-i="${i}">📅 Cambiar de día</button><button data-a="edit" data-i="${i}">✏️ Editar</button>`;
     }
-    return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null?"xdcard ":""}${s.xdow===7?"fzcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
-      <div class="hd"><div class="num${s.xdow!=null?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${s.xdow!=null?`<span class="tag-xd">${s.xdow===7?"🌐":"📅"} ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
+    return hdr+`<div data-ci="${i}" class="card ${s.xdow!=null||off?"xdcard ":""}${(off?off.d===7:s.xdow===7)?"fzcard ":""}${off&&off.d!==7?"offcard ":""}${isDone||s.status==="given"?"done":""} ${isNext?"next":""} ${(s.status==="closed"||s.status==="notfound")?"issue":""} ${isLater(s)&&s.status==="pend"?"later":""}">
+      <div class="hd"><div class="num${s.xdow!=null||off?" xd":""}">${s.n}</div><div class="name">${esc(s.name)}</div>${offTag(s,off)}${isNext?`<span class="tag-next">SIGUIENTE</span>`:""}</div>
       <div class="addr">${esc(s.address||"Sin dirección")}</div>
       <div class="meta"><button class="cajabox mini" data-a="copy" data-i="${i}" title="Copiar nombre, dirección y caja">📋 Caja <b>${esc(s.qr||"—")}</b></button><button class="repbtn" data-a="rep" data-i="${i}" title="Reporte con foto">📸 Reporte${repDone(s)?" ✓":""}</button>${chips.join("")}</div>
       ${notaHtml(s)}
@@ -2694,7 +2700,7 @@ $("#impGo").onclick=()=>{
   if(resetMode&&!d) p.stops.forEach(s=>{ if(!isProb(s)) changes.push({t:"add",s}); });   // sin con qué comparar: se pregunta cliente por cliente
   // el que usted ya tiene en otro día no se mete aquí a menos que lo apruebe
   { const dd=dowOf(date), donde=s=>cliDias(fzK(s)).filter(x=>x!==dd); if(!d&&!resetMode) p.stops.forEach(s=>{ if(!isProb(s)&&donde(s).length) changes.push({t:"add",s}); });
-    changes.forEach(c=>{ if(c.t==="add"){ const o=donde(c.s); if(o.length) c.otro=o; } c.ok=resetMode&&!c.otro; }); }
+    changes.forEach(c=>{ if(c.t==="add"){ const o=donde(c.s); if(o.length) c.otro=o; } c.ok=c.t==="num"||(resetMode&&!c.otro); }); }
   imp={p,date,key,old,d,probs,baseQ,changes,route:!!route,reset:resetMode};
   const lbl=p.zone||("Ruta de los "+DOW_FULL[dowOf(date)]);
   $("#rvTitle").textContent="Revise antes de cargar";
@@ -2782,6 +2788,7 @@ $("#rvGo").onclick=()=>{
   keepOld.forEach(o=>{ if(!stops.some(x=>x.qr&&x.qr===o.qr)) stops.push(o); });
   stops.sort((a,b)=>(a.n||0)-(b.n||0));
   if(!stops.length){ toast("No quedó ningún cliente para cargar"); return; }
+  { const q={}; p.stops.forEach(s=>{ if(s.qr) q[String(s.qr)]=[dowOf(date),s.n||null]; }); jefeUno(q); }
   imp.changes.forEach(c=>{ if(c.t==="add"&&c.ok&&c.otro) cliSaca(fzK(c.s),dowOf(date)); });
   const tplAntes=tpls[key]?JSON.stringify(tpls[key]):null;
   tpls[key]={key, zone:p.zone||"", dow:dowOf(date), stops:stops.map(pickInfo), from:date, updated:Date.now(), before:(tpls[key]&&tpls[key].before)||[]};
@@ -2917,6 +2924,7 @@ function buildReport(){
   if(closed.length+nf.length){ L.push(""); L.push("⚠️ REPORTADOS CON NOVEDAD"); closed.concat(nf).sort((a,b)=>a.n-b.n).forEach(s=>L.push(line(s))); }
   if(gv.length){ L.push(""); L.push("👥 PASADAS A COMPAÑEROS"); const byTo={}; gv.forEach(s=>(byTo[s.to||"compañero"]=byTo[s.to||"compañero"]||[]).push(s)); Object.keys(byTo).forEach(k=>L.push(`• ${k}: `+byTo[k].sort((a,b)=>a.n-b.n).map(s=>"#"+s.n).join(", "))); }
   if($("#repPend").checked && pend.length){ L.push(""); L.push("⏳ PENDIENTES"); pend.forEach(s=>L.push(line(s))); }
+  { const O=st.map(s=>[s,offCur(s)]).filter(x=>x[1]); if(O.length){ L.push(""); L.push("🌐 EN EL RUTERO APARECEN EN OTRO LADO"); O.sort((a,b)=>(a[0].n||0)-(b[0].n||0)).forEach(([s,o])=>L.push(`${s.status==="done"?"✅":s.status==="given"?"👥":s.status==="pend"?"⏳":"⚠️"} ${offTxt(o)} #${s.n} ${s.name} (Caja ${s.qr||"-"})`)); } }
   if(xs.length){ L.push(""); L.push("📅 DE OTROS DÍAS"); const ic=s=>s.status==="done"?"✅":s.status==="closed"?"⚠️":s.status==="notfound"?"⚠️":s.status==="given"?"👥":"⏳";
     xs.slice().sort((a,b)=>a.xdow-b.xdow||a.n-b.n).forEach(s=>L.push(`${ic(s)} ${DOW_FULL[s.xdow]} #${s.n} ${s.name} (Caja ${s.qr||"-"})${s.status==="done"&&s.at?" "+hhmm(s.at):""}`)); }
   if($("#repDone").checked && done.length){ L.push(""); L.push("✅ VISITADAS"); done.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(s=>L.push(`• ${s.at?hhmm(s.at)+" ":""}#${s.n} ${s.name} (Caja ${s.qr||"-"})${s.note?" – "+s.note:""}`)); }
@@ -2969,7 +2977,7 @@ function giveTargets(){
   const r=routes[cur], nums=parseNums($("#giveNums").value);
   const ok=[], skipped=[], missing=[];
   nums.forEach(n=>{
-    const libre=s=>s.status!=="done"&&s.status!=="given"; let i=r.stops.findIndex(s=>s.n===n&&s.xdow==null&&libre(s)); if(i<0) i=r.stops.findIndex(s=>s.n===n&&s.xdow==null); if(i<0) i=r.stops.findIndex(s=>s.n===n&&libre(s));
+    const libre=s=>s.status!=="done"&&s.status!=="given"; let i=r.stops.findIndex(s=>s.n===n&&s.xdow==null&&libre(s)&&!offCur(s)); if(i<0) i=r.stops.findIndex(s=>s.n===n&&s.xdow==null&&libre(s)); if(i<0) i=r.stops.findIndex(s=>s.n===n&&s.xdow==null); if(i<0) i=r.stops.findIndex(s=>s.n===n&&libre(s));
     if(i<0) missing.push(n);
     else if(r.stops[i].status==="done"||r.stops[i].status==="given") skipped.push(r.stops[i]);
     else ok.push(i);
@@ -3259,10 +3267,10 @@ function openMapReal(keepView){
   const items=r.stops.map((s,i)=>({s,i,ll:want(s)?where(s):null})).filter(x=>x.ll);
   const miss=r.stops.filter(want).length-items.length;
   const nov=st=>st==="closed"||st==="notfound";
-  TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?gCol(x.s.to):(pos[x.i]===1?"#dc2626":(x.s.xdow===7?"#0891b2":x.s.xdow!=null?"#c026d3":"#0f6b4f")), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?(givenMode?x.s.n:"👥"):(r.order==="route"?pos[x.i]:x.s.n)}));
+  TM.items=items.map(x=>({i:x.i, ll:x.ll, ap:!!x.ll.ap, col:nov(x.s.status)?"#ca8a04":x.s.status==="done"?"#64748b":x.s.status==="given"?gCol(x.s.to):(pos[x.i]===1?"#dc2626":(o=>o?(o.d===7?"#0891b2":"#ea580c"):x.s.xdow===7?"#0891b2":x.s.xdow!=null?"#c026d3":"#0f6b4f")(offCur(x.s))), lab:nov(x.s.status)?"⚠️":x.s.status==="done"?"✓":x.s.status==="given"?(givenMode?x.s.n:"👥"):(r.order==="route"?pos[x.i]:x.s.n)}));
   { const RL=routeLine(r); TM.line=givenMode?[]:RL.line; TM.lineI=givenMode?[]:RL.ids; TM.me=RL.me; } TM.road=null;
-  const nxd=items.filter(x=>x.s.xdow!=null&&x.s.xdow!==7).length, nfz=items.filter(x=>x.s.xdow===7).length;
-  $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null&&x.s.xdow!==7).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(nfz?`🔵 Azules: ${nfz} fuera de zona · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
+  const nxd=items.filter(x=>x.s.xdow!=null&&x.s.xdow!==7).length, nfz=items.filter(x=>{ const o=offCur(x.s); return o?o.d===7:x.s.xdow===7; }).length, nof=items.filter(x=>{ const o=offCur(x.s); return o&&o.d!==7; }).length;
+  $("#mapSub").textContent=(nxd?`🟣 Morados: ${nxd} de ${[...new Set(items.filter(x=>x.s.xdow!=null&&x.s.xdow!==7).map(x=>DOW_FULL[x.s.xdow]))].join(" y ")} · `:"")+(nfz?`🔵 Azules: ${nfz} fuera de zona · `:"")+(nof?`🟠 Naranjas: ${nof} que el jefe tiene en otro lado · `:"")+(allMode?`${items.length} clientes del día en el mapa (✓ gris = visitado, ⚠️ = con novedad, 👥 azul = pasado a compañero)`:`${items.length} pendientes en el mapa`)+(miss?` · ${miss} sin ubicar`:"")+(r.order==="route"?". El número es el orden de la ruta corta (el rojo es el siguiente).":". El número es el del cliente.")+" Toque un cliente para ver sus datos.";
   if(givenMode){ const cnt=t=>items.filter(x=>(x.s.to||"Sin nombre").trim()===t).length;
     $("#mapSub").innerHTML=(gNames.length?gNames.map(t=>`<span class="gleg"><i style="background:${gCol(t)}"></i>${esc(t)}: <b>${cnt(t)}</b></span>`).join(""):"Todavía no ha pasado clientes hoy.")+(miss?` · ${miss} sin ubicar`:"")+`<br><small>El número es el del cliente. Toque uno para ver a quién se lo pasó.</small>`; }
   TM.planAt=TM.me?{lat:TM.me.lat,lng:TM.me.lng}:null;
@@ -3322,7 +3330,7 @@ let mapZ=1;
 function applyZoom(){ const sv=$("#mapBox svg"); if(sv) sv.style.width=(mapZ*100)+"%"; $("#zLbl").textContent=Math.round(mapZ*100)+"%"; }
 $("#zIn").onclick=()=>{ const b=$("#mapBox"), cx=(b.scrollLeft+b.clientWidth/2)/b.scrollWidth, cy=(b.scrollTop+b.clientHeight/2)/b.scrollHeight; mapZ=Math.min(4,mapZ+0.5); applyZoom(); b.scrollLeft=cx*b.scrollWidth-b.clientWidth/2; b.scrollTop=cy*b.scrollHeight-b.clientHeight/2; };
 $("#zOut").onclick=()=>{ mapZ=Math.max(1,mapZ-0.5); applyZoom(); };
-const BAK_X=["mrd_carta_nit","mrd_carta_own","mrd_carta_hechas","mrd_forms","mrd_batskip","mrd_fmapp"];
+const BAK_X=["mrd_carta_nit","mrd_carta_own","mrd_carta_hechas","mrd_forms","mrd_batskip","mrd_fmapp","mrd_jefe_dia"];
 function bakData(noTrk){
   // también: recorridos del GPS (últimas 3 semanas), puntos en la calle de cada cliente y el celular del jefe
   const trk={}; try{ if(trkKey&&trkMem) localStorage.setItem(trkKey,JSON.stringify(trkMem)); if(!noTrk) Object.keys(localStorage).filter(k=>k.startsWith("mrd_trk_")).forEach(k=>{ try{ trk[k.slice(8)]=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){} }); }catch(e){}
@@ -3330,6 +3338,24 @@ function bakData(noTrk){
 }
 /* ---------- 📋 todos los clientes de todos los días en un solo listado ---------- */
 const ALL_ORD=[1,2,3,4,5,0,7], ALL_COL=["#be185d","#1d4ed8","#0f766e","#7c3aed","#b45309","#475569","#0e7490"]; DIAS[7]="fuera de zona";
+/* 🌐 dónde tiene el jefe a cada cliente según el último rutero pegado: {at, q:{caja:[día, número]}, dias:[días que venían]} (día 7 = fuera de zona, null = sin día) */
+const JD_KEY="mrd_jefe_dia"; let jdC={t:"-",v:null,o:"-",w:null};
+function jefeDonde(){ let a=null; try{ a=localStorage.getItem(JD_KEY); }catch(e){} if(a){ if(a!==jdC.t){ jdC.t=a; try{ jdC.v=JSON.parse(a); }catch(e){ jdC.v=null; } } if(jdC.v&&jdC.v.q) return jdC.v; }
+  let o=null; try{ o=localStorage.getItem("mrd_jefe_visto"); }catch(e){} if(o!==jdC.o){ jdC.o=o; const q={}; Object.entries(updVisto()).forEach(([k,v])=>{ if(v&&v[2]!=null&&!v[4]) q[k]=[v[2],v[3]]; }); jdC.w={q,dias:[]}; } return jdC.w; }
+function jefeGuarda(R,q,parcial){ const J=(()=>{ try{ return JSON.parse(localStorage.getItem(JD_KEY)||"null"); }catch(e){ return null; } })(), dias=Object.keys(R.dias).map(Number), n=Object.assign({},q);
+  if(J&&J.q) Object.entries(J.q).forEach(([k,v])=>{ if(!n[k]&&(parcial||(v[0]!=null&&!dias.includes(v[0])))) n[k]=v; });   // de lo que no venía en lo pegado se conserva lo que se sabía
+  try{ localStorage.setItem(JD_KEY,JSON.stringify({at:Date.now(),q:n,dias:parcial?[]:dias})); }catch(e){} }
+function jefeUno(q){ const J=jefeDonde()||{q:{},dias:[]}; try{ localStorage.setItem(JD_KEY,JSON.stringify({at:Date.now(),q:Object.assign({},J.q,q),dias:J.dias||[]})); }catch(e){} }   // se pegó la lista de un solo día
+/* si el jefe no lo tiene en este día: {d:día del jefe o null, falta:true si no viene en su rutero}; si coincide o no se sabe: null */
+function jefeOff(s,d){ if(!s||!s.qr||d==null||d===0||d===6||(s.xdow!=null&&s.xdow!==7)) return null; const J=jefeDonde(), v=J&&J.q[String(s.qr)];
+  if(!v) return J&&J.dias.includes(d)?{d:null,falta:true}:null; return v[0]===d?null:{d:v[0]}; }
+const offCur=s=>cur&&String(cur).slice(0,10)>=todayKey()?jefeOff(s,dowOf(cur)):null;
+const offTxt=o=>o.falta?"No está en el rutero":o.d===7?"Fuera de zona":o.d==null?"Sin día":updDn(o.d);
+function offTag(s,o){ if(!o) return s.xdow!=null?`<span class="tag-xd">${s.xdow===7?"🌐":"📅"} ${DOW_FULL[s.xdow].toUpperCase()}</span>`:""; return `<span class="tag-xd">${o.falta?"🚫 NO ESTÁ EN EL RUTERO":o.d===7?"🌐 FUERA DE ZONA":o.d==null?"❓ JEFE: SIN DÍA":"📅 JEFE: "+updDn(o.d).toUpperCase()}</span>`; }
+let offVer=false;
+function offCopia(){ const r=routes[cur]; if(!r) return ""; const L=[...`*${esFzK(cur)?"Fuera de zona":updDn(dowOf(cur))}: clientes que en el rutero aparecen en otro lado*`.split("\n")], G={}; r.stops.forEach(s=>{ const o=offCur(s); if(o) (G[offTxt(o)]=G[offTxt(o)]||[]).push(s); });
+  Object.keys(G).sort((a,b)=>(b==="Fuera de zona")-(a==="Fuera de zona")).forEach(g=>{ L.push("",`*${g} (${G[g].length})*`); G[g].sort((a,b)=>(a.n||0)-(b.n||0)).forEach(s=>L.push(`#${s.n??""} ${s.name} – ${s.address||"Sin dirección"} (Caja ${s.qr})${s.status==="done"?" ✅ visitado"+(s.at?" "+hhmm(s.at):""):""}`)); }); return L.join("\n"); }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-off]"); if(!b) return; if(b.dataset.off==="ver"){ offVer=!offVer; render(); } else copy(offCopia()).then(ok=>toast(ok?"📋 Copiados: ya los puede pegar en WhatsApp":"No se pudo copiar")); });
 const jefeTs=()=>+(localStorage.getItem("mrd_jefe_ts")||0);   // cuándo pegó la última lista completa
 const tplDia=d=>Object.values(tpls).filter(x=>x.dow===d&&(x.stops||[]).length).sort((a,b)=>String(a.from||"")<String(b.from||"")?1:String(a.from||"")>String(b.from||"")?-1:(b.updated||0)-(a.updated||0))[0];
 const dowName=d=>DOW_FULL[d].charAt(0).toUpperCase()+DOW_FULL[d].slice(1);
@@ -3391,7 +3417,7 @@ function renderAll(){ setTimeout(()=>{ try{ allRecBtn(); }catch(e){} },0);
   const rows=allFiltered();
   if(!rows.length){ $("#allList").innerHTML=`<div class="empty"><p>${all.length?"No hay clientes con esa búsqueda.":""}</p></div>`; return; }
   const sinLoc=r=>{ const L=r.qr&&locOf(r); return !(L&&(L.lat!=null||L.url)); };
-  const row=r=>`<div class="allrow" data-k="${esc(r.key)}">${allSelOn?`<input type="checkbox"${allSel.has(fzK(r))?" checked":""}>`:""}<div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${!allSelOn&&allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="dia" style="flex:1 0 100%;background:#ecfeff;border-color:#0e7490;color:#0e7490">📅 Cambiar de día</button><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="hist">📜 Historial</button><button data-aa="carta" class="c">✉️ Carta${cartaOk(r)?" ✓":""}</button></div>`:""}`;
+  const row=r=>`<div class="allrow" data-k="${esc(r.key)}">${allSelOn?`<input type="checkbox"${allSel.has(fzK(r))?" checked":""}>`:""}<div class="allm"><b>${esc(r.name||"(sin nombre)")}</b><small>${esc(r.address||"Sin dirección")}</small>${r.qr?`<small>Caja ${esc(r.qr)}${sinLoc(r)?` · <span style="color:#b91c1c;font-weight:700">📍 sin ubicación</span>`:""}</small>`:""}${(o=>o?`<small style="color:${o.d===7?"#0e7490":"#c2410c"};font-weight:700">Rutero del jefe: ${offTxt(o).toLowerCase()}</small>`:"")(jefeOff(r,r.gd))}</div><div class="allc">${r.days.map(dayChip).join("")}</div><div class="allnav"><a href="${esc(gmapsUrl(r))}" target="_blank" rel="noopener" data-nav="maps">📍<small>Maps</small></a><a href="${esc(wazeUrl(r))}" target="_blank" rel="noopener" data-nav="waze">🚗<small>Waze</small></a></div></div>${!allSelOn&&allOpenK===r.key?`<div class="allacts" data-k="${esc(r.key)}"><button data-aa="dia" style="flex:1 0 100%;background:#ecfeff;border-color:#0e7490;color:#0e7490">📅 Cambiar de día</button><button data-aa="copy">📋 Copiar</button><button data-aa="rep" class="g">📸 Reporte</button><button data-aa="hist">📜 Historial</button><button data-aa="carta" class="c">✉️ Carta${cartaOk(r)?" ✓":""}</button></div>`:""}`;
   let h="";
   if(allSt.sort==="dia"){
     let last=null;
@@ -3551,7 +3577,7 @@ function updVisto(){ try{ const V=JSON.parse(localStorage.getItem("mrd_jefe_vist
 let updImp=null;
 const UD=[1,2,3,4,5,7], udN=d=>d===7?"FZ":updDn(d).slice(0,3);
 /* Compara la lista completa del jefe con lo que usted tiene registrado:
-   - lo suyo manda: día, nombre, dirección, número y caja quedan como usted los tiene; solo se actualizan baterías y apagada
+   - lo suyo manda: día, nombre, dirección y caja quedan como usted los tiene; se actualizan solos el número (siempre el del jefe), las baterías y apagada
    - lo que el jefe cambió sale para aprobar o no; lo que no se decide se vuelve a preguntar
    - nuevos y sin día: se muestran para ponerles día y corregirles la dirección */
 function updAll(text,igual){
@@ -3570,7 +3596,7 @@ function updAll(text,igual){
   [1,2,3,4,5,6,0].forEach(d=>{ const t=tplDia(d), quieta=(d===6||d===0)&&!perDay[d]; const L=t?t.stops:xdSource(d); L.forEach(s=>{ const q=String(s.qr||""); if(quieta&&!(q&&jefe.has(q))) return; if(!q){ (sinCaja[d]=sinCaja[d]||[]).push(s); return; } if(!mio.has(q)) mio.set(q,{d,s,fz:false}); }); });
   (fz.stops||[]).forEach(s=>{ const q=String(s.qr||""); if(q&&!mio.has(q)) mio.set(q,{d:s.fzd==null?null:(s.fzd===0?7:s.fzd),s,fz:true}); });
   const conCaja=s=>[...jefe.values()].some(j=>sameTxt(j.s.name,s.name)&&sameTxt(j.s.address,s.address)); const suDia=[]; Object.keys(sinCaja).forEach(d=>sinCaja[d]=sinCaja[d].filter(s=>{ const c=conCaja(s); if(c) suDia.push({d:+d,s}); return !c; }));   // la tenía sin caja y ahora la trae: sigue en su día
-  const fin=[], nue=[], sin=[], mov=[], cam=[], num=[], otr=[], ido=[], vacio=!mio.size; let nBat=0, nJefe=0;
+  const fin=[], nue=[], sin=[], mov=[], cam=[], otr=[], ido=[], vacio=!mio.size; let nBat=0, nJefe=0, nNum=0;
   // V guarda lo último del jefe que usted ya decidió [nombre, dirección, día, número]; null = todavía sin decidir, se vuelve a preguntar
   jefe.forEach(({s,B},q)=>{ const m=mio.get(q), v=V[q], raw=crudo[q], igualJ=v&&v[0]===raw[0]&&v[1]===raw[1];
     const otro=m&&!igualJ&&!sameTxt(m.s.name,s.name)&&otroSitio(m.s.name,m.s.address,s.name,s.address);
@@ -3585,24 +3611,24 @@ function updAll(text,igual){
     const pregunt=!(v&&v.length>2&&v[2]===B);
     if(jd!=null){ if(m.d===B) it.fz=false; else if(m.d==null){ sin.push({q,s:x,B,jd,d:null,it}); nJefe++; } else mov.push({it,a:m.d,b:B,si:pregunt?null:false,viejo:!pregunt}); }
     else if(B===7){ if(m.d==null&&s.sab){ it.d=7; it.fz=true; } else if(m.d==null) sin.push({q,s:x,B,d:null,it}); else if(!m.fz&&m.d!==7&&pregunt&&v&&v.length>2) mov.push({it,a:m.d,b:7,si:null}); }
-    if(s.n&&s.n!==x.n){ if(m.d==null) x.n=s.n; else if((m.d===B||(B===7&&it.fz))&&!(v&&v[3]===s.n)) num.push({it,a:x.n,b:s.n,si:null}); } });
+    if(s.n&&s.n!==x.n){ x.n=s.n; nNum++; } });   // el número siempre es el del jefe, esté en el día que esté
   mio.forEach((m,q)=>{ if(jefe.has(q)) return; if(!m.fz&&!perDay[m.d]){ fin.push({q,x:pickInfo(m.s),B:null,d:m.d,fz:false,orig:m.s}); return; }
     if(m.fz&&(!perDay[7]||(m.s.sab&&!R.sab))){ fin.push({q,x:fzCopia(m.s),B:null,d:m.d,fz:true,orig:m.s}); return; }
     if(V[q]&&V[q][4]){ fin.push({q,x:m.fz?fzCopia(m.s):pickInfo(m.s),B:null,d:m.d,fz:m.fz,orig:m.s}); return; }   // usted ya dijo que lo deja aunque el jefe no lo mande
     ido.push({q,m,si:null}); });
   // el mismo cliente (nombre y dirección iguales) con otra caja: no es nuevo ni se fue
   const cajas=[]; nue.slice().forEach(n=>{ const o=ido.find(x=>sameTxt(x.m.s.name,n.s.name)&&x.m.s.address&&sameTxt(x.m.s.address,n.s.address)); if(!o) return;
-    nue.splice(nue.indexOf(n),1); ido.splice(ido.indexOf(o),1); const x=o.m.fz?fzCopia(o.m.s):pickInfo(o.m.s); x.qr=x.id=n.q; if(n.s.bat!=null) x.bat=n.s.bat; x.power=n.s.power||"";
+    nue.splice(nue.indexOf(n),1); ido.splice(ido.indexOf(o),1); const x=o.m.fz?fzCopia(o.m.s):pickInfo(o.m.s); x.qr=x.id=n.q; if(n.s.bat!=null) x.bat=n.s.bat; x.power=n.s.power||""; if(n.s.n) x.n=n.s.n;
     const propio=o.m.d!=null, d=propio?o.m.d:(n.B===7?(n.s.sab?7:null):n.B), it={q:n.q,x,B:n.B,d,fz:propio?o.m.fz:d==null,orig:o.m.s,jn:n.s.n}; fin.push(it); cajas.push({viejo:o.q,nuevo:n.q,x,it,si:null}); if(propio&&n.B!=null&&n.B!==7&&n.B!==d&&!(V[o.q]&&V[o.q][2]===n.B)) mov.push({it,a:d,b:n.B,si:null}); if(d==null) sin.push({q:n.q,s:x,B:n.B,d:null,it}); });
   // si los que faltan son justo los del final de la última sección, lo más seguro es que el texto llegó cortado
   const cola=[]; if(R.ult!=null&&perDay[R.ult]&&perDay[R.ult].length){ const mx=Math.max(...perDay[R.ult].map(s=>s.n||0)); ido.forEach(x=>{ if((x.m.d===R.ult||(R.ult===7&&x.m.fz))&&(x.m.s.n||0)>mx) cola.push(x); }); if(cola.length<3) cola.length=0; }
   const ref=x=>{ try{ const z=zonaDe(x.s); return z>=1&&z<=5?z:null; }catch(e){ return null; } }; [...nue,...sin].forEach(x=>{ if(x.d==null) x.sug=x.jd!=null?x.jd:ref(x); });
   const notas=Object.keys(fixed.notes).filter(q=>{ const j=jefe.get(q), f=fin.find(i=>i.q===q), o=fixed.nown&&fixed.nown[q]; return j&&f&&/retir/i.test(deacc(fixed.notes[q]))&&notaOf(f.x)&&!(o&&o.at&&Date.now()-o.at<3*86400000); });
   const muchos=ido.length>Math.max(8,mio.size*0.1);   // si faltan demasiados, puede que no se haya pegado completa
-  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,num,otr,ido,notas,ahora,sinCaja,nJefe,vacio,V};
-  jefe.forEach(({s},q)=>{ ahora[q][3]=s.n||null; });
-  const nAp=otr.length+cajas.length+mov.filter(x=>!x.viejo).length+cam.length+num.length+ido.length;
-  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas.<br>${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
+  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,otr,ido,notas,ahora,sinCaja,nJefe,vacio,V};
+  jefe.forEach(({s},q)=>{ ahora[q][3]=s.n||null; }); updImp.jd={}; jefe.forEach(({s,B},q)=>{ updImp.jd[q]=[B,s.n||null]; });
+  const nAp=otr.length+cajas.length+mov.filter(x=>!x.viejo).length+cam.length+ido.length;
+  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas${nNum?` · 🔢 ${nNum} con el número del jefe actualizado`:""}.<br>${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
   updPinta(); closeAll(); open("#vUpd");
 }
 const fzCopia=s=>{ const x=pickInfo(s); ["fzd","nm0","ad0","sab"].forEach(f=>{ if(s[f]!=null) x[f]=s[f]; }); return x; };
@@ -3625,7 +3651,6 @@ function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg
   bloque("📍 El jefe cambió la dirección o el nombre","cam","Primero lo suyo, después lo del jefe.",x=>`#${x.it.x.n||""} · Caja ${esc(x.it.q)}<br>${x.dn?`${esc(x.it.x.name)} → <b>${esc(x.s.name)}</b>`:`<b>${esc(x.it.x.name)}</b>`}${x.da?`<br>${esc(x.it.x.address||"(sin dirección)")} → <b>${esc(x.s.address)}</b>`:""}`,()=>"Dejar lo mío",()=>"Aprobar cambio",true);
   bloque("🔁 El jefe pasó la caja a otro cliente","otr","Si aprueba, sale el cliente suyo y entra el nuevo, sin la ubicación anterior.",x=>`Caja ${esc(x.q)}<br>${esc(x.antes)} → <b>${esc(x.s.name)}</b><br><small>${esc(x.s.address||"")}${x.d!=null?" · quedaría en "+updDn(x.d):" · quedaría sin día"}</small>`,()=>"Dejar el mío",()=>"Poner el nuevo",true);
   bloque("🔲 El jefe les cambió la caja","cajas","Es el mismo cliente: conserva su día, su nota y su ubicación.",c=>`<b>${esc(c.x.name)}</b><br><small>${esc(c.x.address||"")}</small><br>Caja ${esc(c.viejo)} → <b>${esc(c.nuevo)}</b>`,()=>"Dejar la mía",()=>"Aprobar caja",true);
-  bloque("🔢 El jefe les cambió el número","num","Si le pasa clientes al compañero por número, conviene tener el del jefe.",x=>`${quien(x.it.x,x.it.q)}`,x=>`Dejar #${x.a??"–"}`,x=>`Poner #${x.b}`,U.num.length<=8);
   bloque("❌ El jefe ya no los manda","ido",`${U.cola?`✂️ <b>${U.cola} son justo los últimos de ${updDn(U.R.ult)}:</b> parece que la lista llegó cortada. `:""}${U.muchos?"⚠️ <b>Son muchos.</b> Revise que haya pegado el rutero completo. ":""}Siguen en su ruta, a menos que los quite.`,x=>`<b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · ${quien(x.m.s,x.q)}`,()=>"Dejarlo",()=>"Quitarlo",U.ido.length<=12);
   bloque("👀 Los tiene en un día distinto al del jefe","mov","Ya habían salido antes y se quedaron en el día suyo. Aquí puede cambiar alguno.",x=>quien(x.it.x,x.it.q),x=>`Dejar en ${updDn(x.a)}`,x=>`Pasar a ${updDn(x.b)}`,false,viejo);
   if(U.prob.length) H.push(abre("⚠️ Con problemas en la lista del jefe",U.prob.length,U.prob.map(x=>`<div class="updnew"><span><b>${x.s.n?"#"+x.s.n+" ":""}${esc(x.s.name)}</b>${x.d==null?"":" · "+updDn(x.d)}<br><small>${esc(x.s.address||"Sin dirección")}</small><br>${esc(x.t)}</span></div>`).join(""),true));
@@ -3645,16 +3670,15 @@ const updLimpiaDir=t=>{ t=String(t||"").replace(/\s+/g," ").trim(); return t?spl
 let updFoto=null;
 $("#updGo").onclick=()=>{
   if(!updImp) return; const U=updImp, hoyK=todayKey();
-  updFoto=JSON.stringify({r:Object.fromEntries(Object.entries(routes).filter(([k])=>k>=hoyK)),t:tpls,fz,fixed,v:updVisto(),ts:jefeTs()});
+  updFoto=JSON.stringify({r:Object.fromEntries(Object.entries(routes).filter(([k])=>k>=hoyK)),t:tpls,fz,fixed,v:updVisto(),ts:jefeTs(),jd:localStorage.getItem(JD_KEY)});
   const nLoc={quita:0,vuelve:0,fuera:0}; const dia={}, F=[]; const mete=(d,x)=>(dia[d]=dia[d]||[]).push(x);
   // lo que no decidió queda como lo tenía y se vuelve a preguntar
   const antesV=(q,i)=>{ const v=U.V[q]; return v&&v[i]!=null?v[i]:null; };
   U.cam.forEach(c=>{ if(c.si!=null) return; const a=U.ahora[c.it.q]; if(!a) return; if(c.dn) a[0]=antesV(c.it.q,0); if(c.da) a[1]=antesV(c.it.q,1); });
-  U.mov.forEach(m=>{ if(m.si==null&&U.ahora[m.it.q]) U.ahora[m.it.q][2]=antesV(m.it.q,2); }); U.num.forEach(m=>{ if(m.si==null&&U.ahora[m.it.q]) U.ahora[m.it.q][3]=antesV(m.it.q,3); });
+  U.mov.forEach(m=>{ if(m.si==null&&U.ahora[m.it.q]) U.ahora[m.it.q][2]=antesV(m.it.q,2); });
   U.otr.forEach(o=>{ if(o.si==null){ if(U.V[o.q]) U.ahora[o.q]=U.V[o.q]; else delete U.ahora[o.q]; } else if(o.si){ U.fin.splice(U.fin.indexOf(o.it),1); U.nue.push(o); } });
   U.ido.forEach(x=>{ if(x.si===false) U.ahora[x.q]=[x.m.s.name,x.m.s.address,antesV(x.q,2),antesV(x.q,3),1]; });
   U.cajas=U.cajas.filter(c=>{ if(c.si) return true; c.x.qr=c.x.id=c.viejo; delete U.ahora[c.nuevo]; return false; });
-  U.num.forEach(m=>{ if(m.si) m.it.x.n=m.b; });
   U.cam.forEach(c=>{ if(!c.si) return; const x=c.it.x; if(c.dn) x.name=c.s.name; if(c.da){ delete x.addrOk; x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; } delete x.nm0; delete x.ad0; });
   U.mov.forEach(m=>{ if(m.si){ m.it.d=m.b; m.it.fz=m.b===7; if(m.it.jn) m.it.x.n=m.it.jn; delete m.it.x.mv; } });
   const corrige=[];
@@ -3691,6 +3715,7 @@ $("#updGo").onclick=()=>{
     Object.keys(fixed.locs||{}).forEach(q=>{ if(!hay.has(q)&&locGuarda(q)) nLoc.fuera++; }); persist(FIX); U.nLoc=nLoc; }
   locAlDia(todos); roadSoltar(todos);
   try{ localStorage.setItem("mrd_jefe_visto",JSON.stringify(Object.assign(updVisto(),U.ahora))); localStorage.setItem("mrd_jefe_ts",String(Date.now())); }catch(e){}
+  jefeGuarda(U.R,U.jd,!!U.cola||U.R.cortada);
   fzSave(); if(!routes[hoyK]) ensureToday(); if(!cur&&routes[hoyK]) cur=hoyK; try{ fzSync(); }catch(e){} saveLocal();
   batC=null; xdZC=null; ordCache={k:null,v:null}; updImp=null; openMore.clear(); render(); updListo(U,dia,F);
 };
@@ -3703,7 +3728,7 @@ function updListo(U,dia,F){ const c=d=>(dia[d]||[]).length+F.filter(x=>x.fzd!=nu
 $("#uoSin").onclick=()=>openFz(); $("#uoRev").onclick=()=>openRev();
 $("#uoUndo").onclick=()=>{ if(!updFoto) return; const o=JSON.parse(updFoto), hoyK=todayKey(); updFoto=null;
   Object.keys(routes).forEach(k=>{ if(k>=hoyK) delete routes[k]; }); Object.assign(routes,o.r); Object.keys(tpls).forEach(k=>delete tpls[k]); Object.assign(tpls,o.t); fz=o.fz; Object.keys(fixed).forEach(k=>delete fixed[k]); Object.assign(fixed,o.fixed);
-  try{ localStorage.setItem("mrd_jefe_visto",JSON.stringify(o.v)); if(o.ts) localStorage.setItem("mrd_jefe_ts",String(o.ts)); else localStorage.removeItem("mrd_jefe_ts"); }catch(e){}
+  try{ localStorage.setItem("mrd_jefe_visto",JSON.stringify(o.v)); if(o.jd) localStorage.setItem(JD_KEY,o.jd); else localStorage.removeItem(JD_KEY); if(o.ts) localStorage.setItem("mrd_jefe_ts",String(o.ts)); else localStorage.removeItem("mrd_jefe_ts"); }catch(e){}
   fzSave(); persist(FIX); saveLocal(); if(!routes[cur]) cur=routes[hoyK]?hoyK:null; batC=null; xdZC=null; ordCache={k:null,v:null}; closeAll(); render(); toast("↩️ Quedó como estaba antes"); };
 $("#impUpd").addEventListener("change",()=>{ const on=$("#impUpd").checked; if(on) $("#impFz").checked=false; $("#impDate").style.display=on?"none":""; $("#impDateL").style.display=on?"none":""; updPrev(); });
 $("#impFz").addEventListener("change",()=>{ if($("#impFz").checked) $("#impUpd").checked=false; });
@@ -4532,7 +4557,7 @@ function alignNext(smooth){
 let decirOn=(()=>{ try{ return localStorage.getItem("mrd_decir")!=="0"; }catch(e){ return true; } })();
 function decirMarca(s,a){
   if(!decirOn||!("speechSynthesis" in window)) return;
-  const txt="Cliente "+s.n+(s.xdow!=null?" del "+DOW_FULL[s.xdow]:"")+", "+(a==="done"?"visitado":"con novedad");
+  const of=offCur(s), txt="Cliente "+s.n+(of&&of.d!=null?(of.d===7?" de fuera de zona":" del "+DOW_FULL[of.d]):s.xdow===7?" de fuera de zona":s.xdow!=null?" del "+DOW_FULL[s.xdow]:"")+", "+(a==="done"?"visitado":"con novedad");
   try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(txt); const vs=speechSynthesis.getVoices(); const v=vs.find(v=>/es[-_]CO/i.test(v.lang))||vs.find(v=>/es[-_](US|MX|419)/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang));
     u.lang=v?v.lang:"es-CO"; if(v) u.voice=v; u.rate=0.95; u.volume=1; speechSynthesis.speak(u); }catch(e){}
 }
@@ -4761,12 +4786,12 @@ function fzImport(p){
   if(d.added.length) H.push(`<div class="chg"><b>🆕 Nuevos (${d.added.length})</b>`+d.added.map((s,k)=>`<label class="chk"><input type="checkbox" data-fa="${k}" checked><span>#${s.n} ${esc(s.name)} – ${esc(s.address||"")}${fzRecuerda(s)>0?` · <b>ya lo tenía en ${DOW_FULL[fzRecuerda(s)]}</b>`:""}</span></label>`).join("")+`</div>`);
   if(d.removed.length) H.push(`<div class="chg"><b>❌ Ya no vienen (${d.removed.length})</b> — marcados se borran, también de la ruta de su día`+d.removed.map((o,k)=>`<label class="chk"><input type="checkbox" data-fr="${k}"><span>#${o.n} ${esc(o.name)} – ${esc(o.address||"")}${o.fzd>0?` · <b>${DOW_FULL[o.fzd]}</b>`:""}</span></label>`).join("")+`</div>`);
   const ch=fzImp.ch=[...d.renamed.map(x=>({s:x.s,f:"name",h:`#${x.s.n}: ${esc(x.old)} → <b>${esc(x.s.name)}</b>`})),...d.addr.map(x=>({s:x.s,f:"address",h:`#${x.s.n} ${esc(x.s.name)}: ${esc(x.old||"-")} → <b>${esc(x.s.address)}</b>`})),...d.renum.map(x=>({s:x.s,f:"n",h:`${esc(x.s.name)}: #${x.old} → <b>#${x.s.n}</b>`}))];
-  if(ch.length) H.push(`<div class="chg"><b>✏️ Cambiados (${ch.length})</b> — marque los que aprueba; los demás quedan como los tiene`+ch.map((c,k)=>`<label class="chk"><input type="checkbox" data-fc="${k}"><span>${c.h}</span></label>`).join("")+`</div>`);
+  if(ch.length) H.push(`<div class="chg"><b>✏️ Cambiados (${ch.length})</b> — marque los que aprueba; los demás quedan como los tiene`+ch.map((c,k)=>`<label class="chk"><input type="checkbox" data-fc="${k}"${c.f==="n"?" checked":""}><span>${c.h}</span></label>`).join("")+`</div>`);
   if(!H.length) H.push(`<div class="chg">✓ Sin cambios: la lista de fuera de zona está igual.</div>`);
   $("#fzrBody").innerHTML=H.join(""); closeAll(); open("#vFzRev");
 }
 $("#fzrGo").onclick=()=>{
-  if(!fzImp) return; const {p,m,d}=fzImp;
+  if(!fzImp) return; const {p,m,d}=fzImp; { const q={}; p.stops.forEach(s=>{ if(s.qr) q[String(s.qr)]=[7,s.n||null]; }); jefeUno(q); }
   const noAdd=new Set(d.added.filter((s,k)=>!$(`[data-fa="${k}"]`).checked));
   const keep=d.removed.filter((o,k)=>!$(`[data-fr="${k}"]`).checked);
   const out=[], dejar=new Map(); (fzImp.ch||[]).forEach((c,k)=>{ if(!$(`[data-fc="${k}"]`).checked) dejar.set(c.s,(dejar.get(c.s)||[]).concat(c.f)); });
