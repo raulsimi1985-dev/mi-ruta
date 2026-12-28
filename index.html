@@ -460,7 +460,7 @@ header{position:relative;background:linear-gradient(135deg,#0b6b4c,#0f8a63 60%,#
 details.chg>summary{cursor:pointer;padding:2px 0}.updad{display:flex;gap:6px}.updad input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px;border:1px solid var(--line);border-radius:10px}.updad a{display:flex;align-items:center;justify-content:center;width:44px;border:1px solid #93c5fd;background:#eff6ff;border-radius:10px;text-decoration:none;font-size:18px}.updn{background:#dcfce7;color:#166534;border-radius:6px;padding:1px 6px;font-weight:800}.upda{color:#9a3412;font-weight:700}
 .updr{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid var(--line);font-size:16px}.updr.tot{font-size:18px;font-weight:800;border:0}
 .revtabs{display:flex;gap:6px;margin:8px 0}.revtabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 4px;font:inherit;font-size:12.5px;font-weight:800;color:#475569}.revtabs button b{display:block;font-size:20px;color:#111827}.revtabs button.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.revtabs button.on b{color:#fff}
-.revd{font-weight:800;margin:14px 0 4px;color:#0e7490}.revr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;background:#fff}.revr small{display:block;color:var(--muted);font-size:13px}.revr .why{color:#9a3412;font-size:13px;font-weight:700;margin-top:3px}
+.revr .revb{flex-wrap:wrap}.revd{font-weight:800;margin:14px 0 4px;color:#0e7490}.revr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:6px 0;background:#fff}.revr small{display:block;color:var(--muted);font-size:13px}.revr .why{color:#9a3412;font-size:13px;font-weight:700;margin-top:3px}
 .revb{display:flex;gap:6px;margin-top:8px}.revb>*{flex:1;border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 4px;font:inherit;font-size:13px;font-weight:800;text-align:center;text-decoration:none;color:#1d4ed8;white-space:nowrap}.revb .p{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
 #pkMap{position:relative;height:52vh;border-radius:14px;overflow:hidden;background:#e5e7eb;touch-action:none}#pkIn{position:absolute;inset:0}#pkPin{position:absolute;left:50%;top:50%;font-size:38px;line-height:38px;transform:translate(-50%,-94%);pointer-events:none}
 .pkz{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.pkz button{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:20px;font-weight:800;color:#111827}
@@ -1160,7 +1160,7 @@ function fixAddr(a){
   W(/([\s,])(?:carrera|carerra|carrrera|karrera|cra|cr|crr|kra|kr|krr|cr\.|k)\.?(?=\s*\d)/ig,"$1Carrera ");
   W(/([\s,])(?:calle|cale|clle|cll|cl)\.?(?=\s*\d)/ig,"$1Calle ");
   W(/([\s,])(?:diagonal|diag|dg)\.?(?=\s*\d)/ig,"$1Diagonal ");
-  W(/([\s,])(?:transversal|transv|trans|tv|tr)\.?(?=\s*\d)/ig,"$1Transversal ");
+  W(/([\s,])(?:transversal|transv|trans|trvs|trv|tv|tr)\.?(?=\s*\d)/ig,"$1Transversal ");
   W(/\s*(?:n[°ºo]\.?|num\.?|número|numero)\s*(?=\d)/ig," # ");
   W(/\s*#\s*/g," # ");
   W(/(\d)\s*-\s*(\d)/g,"$1-$2");
@@ -1172,8 +1172,18 @@ function fixAddr(a){
   W(/^(\s*(?:Avenida )?(?:Carrera|Calle|Diagonal|Transversal) \d+[A-H]?(?: Bis)?(?: [A-H])?(?: Sur| Este)?)\s*,\s*(\d+[A-H]?-\d+)/,"$1 # $2");
   W(/Avenida ([a-zñáéíóú])/g,(m,c)=>"Avenida "+c.toUpperCase());
   W(/\blocal\b/ig,"Local");
-  return x.replace(/\s+/g," ").replace(/\s+,/g,",").trim();
+  return placaFix(x.replace(/\s+/g," ").replace(/\s+,/g,",").trim());
 }
+/* completa el # y el guion cuando la dirección trae todo pero sin signos: "Carrera 8 159 34" → "Carrera 8 # 159-34" */
+const VIA_S="(?:(?:Avenida )?(?:Carrera|Calle|Diagonal|Transversal) \\d+ ?[A-Z]?(?: Bis)?(?: [A-H])?(?: Sur| Este)?|Autonorte)";
+const PLACA_1=new RegExp("^("+VIA_S+") (?:# )?(\\d+ ?[A-H]?(?: Bis)?)(?: ?- ?| )(\\d{1,3})(?=$|[ ,/])(?! ?(?:piso|er|do)\\b(?! ?\\d))","i"), PLACA_2=new RegExp("^("+VIA_S+") (?:# )?(\\d+)([a-h])(\\d{1,3})\\b","i"), PLACA_3=new RegExp("^(\\d+[A-H]?-\\d+),? ("+VIA_S+")$","i");
+function placaFix(a){ return a.replace(PLACA_3,"$2 # $1").replace(PLACA_2,(m,v,n,l,p)=>`${v} # ${n}${l.toUpperCase()}-${p}`).replace(PLACA_1,"$1 # $2-$3"); }
+/* ✂️ ¿le falta una parte? Una dirección completa trae la vía, el cruce y la placa: Calle 80 # 10-20 */
+function dirFalta(a){ const x=fixAddr(a||""), d=deacc(x.toLowerCase()); if(!d) return "";
+  const via=/\b(calle|carrera|diagonal|transversal|avenida|av|autonorte|autopista|circular|km|kilometro|vereda)\b/.test(d);
+  if(/\d+\s*[a-z]?(\s*bis)?(\s*[a-z])?(\s*(sur|este))?\s*-\s*\d+/.test(d)) return via?"":"Incompleta: falta decir si es calle o carrera";
+  if(/#\s*\d+/.test(d)) return "Incompleta: le falta la placa, el número que va después del guion";
+  return via&&/\d/.test(d)?`Incompleta: solo dice «${x}», le falta el # y la placa`:"Incompleta: no trae calle, carrera ni placa"; }
 function prettyAddr(parts){
   let a=parts.join(" # ");
   a=a.replace(/\bcll\b\.?/ig,"Calle").replace(/\bcl\b\.?/ig,"Calle").replace(/\bcra\b\.?/ig,"Carrera").replace(/\bkr\b\.?/ig,"Carrera")
@@ -1184,7 +1194,7 @@ function prettyAddr(parts){
   a=a.replace(/^Av\. ([a-z])/,(m,c)=>"Av. "+c.toUpperCase()).replace(/^autonorte\b/i,"Autonorte");
   return fixAddr(a);
 }
-const SUR_RE=/\b(sur|tunjuelito|tunal|kennedy|bosa|usme|ciudad bolivar|rafael uribe|san cristobal|venecia|isla del sol|meissen|madelena|candelaria la nueva|marruecos|olaya|quiroga|santa lucia|san vicente sur|patio bonito|timiza|carvajal|americas|tintal|abraham lincoln)\b/;
+const SUR_RE=/\b(sur|tunjuelito|tunal|kennedy|bosa|usme|ciudad bolivar|rafael uribe|san cristobal(?! norte)|venecia|isla del sol|meissen|madelena|candelaria la nueva|marruecos|olaya|quiroga|santa lucia|san vicente sur|patio bonito|timiza|carvajal|americas|tintal|abraham lincoln)\b/;
 function grid(addr,extra){
   const g=grid0(addr); if(!addr) return g;
   // en Bogotá las calles "sur" van al sur de la Calle 1 y las carreras "este" al oriente de la Carrera 1
@@ -1199,7 +1209,7 @@ function grid0(addr){
     .replace(/^ak\b\.?\s*/,"carrera ").replace(/^ac\b\.?\s*/,"calle ")
     .replace(/^(?:av|avda|avenida)\.?\s+(?=(?:calle|carrera|cra|kra|cll|cl|kr|diagonal|transversal|dg|tv)\b)/,"")
     .replace(/^(?:cra|kra|kr)\b\.?\s*/,"carrera ").replace(/^(?:cll|cl)\b\.?\s*/,"calle ").replace(/^dg\b\.?\s*/,"diagonal ").replace(/^tv\b\.?\s*/,"transversal ");
-  let m=s.match(/^(calle|diagonal|carrera|transversal)\s+(\d+)\s*[a-z]?\b[^#\d]*#?\s*(\d+)/);
+  let m=s.match(/^(calle|diagonal|carrera|transversal)\s+(\d+)\s*(?:[a-z]?\s*bis\s*[a-z]?|[a-z]?)\b[^#\d]*#?\s*(\d+)/);
   if(m){const a=+m[2],b=+m[3];return /calle|diagonal/.test(m[1])?{c:a,k:b}:{k:a,c:b};}
   // avenidas con nombre: el número después del # es la calle o carrera que la cruza
   const NAMED=[[/^av(?:enida|da)?\.?\s*(?:chile)\b/,"c",72],[/^av(?:enida|da)?\.?\s*pepe\s*sierra\b/,"c",116],[/^av(?:enida|da)?\.?\s*(?:el\s*)?dorado\b/,"c",26],
@@ -1814,7 +1824,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v28dic-a";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v28dic-b";
 }
 
 /* ---------- dup detection ---------- */
@@ -2537,7 +2547,7 @@ const esFzK=k=>/-fz$/.test(String(k||"")), esHoyK=k=>String(k||"").slice(0,10)==
 function dowOf(k){ if(esFzK(k)) return 7; const [y,m,d]=k.split("-").map(Number); return new Date(y,m-1,d).getDay(); }
 function slug(t){ return deacc(t.toLowerCase()).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"ruta"; }
 function tplKeyFor(zone,date){ return "tpl_"+(zone?slug(zone):"dia-"+dowOf(date)); }
-const INFO=["n","name","address","hood","c","k","opens","bat","power","tasks","qr","addrOk","mv"];
+const INFO=["n","name","address","hood","c","k","opens","bat","power","tasks","qr","addrOk","mv","dirOk"];
 const pickInfo=s=>{ const o={}; INFO.forEach(f=>o[f]=s[f]); o.id=s.qr||s.id; o.tasks=(s.tasks||[]).slice(); return o; };
 const freshStop=s=>Object.assign(pickInfo(s),{id:s.qr||("s"+Math.random().toString(36).slice(2,9)),status:"pend",at:null,note:""});
 function tplLabel(t){ return (t.zone||("Ruta de los "+DOW_FULL[t.dow])); }
@@ -3649,7 +3659,7 @@ function updAll(text,igual){
   const conCaja=s=>[...jefe.values()].some(j=>sameTxt(j.s.name,s.name)&&sameTxt(j.s.address,s.address)); const suDia=[]; Object.keys(sinCaja).forEach(d=>sinCaja[d]=sinCaja[d].filter(s=>{ const c=conCaja(s); if(c) suDia.push({d:+d,s}); return !c; }));   // la tenía sin caja y ahora la trae: sigue en su día
   const fin=[], nue=[], sin=[], mov=[], cam=[], otr=[], ido=[], vacio=!mio.size; let nBat=0, nJefe=0, nNum=0;
   // V guarda lo último del jefe que usted ya decidió [nombre, dirección, día, número]; null = todavía sin decidir, se vuelve a preguntar
-  jefe.forEach(({s,B},q)=>{ const m=mio.get(q), v=V[q], raw=crudo[q], igualJ=v&&v[0]===raw[0]&&v[1]===raw[1];
+  jefe.forEach(({s,B},q)=>{ const m=mio.get(q), v=V[q], raw=crudo[q], igualJ=v&&v[0]===raw[0]&&(v[1]===raw[1]||(v[1]!=null&&sameTxt(v[1],raw[1])));
     const otro=m&&!igualJ&&!sameTxt(m.s.name,s.name)&&otroSitio(m.s.name,m.s.address,s.name,s.address);
     const jd=B!=null&&B!==7?B:null;
     if(!m){ const p=suDia.find(z=>sameTxt(z.s.name,s.name)&&sameTxt(z.s.address,s.address)); nue.push({q,s,B,jd,d:p?p.d:(B===7?(s.sab?7:null):(vacio?B:null))}); return; }
@@ -3657,7 +3667,7 @@ function updAll(text,igual){
     if(B===7&&s.sab) x.sab=1; else delete x.sab;
     const it={q,x,B,d:m.d,fz:m.fz,orig:m.s,jn:s.n}; fin.push(it);
     if(otro){ otr.push({q,s,B,jd,d:jd!=null?jd:(s.sab?7:null),antes:m.s.name,it,si:null}); return; }
-    const dn=!sameTxt(s.name,x.name)&&(!v||v[0]!==raw[0]), da=!sameTxt(s.address,x.address)&&(v&&v[1]!=null?v[1]!==raw[1]:(s.c!==x.c||s.k!==x.k));
+    const dn=!sameTxt(s.name,x.name)&&(!v||v[0]!==raw[0]), da=!sameTxt(s.address,x.address)&&(v&&v[1]!=null?!sameTxt(v[1],raw[1]):(s.c!==x.c||s.k!==x.k));
     if(dn||(da&&s.address)) cam.push({it,s,dn,da:da&&!!s.address,si:null});
     const pregunt=!(v&&v.length>2&&v[2]===B);
     if(jd!=null){ if(m.d===B) it.fz=false; else if(m.d==null){ sin.push({q,s:x,B,jd,d:null,it}); nJefe++; } else mov.push({it,a:m.d,b:B,si:pregunt?null:false,viejo:!pregunt}); }
@@ -3681,7 +3691,7 @@ function updAll(text,igual){
   $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas${nNum?` · 🔢 ${nNum} con el número del jefe actualizado`:""}.<br>${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
   updPinta(); closeAll(); open("#vUpd");
 }
-const fzCopia=s=>{ const x=pickInfo(s); ["fzd","nm0","ad0","sab"].forEach(f=>{ if(s[f]!=null) x[f]=s[f]; }); return x; };
+const fzCopia=s=>{ const x=pickInfo(s); ["fzd","nm0","ad0","sab","dirOk"].forEach(f=>{ if(s[f]!=null) x[f]=s[f]; }); return x; };
 function updFila(x,g,k){ const sb=x.B===6||x.B===0?[x.B]:[];
   return `<div class="updnew"><span><b>#${x.s.n||""} ${esc(x.s.name)}</b> · Caja ${esc(x.q)}${g==="nue"&&(x.B==null||x.B===7)?` <small class="updn">NUEVO</small>`:""}${x.antes?`<br><small class="upda">🔁 Esa caja antes estaba en ${esc(x.antes)}</small>`:""}${g==="nue"?`<br><small>En la app del jefe: ${x.B==null?"sin día":updDn(x.B)}</small>`:""}</span>
     <div class="updad"><input data-uad="${g}|${k}" value="${esc(x.ad!=null?x.ad:x.s.address||"")}" placeholder="Dirección" autocomplete="off"><a data-umap target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${mapsQ({name:x.s.name,address:x.ad!=null?x.ad:x.s.address})}">🗺️</a></div>
@@ -4532,13 +4542,15 @@ function addrIssues(r){
   const hasSur=withPos.some(x=>x.p.c<0);
   const out=[];
   st.forEach(x=>{
-    const s=x.s; if(s.addrOk||s.status==="given") return;
-    const why=[]; let sur=false;
+    const s=x.s; if(s.status==="given") return;
+    // la incompleta sale siempre, aunque ya tenga GPS guardado, hasta que la corrija o diga que está bien
+    const why=[], inc=s.dirOk!==(s.address||"-")&&(s.address?dirFalta(s.address):"No tiene dirección"); let sur=false;
+    if(inc) why.push(inc+(locOf(s)&&s.address?". Ya tiene GPS guardado: solo falta completar la dirección":""));
+    if(s.addrOk){ if(inc) out.push({i:x.i,s,why,sur,inc:true}); return; }
     if(!s.name||isAddr(s.name)) why.push("Le falta el nombre o tiene la dirección en el nombre");
-    if(!s.address) why.push("No tiene dirección");
-    else if(x.p.c==null) why.push("No entiendo la dirección");
+    if(!s.address){} else if(x.p.c==null){ if(!inc) why.push("No entiendo la dirección"); }
     else {
-      if(s.k==null && !locOf(s)) why.push("Le falta la carrera (solo trae un número)");
+      if(s.k==null && !locOf(s) && !inc) why.push("No la puedo ubicar bien: revise que esté bien escrita");
       if(withPos.length>=5){
         const d=nn[withPos.indexOf(x)];
         if(d>Math.max(3000,med*5)){
@@ -4548,7 +4560,7 @@ function addrIssues(r){
         }
       }
     }
-    if(why.length) out.push({i:x.i, s, why, sur});
+    if(why.length) out.push({i:x.i, s, why, sur, inc:!!inc});
   });
   KMED=prevK;
   return out;
@@ -4575,24 +4587,25 @@ function dirLL(s,P){ if(s.c==null||s.k==null) return null; const N=P.filter(p=>p
   const md=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]; return {lat:md(N.map(({p})=>p.lat+0.00098*(s.c-p.c))), lng:md(N.map(({p})=>p.lng+0.0003*(s.c-p.c)-0.0012*(s.k-p.k)))}; }
 function revPts(A){ return A.filter(x=>x.c!=null&&x.k!=null).map(x=>{ const L=locOf(x); return L&&L.lat!=null?{q:String(x.qr),c:x.c,k:x.k,lat:L.lat,lng:L.lng}:null; }).filter(Boolean); }
 function revDatos(){ const A=allData(), P=revPts(A), ok=new Set(), gps=[], dir=[], raro=[];
-  const mira=x=>{ if(x.addrOk) ok.add(cliKey(x)); }; Object.values(tpls).forEach(t=>(t.stops||[]).forEach(mira)); (fz.stops||[]).forEach(mira);
-  const g0=GEO; let ai=[]; GEO=null; try{ ai=addrIssues({stops:A.map(x=>Object.assign({},x,{addrOk:ok.has(x.key)}))}); }catch(e){} finally{ GEO=g0; }
-  ai.forEach(x=>dir.push({it:A[x.i],why:x.why.join(". ")}));
+  const dOk=new Map(), mira=x=>{ if(x.addrOk) ok.add(cliKey(x)); if(x.dirOk) dOk.set(cliKey(x),x.dirOk); }; Object.values(tpls).forEach(t=>(t.stops||[]).forEach(mira)); (fz.stops||[]).forEach(mira);
+  const g0=GEO; let ai=[]; GEO=null; try{ ai=addrIssues({stops:A.map(x=>Object.assign({},x,{addrOk:ok.has(x.key),dirOk:dOk.get(x.key)}))}); }catch(e){} finally{ GEO=g0; }
+  ai.forEach(x=>dir.push({it:A[x.i],why:x.why.join(". "),inc:x.inc}));
   A.forEach(it=>{ const L=locOf(it); if(!L){ const V=it.qr&&locVieja(it); gps.push({it,why:!it.qr?"Sin caja: no se le puede guardar":V?"🔁 Esta caja antes estaba en "+(V.nm||"otro sitio")+(V.ad?" ("+V.ad+")":""):""}); return; }
     if(L.lat==null||L.ok===(it.address||"-")) return; const e=dirLL(it,P); if(!e) return; const m=hav(L.lat,L.lng,e.lat,e.lng); if(m>800) raro.push({it,m,why:`La ubicación guardada queda a unos ${(m/1000).toFixed(1)} km de donde va esa dirección`}); });
-  const o=x=>ALL_ORD.indexOf(x.it.d)*1e5+(x.it.n||0); gps.sort((a,b)=>o(a)-o(b)); dir.sort((a,b)=>o(a)-o(b)); raro.sort((a,b)=>b.m-a.m);
+  const o=x=>ALL_ORD.indexOf(x.it.d)*1e5+(x.it.n||0); gps.sort((a,b)=>o(a)-o(b)); dir.sort((a,b)=>(b.inc?1:0)-(a.inc?1:0)||o(a)-o(b)); raro.sort((a,b)=>b.m-a.m);
   return {gps,dir,raro,total:A.length}; }
 const REV_T={gps:["📍 Sin GPS","No tienen ubicación guardada. Toque <b>Poner GPS</b>: la señala en el mapa, la pega o usa su GPS si está en la puerta."],dir:["🏠 Dirección","La dirección está incompleta o no cuadra. Corríjala o toque <b>Está bien</b>."],raro:["⚠️ GPS dudoso","El punto guardado queda lejos de la dirección. Puede estar mal el GPS o la dirección."]};
 function openRev(tab){ if(tab) revTab=tab; revV=false; revD=revDatos(); if(!tab&&!revD[revTab].length) revTab=["gps","dir","raro"].find(k=>revD[k].length)||"gps"; closeAll(); revPinta(); open("#vRev"); }
 function revPinta(){ $("#revTabs").innerHTML=Object.keys(REV_T).map(k=>`<button data-rt="${k}" class="${k===revTab?"on":""}">${REV_T[k][0]}<b>${revD[k].length}</b></button>`).join("");
   const q=deacc($("#revQ").value.toLowerCase().trim()), L=revD[revTab].filter(({it})=>!q||deacc((it.name+" "+it.address+" "+it.qr).toLowerCase()).includes(q)); $("#revSub").innerHTML=L.length||q?REV_T[revTab][1]:"✅ Nada por revisar aquí."; let dd=null;
-  $("#revList").innerHTML=L.map(({it,why})=>{ const h=revTab!=="raro"&&it.d!==dd?`<div class="revd">${it.d===7?"🌐 Fuera de zona / sin día":updDn(it.d)}</div>`:""; dd=it.d; const Lc=locOf(it);
+  if(revTab==="dir"){ const ni=L.filter(x=>x.inc).length; if(ni) $("#revSub").innerHTML=`✂️ <b>${ni} incompleta${ni>1?"s":""}</b>${L.length>ni?` y ${L.length-ni} por revisar`:""}. `+REV_T.dir[1]; }
+  $("#revList").innerHTML=L.map(({it,why,inc})=>{ const dk=it.d+(inc?"i":""), h=revTab!=="raro"&&dk!==dd?`<div class="revd">${inc?"✂️ Incompletas · ":""}${it.d===7?"🌐 Fuera de zona / sin día":updDn(it.d)}</div>`:""; dd=dk; const Lc=locOf(it);
     return h+`<div class="revr"><b>${it.n!=null?"#"+it.n+" ":""}${esc(it.name||"(sin nombre)")}</b><small>${esc(it.address||"Sin dirección")}${it.qr?" · Caja "+esc(it.qr):""}</small>${why?`<div class="why">${esc(why)}</div>`:""}
-      <div class="revb"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((fixAddr(it.address||"")||it.name)+", Bogotá, Colombia")}" target="_blank" rel="noopener">🗺️ Dirección</a>${revTab==="raro"&&Lc?`<a href="https://www.google.com/maps/search/?api=1&query=${Lc.lat},${Lc.lng}" target="_blank" rel="noopener">📍 GPS</a>`:""}<button data-re="${esc(it.key)}" class="p">${revTab==="gps"&&it.qr?"📍 Poner GPS":"✏️ Corregir"}</button>${revTab!=="gps"?`<button data-ro="${esc(it.key)}">✓ Está bien</button>`:""}</div></div>`; }).join(""); }
+      <div class="revb"><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((inc?(it.name+" "+(it.address||"")).trim():fixAddr(it.address||"")||it.name)+", Bogotá, Colombia")}" target="_blank" rel="noopener">${inc?"🔎 Buscar en Maps":"🗺️ Dirección"}</a>${(revTab==="raro"||inc)&&Lc&&Lc.lat!=null?`<a href="https://www.google.com/maps/search/?api=1&query=${Lc.lat},${Lc.lng}" target="_blank" rel="noopener">📍 GPS</a>`:""}<button data-re="${esc(it.key)}" class="p">${revTab==="gps"&&it.qr?"📍 Poner GPS":"✏️ Corregir"}</button>${revTab!=="gps"?`<button data-ro="${esc(it.key)}">✓ Está bien</button>`:""}</div></div>`; }).join(""); }
 $("#revTabs").addEventListener("click",e=>{ const b=e.target.closest("[data-rt]"); if(b){ revTab=b.dataset.rt; revPinta(); } });
 $("#revQ").addEventListener("input",revPinta);
 $("#revList").addEventListener("click",e=>{ const b=e.target.closest("[data-re],[data-ro]"); if(!b) return; const k=b.dataset.re||b.dataset.ro, x=revD[revTab].find(z=>z.it.key===k); if(!x) return; const it=x.it, f=(fz.stops||[]).find(z=>cliKey(z)===k);
-  if(b.dataset.ro){ if(revTab==="raro"){ const L=locOf(it); L.ok=it.address||"-"; persist(FIX); } else { cliRefs(k).forEach(({x,key})=>{ x.addrOk=true; persist(key); }); if(f){ f.addrOk=true; fzSave(); } saveLocal(); }
+  if(b.dataset.ro){ if(revTab==="raro"){ const L=locOf(it); L.ok=it.address||"-"; persist(FIX); } else { cliRefs(k).forEach(({x,key})=>{ x.addrOk=true; x.dirOk=x.address||"-"; persist(key); }); if(f){ f.addrOk=true; f.dirOk=f.address||"-"; fzSave(); } saveLocal(); }
     revD[revTab]=revD[revTab].filter(z=>z!==x); revPinta(); render(); toast("✓ Marcado como correcto"); return; }
   if(f) openFzEd(f); else openFzEd(it,true); revV=true; });
 $("#vFzEd").addEventListener("click",e=>{ if((e.target===$("#vFzEd")||e.target.closest("[data-close]"))&&revV) setTimeout(()=>openRev(),30); });
@@ -4794,6 +4807,12 @@ function openDia(ks,txt,all){ if(!ks.length){ toast("Escoja los clientes"); retu
   $("#diaT").innerHTML=txt+(D.length?`<br>Ahora está en <b>${D.map(updDn).join(" y ")}</b>.`:"");
   $("#diaB").innerHTML=[1,2,3,4,5,0].map(d=>`<button data-pd="${d}" class="${D.length===1&&D[0]===(d||7)?"on":""}">${updDn(d||7)}</button>`).join(""); if(!all) closeAll(); open("#vDia"); }
 $("#diaB").addEventListener("click",e=>{ const b=e.target.closest("[data-pd]"); if(!b) return; $("#vDia").classList.remove("show"); cliPonDia(diaKs,+b.dataset.pd); if(diaAll){ allSel.clear(); allOpenK=null; renderAll(); } });
+/* 🛠️ una sola vez: a las direcciones guardadas que traen todo pero sin signos se les pone el # y el guion */
+function dirArregla(){ try{ if(localStorage.getItem("mrd_addrfix_v2")) return; }catch(e){ return; } const Q=new Set(), hoy=todayKey();
+  const una=s=>{ if(!s||!s.address) return false; const f=fixAddr(s.address); if(f===s.address||dirFalta(f)) return false; const L=locOf(s)&&locRaw(s), nt=notaOf(s)&&fixed.nown&&fixed.nown[s.qr];
+    s.address=f; const g=grid(f,s.hood); s.c=g.c; s.k=g.k; if(L&&L.nm) L.ad=f; if(nt) nt.ad=f; Q.add(fzK(s)); return true; };
+  Object.values(tpls).forEach(t=>{ if((t.stops||[]).map(una).some(Boolean)) persist(t.key); }); Object.values(routes).forEach(r=>{ if(r.date>=hoy&&(r.stops||[]).map(una).some(Boolean)) persist(r.date); });
+  if((fz.stops||[]).map(una).some(Boolean)) fzSave(); if(Q.size) persist(FIX); saveLocal(); try{ localStorage.setItem("mrd_addrfix_v2","1"); }catch(e){} }
 /* 📅→🌐 los clientes guardados como sábado son fuera de zona: se pasan a esa lista con su número, nota y ubicación.
    El que ya tiene día de lunes a viernes se queda en su día. Se guarda copia de lo que había en "mrd_sab_copia". */
 function sabAFz(){
@@ -5074,7 +5093,7 @@ $("#addrList").addEventListener("click",e=>{
   const r=routes[cur], i=+b.dataset.i, s=r.stops[i];
   if(b.dataset.ad==="edit"){ addrReturn=true; openEdit(i); }
   else if(b.dataset.ad==="sur"){ editEverywhere(s,x=>{ if(!/\bsur\b/i.test(deacc(x.address||""))) x.address=(x.address+" Sur").trim(); const g=grid(x.address,x.hood); x.c=g.c; x.k=g.k; }); persist(cur); render(); openAddr(); toast("#"+s.n+" quedó en el sur"); }
-  else if(b.dataset.ad==="ok"){ editEverywhere(s,x=>{ x.addrOk=true; }); persist(cur); render(); openAddr(); toast("#"+s.n+" marcado como correcto"); }
+  else if(b.dataset.ad==="ok"){ editEverywhere(s,x=>{ x.addrOk=true; x.dirOk=x.address||"-"; }); persist(cur); render(); openAddr(); toast("#"+s.n+" marcado como correcto"); }
 });
 
 /* ---------- "Estoy aquí" ---------- */
@@ -5194,7 +5213,7 @@ async function cleanOld(manual){
   }catch(e){ if(manual) toast("No se pudo limpiar"); }
 }
 $("#histClean").onclick=()=>cleanOld(true);
-try{ sabAFz(); }catch(e){} ensureToday(); try{ locDuenos(); notaDuenos(); fzSync(); }catch(e){} saveLocal();
+try{ sabAFz(); dirArregla(); }catch(e){} ensureToday(); try{ locDuenos(); notaDuenos(); fzSync(); }catch(e){} saveLocal();
 cur = ui.cur&&esFzK(ui.cur)&&esHoyK(ui.cur)&&routes[ui.cur] ? ui.cur : routes[todayKey()] ? todayKey() : ((ui.cur && routes[ui.cur]) ? ui.cur : null);
 try{ if(cur) roadSoltar(routes[cur].stops); }catch(e){}
 setSync(); render(); gpsStart(); vozWake();
