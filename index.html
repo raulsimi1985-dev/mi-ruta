@@ -1824,7 +1824,7 @@ async function flush(key){
   }finally{ writing[key]=false; }
 }
 function setSync(msg){
-  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v28dic-c";
+  $("#sync").textContent = msg || (cloudOK ? "☁️ Guardado en su cuenta (lo ve desde cualquier dispositivo)" : avisoMem?"⚠️ SIN GUARDAR: celular sin espacio":"📱 Guardado en este teléfono") + " · v30dic-a";
 }
 
 /* ---------- dup detection ---------- */
@@ -1887,7 +1887,8 @@ function notaDuenos(){ fixed.nown=fixed.nown||{}; let n=0; Object.keys(fixed.not
 // el mismo cliente con caja nueva: se le pasan su nota y su ubicación
 function cajaCambio(viejo,nuevo,s){ if(!viejo||!nuevo||viejo===nuevo) return; const S={qr:nuevo,name:s.name,address:s.address}; fixed.nown=fixed.nown||{};
   if(fixed.notes[viejo]!=null&&(fixed.notes[nuevo]==null||notaVieja(S))){ if(fixed.notes[nuevo]) notaPapelera(nuevo,fixed.notes[nuevo],fixed.nown[nuevo]); fixed.notes[nuevo]=fixed.notes[viejo]; if(fixed.nown[viejo]) fixed.nown[nuevo]=fixed.nown[viejo]; else delete fixed.nown[nuevo]; delete fixed.notes[viejo]; delete fixed.nown[viejo]; }
-  if(fixed.locs[viejo]!=null&&(fixed.locs[nuevo]==null||locVieja(S))){ fixed.locs[nuevo]=fixed.locs[viejo]; delete fixed.locs[viejo]; } persist(FIX); }
+  if(fixed.locs[viejo]!=null&&(fixed.locs[nuevo]==null||locVieja(S))){ fixed.locs[nuevo]=fixed.locs[viejo]; delete fixed.locs[viejo]; }
+  if(fixed.dirs&&fixed.dirs[viejo]){ if(!dirMia(S)) fixed.dirs[nuevo]=fixed.dirs[viejo]; delete fixed.dirs[viejo]; } persist(FIX); }
 // la carta de retiro que se hizo con el cliente anterior tampoco cuenta para el nuevo
 function cartaOk(s){ const t=window.cartaHecha&&s.qr&&cartaHecha(s.qr); if(!t) return 0; const d=todayKeyOf(t), E=cajaHist(s.qr).filter(x=>x.d<=d+"~"), o=E[E.length-1]; return o&&otroSitio(o.nm,o.ad,s.name,s.address)?0:t; }
 window.mrdOtroSitio=(nm,ad,name,address)=>otroSitio(nm,ad,name,address); window.mrdCartaOk=cartaOk;
@@ -2655,7 +2656,7 @@ $("#adGo").onclick=()=>{
     arr.push(fresh?freshStop(info):pickInfo(info)); arr.sort((a,b)=>(a.n||0)-(b.n||0)); return "new";
   };
   const res=upd(r.stops,true); upd(t.stops,false);
-  r.seq=null; persist(t.key); persist(FIX); persist(k);
+  dirPon(Object.assign({},info,{qr:qr||(r.stops.find(s=>s.n===n)||{}).qr})); r.seq=null; persist(t.key); persist(FIX); persist(k);
   cur=k; ui.filter="all"; $("#q").value="#"+n; closeAll(); render(); window.scrollTo(0,0);
   toast((res==="upd"?"Actualizado":"Agregado")+` #${n} ${name} · ${dateLabel(k)}`);
 };
@@ -2706,7 +2707,7 @@ $("#impGo").onclick=()=>{
   if(!p.stops.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
   if($("#impFz").checked){ fzImport(p); return; }
   if(dowOf(date)===6){ p.stops.forEach(s=>s.sab=1); fzImport(p); return; }   // sábado = fuera de zona
-  fzArregla(p.stops);
+  dirsAlDia(); fzArregla(p.stops);
   const key=tplKeyFor(p.zone,date), old=tpls[key], route=routes[date];
   // con qué comparar: la ruta de ese día, la ruta guardada de esa zona, o la de ese mismo día de la semana: la que más se parezca
   const resetMode=!!(window.__rvReset&&route&&route.stops.length); window.__rvReset=false;
@@ -2742,7 +2743,7 @@ $("#impGo").onclick=()=>{
   if(resetMode&&!d) p.stops.forEach(s=>{ if(!isProb(s)) changes.push({t:"add",s}); });   // sin con qué comparar: se pregunta cliente por cliente
   // el que usted ya tiene en otro día no se mete aquí a menos que lo apruebe
   { const dd=dowOf(date), donde=s=>cliDias(fzK(s)).filter(x=>x!==dd); if(!d&&!resetMode) p.stops.forEach(s=>{ if(!isProb(s)&&donde(s).length) changes.push({t:"add",s}); });
-    changes.forEach(c=>{ if(c.t==="add"){ const o=donde(c.s); if(o.length) c.otro=o; } c.ok=c.t==="num"||(resetMode&&!c.otro); }); }
+    changes.forEach(c=>{ if(c.t==="add"){ const o=donde(c.s); if(o.length) c.otro=o; } c.ok=c.t==="num"||(resetMode&&!c.otro&&c.t!=="addr"&&c.t!=="name"); }); }   // dirección y nombre nunca se cambian solos
   imp={p,date,key,old,d,probs,baseQ,changes,route:!!route,reset:resetMode};
   const lbl=p.zone||("Ruta de los "+DOW_FULL[dowOf(date)]);
   $("#rvTitle").textContent="Revise antes de cargar";
@@ -2761,7 +2762,7 @@ $("#impGo").onclick=()=>{
       const cs=changes.map((c,ix)=>({c,ix})).filter(x=>x.c.t===t); if(!cs.length) return;
       H.push(`<div class="chg"><b>${CH_LBL[t]} (${cs.length})</b>`+cs.map(({c,ix})=>{
         let txt="";
-        if(t==="add") txt=`${it(c.s)} – ${esc(c.s.address)}`+(c.otro?`<br><b>📅 Usted lo tiene en ${c.otro.map(updDn).join(" y ")}</b>`:"");
+        if(t==="add") txt=`${it(c.s)} – ${esc(c.s.address)}`+(c.otro?`<br><b>📅 Usted lo tiene en ${c.otro.map(updDn).join(" y ")}</b>`:"")+((D=>D&&dirDif(D.ad,c.s.address)?`<br><b>🔒 Queda con la dirección suya: ${esc(D.ad)}</b>`:"")(dirMia(c.s)));
         else if(t==="rem") txt=`${it(c.old)} – ${esc(c.old.address||"")}`+(c.old.status&&c.old.status!=="pend"?` <small>(ya lo marcó hoy: se conserva igual)</small>`:"");
         else if(t==="name") txt=`#${c.s.n}: <s>${esc(c.old)}</s> → <b>${esc(c.s.name)}</b>`;
         else if(t==="addr") txt=`${it(c.s)}: <s>${esc(c.old||"-")}</s> → <b>${esc(c.s.address)}</b>`;
@@ -2821,6 +2822,8 @@ $("#rvGo").onclick=()=>{
     else if(c.t==="num") c.s.n=c.old;
     else if(c.t==="qr"){ c.s.qr=c.old.qr; c.s.id=c.old.qr; }
   });
+  if(imp.d){ const ip=s=>include.has(p.stops.indexOf(s)); imp.d.renamed.forEach(x=>{ if(ip(x.s)&&x.old) x.s.name=x.old; }); imp.d.addr.forEach(x=>{ if(ip(x.s)&&x.old) dirEsa(x.s,x.old); }); }   // los que venían con problema: conservan su nombre y dirección
+  imp.changes.forEach(c=>{ if(c.t==="addr")dirPon(c.s); }); imp.changes.forEach(c=>{ if(c.t==="name"&&c.ok){ const D=fixed.dirs&&fixed.dirs[c.s.qr]; if(D) D.nm=c.s.name; } });
   const stops=[];
   p.stops.forEach((s,k)=>{
     if(skipAdd.has(s)) return;
@@ -2842,7 +2845,7 @@ $("#rvGo").onclick=()=>{
   else routes[date]={date,zone:p.zone||"",stops:stops.map(freshStop),order:"list",updated:Date.now(),fromTpl:key};
   // si ya había abierto ese mismo día de semanas siguientes, también queda al día
   Object.values(routes).forEach(r=>{ if(r.date<=date||r.date<todayKey()||dowOf(r.date)!==dowOf(date)||(r.fromTpl&&r.fromTpl!==key)) return; applyToRoute(r,stops,p.zone); r.updated=Date.now(); persist(r.date); });
-  locOrden(stops); locAlDia(stops); roadSoltar(stops); try{ fzSync(); }catch(e){}
+  dirsAlDia(1); locOrden(stops); locAlDia(stops); roadSoltar(stops); try{ fzSync(); }catch(e){}
   cur=date; ui.filter="pend"; persist(date); imp=null; closeAll(); render(); window.scrollTo(0,0);
   setTimeout(()=>{ if(cur===date && noLocIdx(routes[date]).length) openNoLoc(true); },1200);
   toast((reset?"🗑️ Ruta anterior borrada · ":"")+`✓ Cargados ${stops.length} clientes`+(nCh||nNo?` · ${nCh} cambio${nCh!==1?"s":""} hecho${nCh!==1?"s":""}, ${nNo} sin hacer`:"")+(bad.size?` · ${bad.size} con problemas no se cargaron`:""), reset&&prev?()=>{ routes[date]=prev; if(tplAntes) tpls[key]=JSON.parse(tplAntes); else delete tpls[key]; persist(key); persist(date); ordCache={k:null,v:null}; render(); }:undefined, 12000);
@@ -2886,14 +2889,34 @@ $("#btnHist").onclick=()=>{
 };
 let delKey=null, delStop=null;
 function sameStop(a,b){ return a.qr? a.qr===b.qr : (a.id===b.id); }
+/* 🔒 direcciones que usted corrigió o aprobó: fixed.dirs[caja]={nm,ad,at}. Mandan en todas partes hasta que usted apruebe otra */
+function dirPon(s){ if(!s||!s.qr||!s.name) return; if(!s.address){ dirQuita(s.qr); return; } fixed.dirs=fixed.dirs||{}; fixed.dirs[s.qr]={nm:s.name,ad:s.address,at:Date.now()}; persist(FIX); }
+function dirQuita(q){ if(fixed.dirs&&fixed.dirs[q]){ delete fixed.dirs[q]; persist(FIX); } }
+function dirMia(s){ const D=s&&s.qr&&fixed.dirs&&fixed.dirs[s.qr]; return D&&sameTxt(D.nm,s.name)?D:null; }   // si la caja pasó a otro cliente, no aplica
+// ¿son direcciones distintas de verdad? (calle, carrera o placa; no cuenta que esté escrita de otra forma)
+function dirDif(a,b){ if(sameTxt(a,b)) return false; const x=grid(a||""), y=grid(b||""), N=t=>(fixAddr(t||"").match(/\d+/g)||[]).slice(0,3).join("-"); return x.c!==y.c||x.k!==y.k||N(a)!==N(b); }
+function dirEsa(x,ad){ x.address=ad; const g=grid(ad); x.c=g.c; x.k=g.k; }
+// el mismo cliente en todas partes: rutas guardadas y rutas de hoy en adelante
+function refsDe(q,nm){ const O=[], hoy=todayKey(); if(!q) return O; const mira=(L,key)=>(L||[]).forEach(x=>{ if(String(x.qr||"")===String(q)&&sameTxt(x.name,nm)) O.push({x,key}); });
+  Object.values(tpls).forEach(t=>mira(t.stops,t.key)); Object.values(routes).forEach(r=>{ if(String(r.date).slice(0,10)>=hoy) mira(r.stops,r.date); }); return O; }
+function dirsAlDia(nueva){ const T=fixed.dirs||{}, K=new Set(); let enFz=false, n=0;
+  const pon=x=>{ const D=T[x.qr]; if(!D||x.address===D.ad||!sameTxt(D.nm,x.name)) return false; dirEsa(x,D.ad); n++; if(nueva) return true; const L=locRaw(x); if(L){ if(L.nm&&sameTxt(L.nm,x.name)) L.ad=D.ad; } else locVuelve(x); return true; };   // sigue siendo el mismo cliente: conserva su ubicación. Con una recién aprobada, la ubicación la revisa locOrden
+  Object.values(tpls).forEach(t=>(t.stops||[]).forEach(x=>{ if(x.qr&&pon(x)) K.add(t.key); })); Object.values(routes).forEach(r=>{ if(String(r.date).slice(0,10)>=todayKey()) (r.stops||[]).forEach(x=>{ if(x.qr&&pon(x)) K.add(r.date); }); });
+  (fz.stops||[]).forEach(x=>{ if(!x.qr) return; const a=x.address, nm=x.name; if(pon(x)){ enFz=true; if(x.ad0==null){ x.ad0=a; x.nm0=nm; } } });
+  if(n){ K.forEach(k=>persist(k)); if(enFz) fzSave(); persist(FIX); ordCache={k:null,v:null}; } return n; }
+// la última dirección distinta que tuvo este cliente en sus rutas (últimos 45 días): por si se la cambiaron sin avisarle
+function dirAntes(q,nm,ad){ const d=new Date(); d.setDate(d.getDate()-45); const m=todayKeyOf(d.getTime()); let o=null;
+  Object.values(routes).forEach(r=>{ if(r.date<m) return; (r.stops||[]).forEach(x=>{ if(String(x.qr||"")===q&&x.address&&sameTxt(x.name,nm)&&dirDif(x.address,ad)&&(!o||r.date>o.d)) o={d:r.date,ad:x.address}; }); }); return o; }
 function editEverywhere(s,fn){
   const t=routes[cur]&&routes[cur].fromTpl&&tpls[routes[cur].fromTpl] || Object.values(tpls).find(t=>t.zone&&t.zone===routes[cur].zone);
-  const ts=t?t.stops.find(x=>sameStop(x,s)):null;
-  const nt=notaOf(s), L0=locOf(s), q0=s.qr;
-  const ff=fzDe(s); fn(s);
+  const pasada=String(cur).slice(0,10)<todayKey(); let ts=t?t.stops.find(x=>sameStop(x,s)):null; if(ts&&pasada&&!sameTxt(ts.name,s.name)&&otroSitio(s.name,s.address,ts.name,ts.address)) ts=null;   // esa caja hoy es de otro cliente
+  const nt=notaOf(s), L0=locOf(s), q0=s.qr, n0=s.name, a0=s.address, otros=refsDe(q0,n0).filter(o=>o.x!==s&&o.x!==ts);
+  const fd=fzDe(s), ff=fd||(q0&&(fz.stops||[]).find(x=>String(x.qr||"")===String(q0)&&sameTxt(x.name,n0)))||null; fn(s);
   if(s.qr&&s.qr===q0){ if(nt&&!notaOf(s)) notaPon(s,nt); if(L0&&!locOf(s)&&locRaw(s)===L0){ L0.nm=s.name||""; L0.ad=s.address||""; persist(FIX); } }   // corrección a mano: sigue siendo el mismo cliente
   if(ts){ fn(ts); persist(t.key); }
-  if(ff){ fzCambia(ff,{name:s.name,address:s.address,qr:s.qr,n:s.n}); fzSave(); fzSync(); }
+  otros.forEach(({x,key})=>{ const n=x.n; fn(x); x.n=n; persist(key); });   // también en su propio día (si estaba mezclado) y en las semanas siguientes ya armadas
+  if(s.qr&&(!pasada||ts||otros.length||ff)&&(s.address!==a0||(s.name!==n0&&fixed.dirs&&fixed.dirs[s.qr]))) dirPon(s);
+  if(ff){ fzCambia(ff,{name:s.name,address:s.address,qr:s.qr,n:fd?s.n:null}); fzSave(); fzSync(); }
 }
 function openEdit(i){
   noteI=i; const s=routes[cur].stops[i];
@@ -3648,7 +3671,7 @@ function updAll(text,igual){
   const R=updLee(text), perDay=R.dias, all=R.sin.concat(...Object.values(perDay));
   if(!all.length){ toast("No encontré clientes en el texto. Revise que copió la lista completa."); return; }
   if(R.cortada&&!igual){ traeCompleta(true); return; }
-  const V=updVisto(), ahora={}, crudo={}, jefe=new Map();
+  dirsAlDia(); const V=updVisto(), ahora={}, crudo={}, jefe=new Map();
   const prob=[], extra=[]; const rara=(s,d)=>{ const q=String(s.qr||""), j=q&&jefe.get(q);
     if(!q){ extra.push({s,d}); prob.push({s,d,t:"viene sin número de caja: si es nuevo queda guardado sin día, y no se le puede guardar ubicación"}); }
     else prob.push({s,d,t:sameTxt(j.s.name,s.name)?`viene dos veces: quedó en ${j.B==null?"sin día":updDn(j.B)}`:`trae la misma caja ${q} de ${j.s.name}: no se carga, pregúntele al jefe cuál es la caja`,fuera:1}); };
@@ -3660,18 +3683,21 @@ function updAll(text,igual){
   [1,2,3,4,5,6,0].forEach(d=>{ const t=tplDia(d), quieta=(d===6||d===0)&&!perDay[d]; const L=t?t.stops:xdSource(d); L.forEach(s=>{ const q=String(s.qr||""); if(quieta&&!(q&&jefe.has(q))) return; if(!q){ (sinCaja[d]=sinCaja[d]||[]).push(s); return; } if(!mio.has(q)) mio.set(q,{d,s,fz:false}); }); });
   (fz.stops||[]).forEach(s=>{ const q=String(s.qr||""); if(q&&!mio.has(q)) mio.set(q,{d:s.fzd==null?null:(s.fzd===0?7:s.fzd),s,fz:true}); });
   const conCaja=s=>[...jefe.values()].some(j=>sameTxt(j.s.name,s.name)&&sameTxt(j.s.address,s.address)); const suDia=[]; Object.keys(sinCaja).forEach(d=>sinCaja[d]=sinCaja[d].filter(s=>{ const c=conCaja(s); if(c) suDia.push({d:+d,s}); return !c; }));   // la tenía sin caja y ahora la trae: sigue en su día
-  const fin=[], nue=[], sin=[], mov=[], cam=[], otr=[], ido=[], vacio=!mio.size; let nBat=0, nJefe=0, nNum=0;
+  const fin=[], nue=[], sin=[], mov=[], cam=[], camN=[], rec=[], otr=[], ido=[], vacio=!mio.size; let nBat=0, nJefe=0, nNum=0;
   // V guarda lo último del jefe que usted ya decidió [nombre, dirección, día, número]; null = todavía sin decidir, se vuelve a preguntar
   jefe.forEach(({s,B},q)=>{ const m=mio.get(q), v=V[q], raw=crudo[q], igualJ=v&&v[0]===raw[0]&&(v[1]===raw[1]||(v[1]!=null&&sameTxt(v[1],raw[1])));
     const otro=m&&!igualJ&&!sameTxt(m.s.name,s.name)&&otroSitio(m.s.name,m.s.address,s.name,s.address);
     const jd=B!=null&&B!==7?B:null;
-    if(!m){ const p=suDia.find(z=>sameTxt(z.s.name,s.name)&&sameTxt(z.s.address,s.address)); nue.push({q,s,B,jd,d:p?p.d:(B===7?(s.sab?7:null):(vacio?B:null))}); return; }
+    if(!m){ const p=suDia.find(z=>sameTxt(z.s.name,s.name)&&sameTxt(z.s.address,s.address)); const D=dirMia(s), n={q,s,B,jd,d:p?p.d:(B===7?(s.sab?7:null):(vacio?B:null))}; if(D&&!sameTxt(D.ad,s.address)){ n.ad=D.ad; n.propia=1; } nue.push(n); return; }
     const x=Object.assign(m.fz?fzCopia(m.s):pickInfo(m.s),{}); if(s.bat!=null){ if(s.bat!==x.bat) nBat++; x.bat=s.bat; } x.power=s.power||"";
     if(B===7&&s.sab) x.sab=1; else delete x.sab;
     const it={q,x,B,d:m.d,fz:m.fz,orig:m.s,jn:s.n}; fin.push(it);
     if(otro){ otr.push({q,s,B,jd,d:jd!=null?jd:(s.sab?7:null),antes:m.s.name,it,si:null}); return; }
-    const dn=!sameTxt(s.name,x.name)&&(!v||v[0]!==raw[0]), da=!sameTxt(s.address,x.address)&&(v&&v[1]!=null?!sameTxt(v[1],raw[1]):(s.c!==x.c||s.k!==x.k));
-    if(dn||(da&&s.address)) cam.push({it,s,dn,da:da&&!!s.address,si:null});
+    const dn=!sameTxt(s.name,x.name)&&(!v||v[0]!==raw[0]), da=!sameTxt(s.address,x.address)&&(v&&v[1]!=null?!sameTxt(v[1],raw[1]):dirDif(s.address,x.address));
+    if(dn) camN.push({it,s,dn,si:null});
+    if(da&&s.address) cam.push({it,s,da:true,si:null});
+    else if(s.address&&dirDif(s.address,x.address)) cam.push({it,s,da:true,si:false,viejo:true});   // ya dijo que no, o la corrigió después: sigue la suya, pero se la muestro
+    else if(!dirMia(x)&&sameTxt(x.address,raw[1])){ const a=dirAntes(q,x.name,x.address); if(a) rec.push({it,ad:a.ad,dia:a.d,si:null}); }
     const pregunt=!(v&&v.length>2&&v[2]===B);
     if(jd!=null){ if(m.d===B) it.fz=false; else if(m.d==null){ sin.push({q,s:x,B,jd,d:null,it}); nJefe++; } else mov.push({it,a:m.d,b:B,si:pregunt?null:false,viejo:!pregunt}); }
     else if(B===7){ if(m.d==null&&s.sab){ it.d=7; it.fz=true; } else if(m.d==null) sin.push({q,s:x,B,d:null,it}); else if(!m.fz&&m.d!==7&&pregunt&&v&&v.length>2) mov.push({it,a:m.d,b:7,si:null}); }
@@ -3681,27 +3707,28 @@ function updAll(text,igual){
     if(V[q]&&V[q][4]){ fin.push({q,x:m.fz?fzCopia(m.s):pickInfo(m.s),B:null,d:m.d,fz:m.fz,orig:m.s}); return; }   // usted ya dijo que lo deja aunque el jefe no lo mande
     ido.push({q,m,si:null}); });
   // el mismo cliente (nombre y dirección iguales) con otra caja: no es nuevo ni se fue
-  const cajas=[]; nue.slice().forEach(n=>{ const o=ido.find(x=>sameTxt(x.m.s.name,n.s.name)&&x.m.s.address&&sameTxt(x.m.s.address,n.s.address)); if(!o) return;
+  const cajas=[]; nue.slice().forEach(n=>{ const o=ido.find(x=>sameTxt(x.m.s.name,n.s.name)&&x.m.s.address&&(sameTxt(x.m.s.address,n.s.address)||(V[x.q]&&V[x.q][1]&&n.s.address&&sameTxt(V[x.q][1],n.s.address)))); if(!o) return;   // o la dirección que el jefe le tenía antes de que usted la corrigiera
     nue.splice(nue.indexOf(n),1); ido.splice(ido.indexOf(o),1); const x=o.m.fz?fzCopia(o.m.s):pickInfo(o.m.s); x.qr=x.id=n.q; if(n.s.bat!=null) x.bat=n.s.bat; x.power=n.s.power||""; if(n.s.n) x.n=n.s.n;
     const propio=o.m.d!=null, d=propio?o.m.d:(n.B===7?(n.s.sab?7:null):n.B), it={q:n.q,x,B:n.B,d,fz:propio?o.m.fz:d==null,orig:o.m.s,jn:n.s.n}; fin.push(it); cajas.push({viejo:o.q,nuevo:n.q,x,it,si:null}); if(propio&&n.B!=null&&n.B!==7&&n.B!==d&&!(V[o.q]&&V[o.q][2]===n.B)) mov.push({it,a:d,b:n.B,si:null}); if(d==null) sin.push({q:n.q,s:x,B:n.B,d:null,it}); });
   // si los que faltan son justo los del final de la última sección, lo más seguro es que el texto llegó cortado
   const cola=[]; if(R.ult!=null&&perDay[R.ult]&&perDay[R.ult].length){ const mx=Math.max(...perDay[R.ult].map(s=>s.n||0)); ido.forEach(x=>{ if((x.m.d===R.ult||(R.ult===7&&x.m.fz))&&(x.m.s.n||0)>mx) cola.push(x); }); if(cola.length<3) cola.length=0; }
   const ref=x=>{ try{ const z=zonaDe(x.s); return z>=1&&z<=5?z:null; }catch(e){ return null; } }; [...nue,...sin].forEach(x=>{ if(x.d==null) x.sug=x.jd!=null?x.jd:ref(x); });
   const muchos=ido.length>Math.max(8,mio.size*0.1);   // si faltan demasiados, puede que no se haya pegado completa
-  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,otr,ido,ahora,sinCaja,nJefe,vacio,V};
+  updImp={R,perDay,muchos,cola:cola.length,prob,extra,cajas,fin,nue,sin,mov,cam,camN,rec,otr,ido,ahora,sinCaja,nJefe,vacio,V};
   jefe.forEach(({s},q)=>{ ahora[q][3]=s.n||null; }); updImp.jd={}; jefe.forEach(({s,B},q)=>{ updImp.jd[q]=[B,s.n||null]; });
-  const nAp=otr.length+cajas.length+mov.filter(x=>!x.viejo).length+cam.length+ido.length;
-  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas${nNum?` · 🔢 ${nNum} con el número del jefe actualizado`:""}.<br>${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
+  const nAp=otr.length+cajas.length+mov.filter(x=>!x.viejo).length+cam.filter(x=>!x.viejo).length+camN.length+ido.length, nDir=cam.filter(x=>!x.viejo).length;
+  $("#updSub").innerHTML=`<b>${R.total} clientes</b> en lo que pegó: ${updResumen(R)||"sin día"}.<br>🔒 <b>${fin.length-sin.length}</b> siguen en el día suyo · 🔋 ${nBat} con baterías nuevas${nNum?` · 🔢 ${nNum} con el número del jefe actualizado`:""}.<br>${nDir?`📍 <b style="color:#b91c1c">${nDir} direcci${nDir>1?"ones":"ón"} por aprobar o rechazar.</b><br>`:""}${nAp?`✋ <b>${nAp} cambio${nAp>1?"s":""} del jefe por aprobar.</b> Lo que no toque queda como usted lo tiene y se lo vuelvo a preguntar la próxima vez.`:"✓ El jefe no cambió nada de lo suyo."}`;
   updPinta(); closeAll(); open("#vUpd");
 }
 const fzCopia=s=>{ const x=pickInfo(s); ["fzd","nm0","ad0","sab","dirOk"].forEach(f=>{ if(s[f]!=null) x[f]=s[f]; }); return x; };
 function updFila(x,g,k){ const sb=x.B===6||x.B===0?[x.B]:[];
-  return `<div class="updnew"><span><b>#${x.s.n||""} ${esc(x.s.name)}</b> · Caja ${esc(x.q)}${g==="nue"&&(x.B==null||x.B===7)?` <small class="updn">NUEVO</small>`:""}${x.antes?`<br><small class="upda">🔁 Esa caja antes estaba en ${esc(x.antes)}</small>`:""}${g==="nue"?`<br><small>En la app del jefe: ${x.B==null?"sin día":updDn(x.B)}</small>`:""}</span>
+  return `<div class="updnew"><span><b>#${x.s.n||""} ${esc(x.s.name)}</b> · Caja ${esc(x.q)}${g==="nue"&&(x.B==null||x.B===7)?` <small class="updn">NUEVO</small>`:""}${x.antes?`<br><small class="upda">🔁 Esa caja antes estaba en ${esc(x.antes)}</small>`:""}${g==="nue"?`<br><small>En la app del jefe: ${x.B==null?"sin día":updDn(x.B)}</small>`:""}${x.propia?`<br><small class="upda">🔒 Le puse la dirección que usted había corregido. El jefe manda: ${esc(x.s.address||"sin dirección")}</small>`:""}</span>
     <div class="updad"><input data-uad="${g}|${k}" value="${esc(x.ad!=null?x.ad:x.s.address||"")}" placeholder="Dirección" autocomplete="off"><a data-umap target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${mapsQ({name:x.s.name,address:x.ad!=null?x.ad:x.s.address})}">🗺️</a></div>
     <div class="fzd">${sb.concat(UD).map(d=>`<button data-uk="${g}|${k}" data-ud="${d}" class="${x.d===d?"on":(x.d==null&&x.sug===d?"sug":"")}">${udN(d)}</button>`).join("")}</div></div>`; }
 function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg"${ab?" open":""}><summary><b>${t} (${n})</b></summary>${c}</details>`;
   const sinD=[...U.nue,...U.sin].filter(x=>x.d==null), sug=sinD.filter(x=>x.sug!=null).length;
   if(sug) H.push(`<button class="big" data-usug style="background:#15803d;padding:11px;margin:4px 0 8px">✅ Aceptar ${sug===1?"el día sugerido":`los ${sug} días sugeridos`} (borde punteado)</button>`);
+  const iMis=H.length;
   const sd=U.sin.map((x,k)=>["sin",x,k]).concat(U.nue.map((x,k)=>["nue",x,k]).filter(z=>z[1].B==null||z[1].B===7)), nv=U.nue.map((x,k)=>["nue",x,k]).filter(z=>!(z[1].B==null||z[1].B===7)), fila=z=>updFila(z[1],z[0],z[2]);
   if(sd.length) H.push(abre("❓ Sin día asignado",sd.length,`<p class="sub">Póngales el día, o <b>FZ</b> si sí es fuera de zona. Puede corregir la dirección. El que deje sin día queda guardado para después.</p>`+sd.map(fila).join(""),true));
   if(nv.length) H.push(abre("🆕 Clientes nuevos",nv.length,`<p class="sub">${U.vacio?"Vienen con el día del jefe; cámbielo si es otro.":"El de borde punteado es el día del jefe: tóquelo para aprobarlo o escoja otro. El que deje sin día queda guardado aparte, no se mete en ninguna ruta."}</p>`+nv.map(fila).join(""),true));
@@ -3711,11 +3738,18 @@ function updPinta(){ const U=updImp, H=[], abre=(t,n,c,ab)=>`<details class="chg
       Z.map(([x,k])=>`<div class="updnew"><span>${txt(x)}</span><div class="fzd"><button data-uy="${g}|${k}" data-v="0" class="${x.si===false?"on":""}">${no(x)}</button><button data-uy="${g}|${k}" data-v="1" class="${x.si===true?"on":""}">${si(x)}</button></div></div>`).join(""),ab)); };
   const viejo=x=>!!x.viejo, noViejo=x=>!x.viejo;
   bloque("📅 El jefe les cambió el día","mov","Siguen en el día suyo, a menos que apruebe el cambio.",x=>quien(x.it.x,x.it.q),x=>`Dejar en ${updDn(x.a)}`,x=>`Pasar a ${updDn(x.b)}`,true,noViejo);
-  bloque("📍 El jefe cambió la dirección o el nombre","cam","Primero lo suyo, después lo del jefe.",x=>`#${x.it.x.n||""} · Caja ${esc(x.it.q)}<br>${x.dn?`${esc(x.it.x.name)} → <b>${esc(x.s.name)}</b>`:`<b>${esc(x.it.x.name)}</b>`}${x.da?`<br>${esc(x.it.x.address||"(sin dirección)")} → <b>${esc(x.s.address)}</b>`:""}`,()=>"Dejar lo mío",()=>"Aprobar cambio",true);
+  const vMaps=(nm,ad)=>`<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fixAddr(ad||"")+", Bogotá, Colombia")}">🗺️ ver</a>`;
+  const dosDir=(x,mia,otra,t1,t2)=>`<b>#${x.it.x.n||""} ${esc(x.it.x.name)}</b> · Caja ${esc(x.it.q)}<br>${t1}: <b>${esc(mia||"(sin dirección)")}</b> ${mia?vMaps(x.it.x.name,mia):""}<br>${t2}: <b style="color:#b45309">${esc(otra)}</b> ${vMaps(x.it.x.name,otra)}`;
+  const nB=H.length;
+  bloque("📍 El jefe manda otra dirección: ¿la aprueba?","cam","No se cambia nada si usted no lo aprueba.",x=>dosDir(x,x.it.x.address,x.s.address,"🔒 Suya","📥 Jefe"),()=>"✗ Dejar la mía",()=>"✓ Aprobar la del jefe",true,noViejo);
+  bloque("↩️ Estas direcciones eran distintas en sus rutas","rec","Hoy tienen la del jefe, pero antes usted tenía otra. Si se la cambiaron sin avisarle, recupérela aquí.",x=>dosDir(x,x.it.x.address,x.ad,"Ahora","Antes ("+esc(dateLabel(x.dia))+")"),()=>"Dejar la de ahora",()=>"↩️ Volver a la de antes",true);
+  H.splice(iMis,0,...H.splice(nB));   // las direcciones van de primeras
+  bloque("✏️ El jefe cambió el nombre","camN","Primero el suyo, después el del jefe.",x=>`#${x.it.x.n||""} · Caja ${esc(x.it.q)}<br>${esc(x.it.x.name)} → <b>${esc(x.s.name)}</b><br><small>${esc(x.it.x.address||"")}</small>`,()=>"Dejar el mío",()=>"Aprobar nombre",true);
   bloque("🔁 El jefe pasó la caja a otro cliente","otr","Si aprueba, sale el cliente suyo y entra el nuevo, sin la ubicación anterior.",x=>`Caja ${esc(x.q)}<br>${esc(x.antes)} → <b>${esc(x.s.name)}</b><br><small>${esc(x.s.address||"")}${x.d!=null?" · quedaría en "+updDn(x.d):" · quedaría sin día"}</small>`,()=>"Dejar el mío",()=>"Poner el nuevo",true);
   bloque("🔲 El jefe les cambió la caja","cajas","Es el mismo cliente: conserva su día, su nota y su ubicación.",c=>`<b>${esc(c.x.name)}</b><br><small>${esc(c.x.address||"")}</small><br>Caja ${esc(c.viejo)} → <b>${esc(c.nuevo)}</b>`,()=>"Dejar la mía",()=>"Aprobar caja",true);
   bloque("❌ El jefe ya no los manda","ido",`${U.cola?`✂️ <b>${U.cola} son justo los últimos de ${updDn(U.R.ult)}:</b> parece que la lista llegó cortada. `:""}${U.muchos?"⚠️ <b>Son muchos.</b> Revise que haya pegado el rutero completo. ":""}Siguen en su ruta, a menos que los quite.`,x=>`<b>${x.m.d==null?"Sin día":updDn(x.m.d)}</b> · ${quien(x.m.s,x.q)}`,()=>"Dejarlo",()=>"Quitarlo",U.ido.length<=12);
   bloque("👀 Los tiene en un día distinto al del jefe","mov","Ya habían salido antes y se quedaron en el día suyo. Aquí puede cambiar alguno.",x=>quien(x.it.x,x.it.q),x=>`Dejar en ${updDn(x.a)}`,x=>`Pasar a ${updDn(x.b)}`,false,viejo);
+  bloque("🔒 Direcciones suyas distintas a las del jefe","cam","Siguen las suyas. Si alguna del jefe es la buena, apruébela aquí.",x=>dosDir(x,x.it.x.address,x.s.address,"🔒 Suya","📥 Jefe"),()=>"Dejar la mía",()=>"Usar la del jefe",false,viejo);
   if(U.prob.length) H.push(abre("⚠️ Con problemas en la lista del jefe",U.prob.length,U.prob.map(x=>`<div class="updnew"><span><b>${x.s.n?"#"+x.s.n+" ":""}${esc(x.s.name)}</b>${x.d==null?"":" · "+updDn(x.d)}<br><small>${esc(x.s.address||"Sin dirección")}</small><br>${esc(x.t)}</span></div>`).join(""),true));
   if(!H.length) H.push(`<div class="chg">✓ Todo queda como usted lo tiene: no hay clientes nuevos ni cambios del jefe.</div>`);
   $("#updBody").innerHTML=H.join(""); }
@@ -3724,7 +3758,7 @@ $("#updBody").addEventListener("input",e=>{ const i=e.target.closest("[data-uad]
 
 $("#updBody").addEventListener("click",e=>{ if(!updImp) return; const q=x=>e.target.closest(x); let b;
   const pinta=z=>{ const x=updX(z.dataset.uy); z.classList.toggle("on",x.si!=null&&x.si===(z.dataset.v==="1")); };
-  if((b=q("[data-ub]"))){ e.preventDefault(); const [g,v,w]=b.dataset.ub.split("|"); updImp[g].forEach(x=>{ if(g!=="mov"||!!x.viejo===(w==="1")) x.si=v==="1"; }); document.querySelectorAll("#updBody [data-uy]").forEach(pinta); return; }
+  if((b=q("[data-ub]"))){ e.preventDefault(); const [g,v,w]=b.dataset.ub.split("|"); updImp[g].forEach(x=>{ if((g!=="mov"&&g!=="cam")||!!x.viejo===(w==="1")) x.si=v==="1"; }); document.querySelectorAll("#updBody [data-uy]").forEach(pinta); return; }
   if((b=q("[data-uy]"))){ const x=updX(b.dataset.uy), v=b.dataset.v==="1"; x.si=x.si===v?null:v; b.parentNode.querySelectorAll("[data-uy]").forEach(pinta); return; }
   if(q("[data-usug]")){ [...updImp.nue,...updImp.sin].forEach(x=>{ if(x.d==null&&x.sug!=null) x.d=x.sug; }); q("[data-usug]").remove(); document.querySelectorAll("#updBody .fzd .sug").forEach(z=>{ z.classList.remove("sug"); z.classList.add("on"); }); return; }
   if((b=q("[data-uk]"))){ const x=updX(b.dataset.uk), d=+b.dataset.ud; x.d=x.d===d?null:d; b.parentNode.querySelectorAll("button").forEach(z=>{ z.classList.toggle("on",+z.dataset.ud===x.d); z.classList.toggle("sug",x.d==null&&+z.dataset.ud===x.sug); }); return; } });
@@ -3732,21 +3766,26 @@ const updLimpiaDir=t=>{ t=String(t||"").replace(/\s+/g," ").trim(); return t?spl
 let updFoto=null;
 $("#updGo").onclick=()=>{
   if(!updImp) return; const U=updImp, hoyK=todayKey();
+  { const f=U.cam.findIndex(c=>!c.viejo&&c.si==null), n=U.cam.filter(c=>!c.viejo&&c.si==null).length; if(n&&!U.aviso){ U.aviso=1; const b=$(`#updBody [data-uy="cam|${f}"]`); if(b){ const d=b.closest("details"); if(d) d.open=true; b.closest(".updnew").scrollIntoView({block:"center"}); }
+    toast(`📍 Le falta${n>1?"n":""} ${n} direcci${n>1?"ones":"ón"} por decidir. Si toca Guardar otra vez, queda${n>1?"n las suyas":" la suya"}.`,undefined,7000); return; } }
   updFoto=JSON.stringify({r:Object.fromEntries(Object.entries(routes).filter(([k])=>k>=hoyK)),t:tpls,fz,fixed,v:updVisto(),ts:jefeTs(),jd:localStorage.getItem(JD_KEY)});
   const nLoc={quita:0,vuelve:0,fuera:0}; const dia={}, F=[]; const mete=(d,x)=>(dia[d]=dia[d]||[]).push(x);
   // lo que no decidió queda como lo tenía y se vuelve a preguntar
   const antesV=(q,i)=>{ const v=U.V[q]; return v&&v[i]!=null?v[i]:null; };
-  U.cam.forEach(c=>{ if(c.si!=null) return; const a=U.ahora[c.it.q]; if(!a) return; if(c.dn) a[0]=antesV(c.it.q,0); if(c.da) a[1]=antesV(c.it.q,1); });
+  [...U.cam,...U.camN].forEach(c=>{ if(c.si!=null) return; const a=U.ahora[c.it.q]; if(!a) return; if(c.dn) a[0]=antesV(c.it.q,0); if(c.da) a[1]=antesV(c.it.q,1); });
   U.mov.forEach(m=>{ if(m.si==null&&U.ahora[m.it.q]) U.ahora[m.it.q][2]=antesV(m.it.q,2); });
   U.otr.forEach(o=>{ if(o.si==null){ if(U.V[o.q]) U.ahora[o.q]=U.V[o.q]; else delete U.ahora[o.q]; } else if(o.si){ U.fin.splice(U.fin.indexOf(o.it),1); U.nue.push(o); } });
   U.ido.forEach(x=>{ if(x.si===false) U.ahora[x.q]=[x.m.s.name,x.m.s.address,antesV(x.q,2),antesV(x.q,3),1]; });
   U.cajas=U.cajas.filter(c=>{ if(c.si) return true; c.x.qr=c.x.id=c.viejo; delete U.ahora[c.nuevo]; return false; });
-  U.cam.forEach(c=>{ if(!c.si) return; const x=c.it.x; if(c.dn) x.name=c.s.name; if(c.da){ delete x.addrOk; x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; } delete x.nm0; delete x.ad0; });
+  U.cam.forEach(c=>{ const x=c.it.x; if(!c.si){ if(c.si===false&&!c.viejo) dirPon(x); return; } delete x.addrOk; x.address=c.s.address; x.hood=c.s.hood; x.c=c.s.c; x.k=c.s.k; delete x.ad0; dirPon(x); });
+  U.rec.forEach(c=>{ if(c.si==null) return; const x=c.it.x; if(c.si){ dirEsa(x,c.ad); const L=locRaw(x); if(L&&L.nm&&sameTxt(L.nm,x.name)) L.ad=c.ad; } dirPon(x); });
+  U.camN.forEach(c=>{ if(!c.si) return; const x=c.it.x, D=dirMia(x); x.name=c.s.name; delete x.nm0; if(D){ D.nm=x.name; } });
+  U.otr.forEach(o=>{ if(o.si) dirQuita(o.q); });
   U.mov.forEach(m=>{ if(m.si){ m.it.d=m.b; m.it.fz=m.b===7; if(m.it.jn) m.it.x.n=m.it.jn; delete m.it.x.mv; } });
   const corrige=[];
   U.sin.forEach(x=>{ x.it.d=x.d; x.it.fz=!(x.jd!=null&&x.d===x.jd); const a=x.ad!=null?updLimpiaDir(x.ad):null; if(a!=null&&a!==(x.it.x.address||"")) corrige.push([x.it.x,a]); });
   U.fin.forEach(i=>{ if(!i.fz&&i.d!=null&&i.d!==7) mete(i.d,pickInfo(i.x)); else { i.x.fzd=i.d==null?undefined:(i.d===7?0:i.d); if(i.x.fzd===undefined) delete i.x.fzd; F.push(i.x); } });
-  U.nue.forEach(n=>{ const a=n.ad!=null?updLimpiaDir(n.ad):null, cambia=a!=null&&a!==(n.s.address||"");
+  U.nue.forEach(n=>{ const a=n.ad!=null?updLimpiaDir(n.ad):null, cambia=a!=null&&a!==(n.s.address||""); if(cambia) dirPon({qr:n.q,name:n.s.name,address:a}); else if(n.ad!=null) dirQuita(n.q);
     if(n.d!=null&&n.d!==7&&n.B!==7){ const x=pickInfo(n.s); if(n.d!==n.B) x.mv=1; if(cambia){ x.address=a; const g=grid(a); x.c=g.c; x.k=g.k; } mete(n.d,x); }
     else { const x=fzNuevo(n.s,n.d==null?null:(n.d===7?0:n.d)); F.push(x); if(cambia) corrige.push([x,a]); } });
   U.ido.forEach(x=>{ if(x.si===true) return; const m=x.m; if(m.fz) F.push(fzCopia(m.s)); else mete(m.d,pickInfo(m.s)); });
@@ -3769,7 +3808,7 @@ $("#updGo").onclick=()=>{
       if(quieto.length) r.stops=r.stops.filter(s=>!quieto.includes(s));
       applyToRoute(r,L,r.zone); if(quieto.length) r.stops=r.stops.concat(quieto); r.updated=Date.now(); persist(r.date); }); });
   // el que quedó en un día sale de fuera de zona y al revés
-  fz.stops=F.sort((a,b)=>(a.n||0)-(b.n||0)); F.forEach(x=>{ if(x.fzd!=null) fzPon(x,x.fzd); }); corrige.forEach(([x,a])=>fzCambia(x,{name:x.name,address:a}));
+  fz.stops=F.sort((a,b)=>(a.n||0)-(b.n||0)); F.forEach(x=>{ if(x.fzd!=null) fzPon(x,x.fzd); }); corrige.forEach(([x,a])=>fzCambia(x,{name:x.name,address:a})); dirsAlDia(1);
   const todos=[].concat(...Object.values(dia),F); { const o=locOrden(todos); nLoc.quita+=o.quita; nLoc.vuelve+=o.vuelve;
     // la caja que ya no viene en el rutero se queda sin ubicación (guardada aparte)
     const hay=new Set(todos.map(x=>String(x.qr||""))); Object.values(tpls).forEach(t=>(t.stops||[]).forEach(x=>hay.add(String(x.qr||"")))); ((routes[hoyK]&&routes[hoyK].stops)||[]).forEach(x=>hay.add(String(x.qr||""))); Object.keys(U.ahora||{}).forEach(q=>hay.add(q));
@@ -3935,6 +3974,7 @@ $("#bakIn").onclick=()=>{
   if(d.fz&&d.fz.stops&&d.fz.stops.length&&(!fz.stops.length||(d.fz.updated||0)>(fz.updated||0))){ fz=d.fz; const u=fz.updated; fzSave(); if(u){ fz.updated=u; guarda(FZ_KEY,JSON.stringify(fz)); } }
   if(d.fixed){ fixed.notes=Object.assign({},d.fixed.notes||{},fixed.notes||{}); fixed.locs=Object.assign({},d.fixed.locs||{},fixed.locs||{}); if((d.fixed.updated||0)>(fixed.updated||0)){ fixed.nown=Object.assign(fixed.nown||{},d.fixed.nown||{}); Object.keys(d.fixed.notes||{}).forEach(q=>{ if(!(d.fixed.nown||{})[q]) delete fixed.nown[q]; }); Object.assign(fixed.notes,d.fixed.notes||{}); Object.assign(fixed.locs,d.fixed.locs||{}); } n++; }
   if(d.fixed&&Array.isArray(d.fixed.notx)) d.fixed.notx.forEach(x=>{ if(x&&x.t&&!(fixed.notx||[]).some(y=>y.q===x.q&&y.t===x.t)) fixed.notx=(fixed.notx||[]).concat([x]); });
+  if(d.fixed&&d.fixed.dirs){ const A=fixed.dirs||{}, B=d.fixed.dirs; fixed.dirs=Object.assign({},A); Object.keys(B).forEach(q=>{ if(!A[q]||(B[q].at||0)>(A[q].at||0)) fixed.dirs[q]=B[q]; }); }
   if(d.fixed&&d.fixed.locx) fixed.locx=Object.assign({},d.fixed.locx,fixed.locx||{});
   Object.entries(d.otros||{}).forEach(([k,t])=>{ if(!BAK_X.includes(k)) return; try{ const y=localStorage.getItem(k); if(!y){ localStorage.setItem(k,t); return; } const A=JSON.parse(t), B=JSON.parse(y); if(A&&B&&typeof A==="object"&&typeof B==="object"&&!Array.isArray(A)&&!Array.isArray(B)) localStorage.setItem(k,JSON.stringify(Object.assign({},A,B))); }catch(e){} });
   if(d.roadpt){ ROADPT=Object.assign({},d.roadpt,ROADPT); try{ localStorage.setItem("mrd_roadpt_v1",JSON.stringify(ROADPT)); }catch(e){} }
@@ -4583,8 +4623,8 @@ let revTab="gps", revV=false, revD=null;
 const cliKey=x=>x.qr?"q"+String(x.qr).replace(/\D/g,""):"n"+deacc(((x.name||"")+"|"+(x.address||"")).toLowerCase());
 function cliRefs(k,it){ const hoy=todayKey(), O=[]; Object.values(tpls).forEach(t=>(t.stops||[]).forEach(x=>{ if(cliKey(x)===k) O.push({x,key:t.key}); })); Object.values(routes).forEach(r=>{ if(r.date>=hoy) (r.stops||[]).forEach(x=>{ if(cliKey(x)===k&&!(it&&x.status!=="pend"&&otroSitio(x.name,x.address,it.name,it.address))) O.push({x,key:r.date}); }); }); return O; }
 // corrige nombre o dirección en su día guardado y en las rutas de hoy en adelante: es el mismo cliente, conserva nota y ubicación
-function cliCambia(it,v){ const k=cliKey(it), nt=notaOf(it), L=locOf(it)&&locRaw(it), R=cliRefs(k,it), g=grid(v.address||""), pon=x=>{ x.name=v.name; if(x.address!==v.address){ x.address=v.address; x.c=g.c; x.k=g.k; if(g.c!=null&&g.k!=null) x.addrOk=true; else delete x.addrOk; } };
-  R.forEach(({x,key})=>{ pon(x); persist(key); }); pon(it); if(L){ L.nm=it.name; L.ad=it.address; persist(FIX); } if(nt&&!notaOf(it)) notaPon(it,nt); saveLocal(); }
+function cliCambia(it,v){ const aV=it.address, k=cliKey(it), nt=notaOf(it), L=locOf(it)&&locRaw(it), R=cliRefs(k,it), g=grid(v.address||""), pon=x=>{ x.name=v.name; if(x.address!==v.address){ x.address=v.address; x.c=g.c; x.k=g.k; if(g.c!=null&&g.k!=null) x.addrOk=true; else delete x.addrOk; } };
+  R.forEach(({x,key})=>{ pon(x); persist(key); }); pon(it); if(L){ L.nm=it.name; L.ad=it.address; persist(FIX); } if(nt&&!notaOf(it)) notaPon(it,nt); if(it.address!==aV||(fixed.dirs&&fixed.dirs[it.qr])) dirPon(it); saveLocal(); }
 // dónde debería quedar una dirección, según los clientes cercanos que sí tienen ubicación
 function dirLL(s,P){ if(s.c==null||s.k==null) return null; const N=P.filter(p=>p.q!==String(s.qr||"")&&Math.abs(p.c-s.c)<=15&&Math.abs(p.k-s.k)<=15).map(p=>({p,d:Math.abs(p.c-s.c)+Math.abs(p.k-s.k)})).sort((a,b)=>a.d-b.d).slice(0,7); if(N.length<4) return null;
   const md=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]; return {lat:md(N.map(({p})=>p.lat+0.00098*(s.c-p.c))), lng:md(N.map(({p})=>p.lng+0.0003*(s.c-p.c)-0.0012*(s.k-p.k)))}; }
@@ -4856,13 +4896,14 @@ function fzSync(){
 /* ✏️ direcciones que usted corrige: quedan guardadas y se vuelven a poner aunque el jefe mande la mala (hasta que él la cambie) */
 const fzFixK=(s)=>fzK({qr:s.qr,name:s.nm0||s.name,address:s.ad0||s.address});
 function fzCambia(f,v){
-  const L=locRaw(f), buena=L&&locOf(f), nt=notaOf(f), n0=f.nm0||f.name||"", a0=f.ad0||f.address||"", mk=fz.mem&&fz.mem[fzK(f)];
+  const nV=f.name, aV=f.address, R=refsDe(f.qr,nV); const L=locRaw(f), buena=L&&locOf(f), nt=notaOf(f), n0=f.nm0||f.name||"", a0=f.ad0||f.address||"", mk=fz.mem&&fz.mem[fzK(f)];
   fz.fix=fz.fix||{}; delete fz.fix[fzFixK(f)]; if(mk) delete fz.mem[fzK(f)];
   if(v.qr) f.qr=f.id=v.qr; if(v.n) f.n=v.n; f.name=v.name; if(v.address!==f.address){ f.address=v.address; const g=grid(v.address); f.c=g.c; f.k=g.k; }
   if(f.name!==n0||f.address!==a0){ f.nm0=n0; f.ad0=a0; fz.fix[fzFixK(f)]={nm0:n0,ad0:a0,nm:f.name,ad:f.address}; } else { delete f.nm0; delete f.ad0; }
   if(f.fzd!=null) fzPon(f,f.fzd);
   if(buena){ L.nm=f.name; L.ad=f.address; persist(FIX); }
   if(nt&&fixed.notes[f.qr]===nt) notaPon(f,nt);
+  if(f.name!==nV||f.address!==aV){ R.forEach(({x,key})=>{ if(x===f) return; x.name=f.name; dirEsa(x,f.address); persist(key); }); if(f.address!==aV||(fixed.dirs&&fixed.dirs[f.qr])) dirPon(f); }
 }
 function fzArregla(stops){ const F=fz.fix||{}; (stops||[]).forEach(s=>{ const x=F[fzK(s)]; if(!x||!sameTxt(s.address,x.ad0)||!sameTxt(s.name,x.nm0)) return;
   s.nm0=s.name; s.ad0=s.address; s.name=x.nm; s.address=x.ad; const g=grid(s.address); s.c=g.c; s.k=g.k; }); }
@@ -4874,6 +4915,7 @@ function fzEff(s){ if(s.fzd!=null) return s.fzd; const z=(()=>{ try{ return zona
 let fzImp=null;
 function fzLoc(){ try{ locOrden(fz.stops); locAlDia(fz.stops); roadSoltar(fz.stops); }catch(e){} }
 function fzImport(p){
+  dirsAlDia();
   fzArregla(p.stops);
   const base=fz.stops||[];
   if(!base.length){ fz.stops=p.stops.map(s=>fzNuevo(s,fzRecuerda(s)??(s.sab?0:null))); fzLoc(); fzSave(); fzSync(); fzTab="pend"; closeAll(); render(); toast(`🌐 Guardados ${fz.stops.length} clientes de fuera de zona`); openFz(); return; }
@@ -4894,9 +4936,10 @@ $("#fzrGo").onclick=()=>{
   const noAdd=new Set(d.added.filter((s,k)=>!$(`[data-fa="${k}"]`).checked));
   const keep=d.removed.filter((o,k)=>!$(`[data-fr="${k}"]`).checked);
   const out=[], dejar=new Map(); (fzImp.ch||[]).forEach((c,k)=>{ if(!$(`[data-fc="${k}"]`).checked) dejar.set(c.s,(dejar.get(c.s)||[]).concat(c.f)); });
-  p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=fzNuevo(s); if(o) (dejar.get(s)||[]).forEach(f=>{ x[f]=o[f]; if(f==="address"){ x.c=o.c; x.k=o.k; x.hood=o.hood; x.addrOk=o.addrOk; } }); if(o&&o.fzd!=null&&!otroSitio(o.name,o.address,s.name,s.address)) x.fzd=o.fzd; else { const md=fzRecuerda(s); if(md!=null) x.fzd=md; else if(s.sab) x.fzd=0; } out.push(x); });
+  p.stops.forEach(s=>{ if(noAdd.has(s)) return; const o=m.get(s); const x=fzNuevo(s); if(o) (dejar.get(s)||[]).forEach(f=>{ x[f]=o[f]; if(f==="address"){ x.c=o.c; x.k=o.k; x.hood=o.hood; x.addrOk=o.addrOk; } }); if(o&&o.fzd!=null&&!otroSitio(o.name,o.address,s.name,s.address)) x.fzd=o.fzd; else { const md=fzRecuerda(s); if(md!=null) x.fzd=md; else if(s.sab) x.fzd=0; } out.push(x);
+    if(o&&(fzImp.ch||[]).some(c=>c.s===s&&c.f==="address"))dirPon(x); else if(o&&fixed.dirs&&fixed.dirs[x.qr]&&sameTxt(fixed.dirs[x.qr].ad,x.address)) fixed.dirs[x.qr].nm=x.name; });
   keep.concat(d.queda||[]).forEach(o=>out.push(o));
-  out.sort((a,b)=>(a.n||0)-(b.n||0)); fz.stops=out; fzLoc(); fzSave(); fzSync(); fzImp=null; fzTab="pend"; closeAll(); render();
+  out.sort((a,b)=>(a.n||0)-(b.n||0)); fz.stops=out; dirsAlDia(1); fzLoc(); fzSave(); fzSync(); fzImp=null; fzTab="pend"; closeAll(); render();
   toast(`🌐 Fuera de zona guardada: ${out.length} clientes`); openFz();
 };
 let fzTab="pend";
